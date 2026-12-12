@@ -713,7 +713,7 @@ fn render_memory_overflow_card(
     let not_reported = tr!("panels.diagnostics.not_reported");
     let overflow = detail
         .overflow_bytes
-        .map(|b| format!("{b} bytes"))
+        .map(|b| tr!("panels.diagnostics.overflow_bytes", bytes = b))
         .unwrap_or_else(|| not_reported.to_string());
     let meta = tr!(
         "panels.diagnostics.memory_overflow_meta",

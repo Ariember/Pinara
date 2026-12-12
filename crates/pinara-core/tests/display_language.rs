@@ -32,6 +32,23 @@ fn switching_language_updates_plain_and_formatted_messages() {
     }
 
     set_language(Language::Chinese);
+    assert_eq!(pinara_core::LineEnding::Mixed.label(), "混合");
+    assert_eq!(
+        pinara_core::ProcessExitStatus::Exited(7).label(),
+        "退出码 7"
+    );
+    assert_eq!(
+        pinara_core::parse_pyocd_probe_uids("{}").unwrap_err(),
+        "pyocd json --probes 的输出缺少有效的 boards 或 probes 数组"
+    );
+    assert_eq!(
+        tr!("engine.providers.ninja_user_script", hook = "BeforeMake"),
+        "已启用 BeforeMake 用户脚本"
+    );
+    assert_eq!(
+        tr!("engine.cmake.esp_modified", path = "flasher_args.json"),
+        "flasher_args.json 已修改"
+    );
     assert_eq!(
         pinara_core::SvdReadSafety::SideEffectGuarded(pinara_core::SvdReadAction::Clear)
             .badge_label(),
@@ -48,6 +65,23 @@ fn switching_language_updates_plain_and_formatted_messages() {
     assert_eq!(tr!("devices.debug.section_watch"), "持久观察");
 
     set_language(Language::English);
+    assert_eq!(pinara_core::LineEnding::Mixed.label(), "Mixed");
+    assert_eq!(
+        pinara_core::ProcessExitStatus::Exited(7).label(),
+        "Exit code 7"
+    );
+    assert_eq!(
+        pinara_core::parse_pyocd_probe_uids("{}").unwrap_err(),
+        "pyocd json --probes output has no valid 'boards' or 'probes' array"
+    );
+    assert_eq!(
+        tr!("engine.providers.ninja_user_script", hook = "BeforeMake"),
+        "BeforeMake user script enabled"
+    );
+    assert_eq!(
+        tr!("engine.cmake.esp_modified", path = "flasher_args.json"),
+        "flasher_args.json modified"
+    );
     assert_eq!(
         pinara_core::SvdReadSafety::SideEffectGuarded(pinara_core::SvdReadAction::Clear)
             .badge_label(),

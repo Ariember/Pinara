@@ -98,31 +98,40 @@ pub fn evaluate_keil_ninja_admission(
         .unwrap_or_else(|| clean_ws.clone());
 
     if target.before_compile.has_active_commands() {
-        reasons.push("BeforeCompile user script enabled".to_string());
+        reasons.push(pinara_core::tr!(
+            "engine.providers.ninja_user_script",
+            hook = "BeforeCompile"
+        ));
     }
     if target.before_make.has_active_commands() {
-        reasons.push("BeforeMake user script enabled".to_string());
+        reasons.push(pinara_core::tr!(
+            "engine.providers.ninja_user_script",
+            hook = "BeforeMake"
+        ));
     }
     if target.after_make.has_active_commands() {
-        reasons.push("AfterMake user script enabled".to_string());
+        reasons.push(pinara_core::tr!(
+            "engine.providers.ninja_user_script",
+            hook = "AfterMake"
+        ));
     }
     if target.output_kind != KeilOutputKind::Executable {
-        reasons.push("static library target (<CreateLib>1)".to_string());
+        reasons.push(pinara_core::tr!("engine.providers.ninja_static_library").to_string());
     }
     if target.ropi || target.rwpi {
-        reasons.push("ROPI/RWPI position-independent mode (<Ropi>/<Rwpi>)".to_string());
+        reasons.push(pinara_core::tr!("engine.providers.ninja_ropi").to_string());
     }
     if target.lto_enabled {
-        reasons.push("Link-Time Optimization enabled (<uLtcg>/<v6Lto>)".to_string());
+        reasons.push(pinara_core::tr!("engine.providers.ninja_lto").to_string());
     }
     if target.execute_only {
-        reasons.push("Execute-Only code generation enabled (<useXO>)".to_string());
+        reasons.push(pinara_core::tr!("engine.providers.ninja_xo").to_string());
     }
     if target.use_linker_input_file {
-        reasons.push("custom linker steering file (<useFile>/<LinkerInputFile>)".to_string());
+        reasons.push(pinara_core::tr!("engine.providers.ninja_linker_input").to_string());
     }
     if !target.linker_include_libs.trim().is_empty() {
-        reasons.push("custom <IncludeLibs> library list".to_string());
+        reasons.push(pinara_core::tr!("engine.providers.ninja_include_libs").to_string());
     }
 
     for comp in &project.rte_components {
@@ -134,14 +143,16 @@ pub fn evaluate_keil_ninja_admission(
             .as_ref()
             .is_some_and(|g| !g.trim().is_empty())
         {
-            reasons.push(format!(
-                "RTE component {}::{} with external generator",
-                comp.cclass, comp.cgroup
+            reasons.push(pinara_core::tr!(
+                "engine.providers.ninja_external_generator",
+                class = comp.cclass,
+                group = comp.cgroup
             ));
         } else if !comp.is_header_only_cmsis_core() {
-            reasons.push(format!(
-                "active RTE component {}::{} requires µVision Pack source/config resolution",
-                comp.cclass, comp.cgroup
+            reasons.push(pinara_core::tr!(
+                "engine.providers.ninja_pack_resolution",
+                class = comp.cclass,
+                group = comp.cgroup
             ));
         }
     }
@@ -149,9 +160,10 @@ pub fn evaluate_keil_ninja_admission(
     let is_ac6 = target.compiler == KeilCompilerKind::Ac6;
     let armlink_cpu = map_cpu_for_armlink(&target.cpu);
     if armlink_cpu.is_none() {
-        reasons.push(format!(
-            "unmapped target CPU for armlink ({:?})",
-            target.cpu.core
+        reasons.push(pinara_core::tr!(
+            "engine.providers.ninja_unmapped_cpu",
+            tool = "armlink",
+            cpu = target.cpu.core
         ));
     }
     let armcc_cpu = if is_ac6 {
@@ -159,9 +171,10 @@ pub fn evaluate_keil_ninja_admission(
     } else {
         let mapped = map_cpu_for_armcc(&target.cpu);
         if mapped.is_none() {
-            reasons.push(format!(
-                "unmapped target CPU for armcc ({:?})",
-                target.cpu.core
+            reasons.push(pinara_core::tr!(
+                "engine.providers.ninja_unmapped_cpu",
+                tool = "armcc",
+                cpu = target.cpu.core
             ));
         }
         mapped
@@ -181,9 +194,9 @@ pub fn evaluate_keil_ninja_admission(
             generated_scatter = Some((gen_path.clone(), sct_text));
             Some(gen_path)
         } else {
-            reasons.push(format!(
-                "scatter file missing on disk ({})",
-                explicit_sct.display()
+            reasons.push(pinara_core::tr!(
+                "engine.providers.ninja_scatter_missing",
+                path = explicit_sct.display()
             ));
             None
         }
@@ -194,7 +207,7 @@ pub fn evaluate_keil_ninja_admission(
         generated_scatter = Some((gen_path.clone(), sct_text));
         Some(gen_path)
     } else {
-        reasons.push("missing scatter (.sct) file and target IROM/IRAM memory layout".to_string());
+        reasons.push(pinara_core::tr!("engine.providers.ninja_no_layout").to_string());
         None
     };
 
@@ -204,7 +217,10 @@ pub fn evaluate_keil_ninja_admission(
         .filter(|p| p.is_file())
         .cloned();
     if ninja_exe.is_none() {
-        reasons.push("ninja executable not configured".to_string());
+        reasons.push(pinara_core::tr!(
+            "engine.providers.ninja_tool_missing",
+            tool = "ninja"
+        ));
     }
 
     let pcc_hint = target.compiler_used_tag.as_deref();
@@ -216,9 +232,9 @@ pub fn evaluate_keil_ninja_admission(
         toolchains.effective_armcc(pcc_hint).filter(|p| p.is_file())
     };
     if compiler_exe.is_none() {
-        reasons.push(format!(
-            "Keil {} compiler executable not configured",
-            target.compiler.badge_label()
+        reasons.push(pinara_core::tr!(
+            "engine.providers.ninja_compiler_missing",
+            compiler = target.compiler.badge_label()
         ));
     }
 
@@ -226,7 +242,10 @@ pub fn evaluate_keil_ninja_admission(
         .effective_armlink_with_hint(is_ac6, pcc_hint)
         .filter(|p| p.is_file());
     if armlink_exe.is_none() {
-        reasons.push("Keil armlink executable not configured".to_string());
+        reasons.push(pinara_core::tr!(
+            "engine.providers.ninja_tool_missing",
+            tool = "Keil armlink"
+        ));
     }
 
     let armasm_exe = toolchains
@@ -261,27 +280,34 @@ pub fn evaluate_keil_ninja_admission(
         let ft = file.file_type.infer_from_path_if_unknown(&src_abs);
 
         if file.execute_only {
-            reasons.push(format!(
-                "Execute-Only (<useXO>) override on file {}",
-                file.file_name
+            reasons.push(pinara_core::tr!(
+                "engine.providers.ninja_file_override",
+                option = "Execute-Only (<useXO>)",
+                file = file.file_name
             ));
             continue;
         }
         if file.ropi || file.rwpi {
-            reasons.push(format!(
-                "ROPI/RWPI (<Ropi>/<Rwpi>) override on file {}",
-                file.file_name
+            reasons.push(pinara_core::tr!(
+                "engine.providers.ninja_file_override",
+                option = "ROPI/RWPI (<Ropi>/<Rwpi>)",
+                file = file.file_name
             ));
             continue;
         }
         if file.lto_enabled {
-            reasons.push(format!("LTO (<v6Lto>) override on file {}", file.file_name));
+            reasons.push(pinara_core::tr!(
+                "engine.providers.ninja_file_override",
+                option = "LTO (<v6Lto>)",
+                file = file.file_name
+            ));
             continue;
         }
         if file.always_build {
-            reasons.push(format!(
-                "AlwaysBuild (<AlwaysBuild>1) override on file {}",
-                file.file_name
+            reasons.push(pinara_core::tr!(
+                "engine.providers.ninja_file_override",
+                option = "AlwaysBuild (<AlwaysBuild>1)",
+                file = file.file_name
             ));
             continue;
         }
@@ -291,14 +317,20 @@ pub fn evaluate_keil_ninja_admission(
                 .as_ref()
                 .is_some_and(|s| !s.trim().is_empty())
         {
-            reasons.push(format!("custom build command on file {}", file.file_name));
+            reasons.push(pinara_core::tr!(
+                "engine.providers.ninja_custom_command",
+                file = file.file_name
+            ));
             continue;
         }
 
         match ft {
             KeilFileType::CSource | KeilFileType::CppSource => {
                 if !src_abs.is_file() {
-                    reasons.push(format!("source file not found ({})", src_abs.display()));
+                    reasons.push(pinara_core::tr!(
+                        "engine.providers.ninja_no_source",
+                        path = src_abs.display()
+                    ));
                     continue;
                 }
                 let is_cpp = ft == KeilFileType::CppSource;
@@ -342,7 +374,10 @@ pub fn evaluate_keil_ninja_admission(
             }
             KeilFileType::AsmSource => {
                 if !src_abs.is_file() {
-                    reasons.push(format!("assembly file not found ({})", src_abs.display()));
+                    reasons.push(pinara_core::tr!(
+                        "engine.providers.ninja_no_assembly",
+                        path = src_abs.display()
+                    ));
                     continue;
                 }
                 if is_ac6 && file.use_clang_assembler {
@@ -379,17 +414,17 @@ pub fn evaluate_keil_ninja_admission(
                         }
                     }
                 } else {
-                    reasons.push(format!(
-                        "legacy armasm assembly ({}) without configured armasm.exe",
-                        file.file_name
+                    reasons.push(pinara_core::tr!(
+                        "engine.providers.ninja_no_armasm",
+                        file = file.file_name
                     ));
                 }
             }
             KeilFileType::Object | KeilFileType::Library => {
                 if !src_abs.is_file() {
-                    reasons.push(format!(
-                        "object/library input not found ({})",
-                        src_abs.display()
+                    reasons.push(pinara_core::tr!(
+                        "engine.providers.ninja_no_object",
+                        path = src_abs.display()
                     ));
                     continue;
                 }
@@ -398,16 +433,17 @@ pub fn evaluate_keil_ninja_admission(
             KeilFileType::Header | KeilFileType::ImageOrText => {}
             KeilFileType::Custom => unreachable!(),
             KeilFileType::Unknown(code) => {
-                reasons.push(format!(
-                    "unrecognized FileType({code}) for {}",
-                    file.file_name
+                reasons.push(pinara_core::tr!(
+                    "engine.providers.ninja_unknown_type",
+                    code = code,
+                    file = file.file_name
                 ));
             }
         }
     }
 
     if units.is_empty() && extra_link_inputs_abs.is_empty() {
-        reasons.push("target contains no buildable source or object files".to_string());
+        reasons.push(pinara_core::tr!("engine.providers.ninja_empty").to_string());
     }
 
     let link_flags = if let (Some(cpu_str), Some(sct_path)) = (armlink_cpu, scatter_abs.as_deref())
@@ -1318,7 +1354,11 @@ fn finish_compile_flags(
         &file.misc_controls,
         uvprojx_dir,
         &search_inc_dirs,
-        &format!("{context} MiscControls on {}", file.file_name),
+        &pinara_core::tr!(
+            "engine.providers.ninja_misc_context",
+            tool = context,
+            file = file.file_name
+        ),
         false,
     )?;
     flags.extend(mapped_misc);
@@ -1463,7 +1503,11 @@ fn build_ac6_asm_flags(
         &file.asm_misc_controls,
         uvprojx_dir,
         &search_inc_dirs,
-        &format!("ASM MiscControls on {}", file.file_name),
+        &pinara_core::tr!(
+            "engine.providers.ninja_misc_context",
+            tool = "ASM",
+            file = file.file_name
+        ),
         false,
     )?;
     flags.extend(mapped_misc);
@@ -1537,9 +1581,9 @@ fn build_armasm_flags(
         .iter()
         .any(|u| !u.trim().is_empty() && u.trim() != "__MICROLIB")
     {
-        return Err(format!(
-            "legacy armasm <Undefine> on {} requires µVision",
-            file.file_name
+        return Err(pinara_core::tr!(
+            "engine.providers.ninja_armasm_undefine",
+            file = file.file_name
         ));
     }
     let mut flags = vec![
@@ -1569,7 +1613,11 @@ fn build_armasm_flags(
         &file.asm_misc_controls,
         uvprojx_dir,
         &search_inc_dirs,
-        &format!("armasm MiscControls on {}", file.file_name),
+        &pinara_core::tr!(
+            "engine.providers.ninja_misc_context",
+            tool = "armasm",
+            file = file.file_name
+        ),
         false,
     )?;
     flags.extend(mapped_misc);
@@ -1609,7 +1657,7 @@ fn build_armlink_flags(
         &target.linker_misc_controls,
         uvprojx_dir,
         &[],
-        "Linker Misc controls",
+        pinara_core::tr!("engine.providers.ninja_linker_misc"),
         true,
     )?;
     flags.extend(mapped_misc);
@@ -1633,7 +1681,10 @@ fn map_and_validate_keil_misc_flags(
     let resolve_forced_include_file = |raw_file: &str| -> Result<String, String> {
         let trimmed = raw_file.trim().trim_matches('"');
         if trimmed.is_empty() {
-            return Err(format!("empty include file option in {context_label}"));
+            return Err(pinara_core::tr!(
+                "engine.providers.ninja_include_empty",
+                context = context_label
+            ));
         }
         let p = Path::new(trimmed);
         if p.is_absolute() || pinara_core::starts_with_windows_drive(trimmed) {
@@ -1641,9 +1692,10 @@ fn map_and_validate_keil_misc_flags(
             if norm.is_file() {
                 return Ok(norm.to_string_lossy().replace('\\', "/"));
             }
-            return Err(format!(
-                "missing forced include file '{}' in {context_label}",
-                norm.display()
+            return Err(pinara_core::tr!(
+                "engine.providers.ninja_include_missing",
+                file = norm.display(),
+                context = context_label
             ));
         }
         // Check `.uvprojx` directory and configured `-I` search directories
@@ -1657,9 +1709,10 @@ fn map_and_validate_keil_misc_flags(
                 return Ok(cand_inc.to_string_lossy().replace('\\', "/"));
             }
         }
-        Err(format!(
-            "unresolvable relative forced include '{}' in {context_label}",
-            trimmed
+        Err(pinara_core::tr!(
+            "engine.providers.ninja_relative_include",
+            file = trimmed,
+            context = context_label
         ))
     };
 
@@ -1737,7 +1790,11 @@ fn map_and_validate_keil_misc_flags(
             || lower.starts_with("-wl,")
             || lower.starts_with("-wa,")
         {
-            return Err(format!("unmapped option '{tok}' in {context_label}"));
+            return Err(pinara_core::tr!(
+                "engine.providers.ninja_unmapped_option",
+                option = tok,
+                context = context_label
+            ));
         }
 
         // 2. Explicitly mapped forced-include file options (`-include`, `--include`, `--preinclude`, `-imacros`)
@@ -1746,7 +1803,11 @@ fn map_and_validate_keil_misc_flags(
             "-include" | "--include" | "-imacros" | "--imacros"
         ) {
             let Some(next) = tokens.get(i + 1) else {
-                return Err(format!("missing argument after '{tok}' in {context_label}"));
+                return Err(pinara_core::tr!(
+                    "engine.providers.ninja_missing_argument",
+                    option = tok,
+                    context = context_label
+                ));
             };
             let resolved = resolve_forced_include_file(next)?;
             out.push(if lower.contains("imacros") {
@@ -1774,7 +1835,11 @@ fn map_and_validate_keil_misc_flags(
         }
         if lower == "--preinclude" {
             let Some(next) = tokens.get(i + 1) else {
-                return Err(format!("missing argument after '{tok}' in {context_label}"));
+                return Err(pinara_core::tr!(
+                    "engine.providers.ninja_missing_argument",
+                    option = tok,
+                    context = context_label
+                ));
             };
             let resolved = resolve_forced_include_file(next)?;
             out.push("--preinclude".to_string());
@@ -1795,8 +1860,10 @@ fn map_and_validate_keil_misc_flags(
             "-I" | "-isystem" | "-iquote" | "-idirafter" | "-L" | "--userlibpath"
         ) {
             let Some(next) = tokens.get(i + 1) else {
-                return Err(format!(
-                    "missing directory after '{tok}' in {context_label}"
+                return Err(pinara_core::tr!(
+                    "engine.providers.ninja_missing_directory",
+                    option = tok,
+                    context = context_label
                 ));
             };
             let resolved = resolve_against_uvprojx(uvprojx_dir, Path::new(next))
@@ -1862,8 +1929,10 @@ fn map_and_validate_keil_misc_flags(
 
         // 5. Reject bare positional arguments or unmapped `--key=path` options carrying file/path values
         if !tok.starts_with('-') {
-            return Err(format!(
-                "unmapped positional argument '{tok}' in {context_label}"
+            return Err(pinara_core::tr!(
+                "engine.providers.ninja_unmapped_argument",
+                option = tok,
+                context = context_label
             ));
         }
         if !tok.starts_with("-D")
@@ -1871,8 +1940,10 @@ fn map_and_validate_keil_misc_flags(
             && let Some((_, rhs)) = tok.split_once('=')
             && looks_like_unmapped_file_or_rel_path(rhs)
         {
-            return Err(format!(
-                "unmapped path-bearing option '{tok}' in {context_label}"
+            return Err(pinara_core::tr!(
+                "engine.providers.ninja_unmapped_path",
+                option = tok,
+                context = context_label
             ));
         }
 

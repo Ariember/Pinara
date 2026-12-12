@@ -206,7 +206,7 @@ impl SshHost {
                     || e.name.chars().any(char::is_control)
             })
         {
-            return Err("SSH: unsupported directory entry".into());
+            return Err(pinara_core::tr!("engine.io.ssh_invalid_entry").into());
         }
         Ok(dir)
     }
@@ -217,7 +217,7 @@ impl SshHost {
             .strip_prefix(b"file\n")
             .filter(|b| b.len() <= MAX_BYTES)
             .map(<[u8]>::to_vec)
-            .ok_or_else(|| "SSH: invalid file response".into())
+            .ok_or_else(|| pinara_core::tr!("engine.io.ssh_invalid_file").into())
     }
 
     pub async fn save(
@@ -231,7 +231,7 @@ impl SshHost {
             .request("save", path, Some((expected, bytes)), cancel, None)
             .await?;
         if output != b"saved\n" {
-            return Err("SSH: missing save confirmation".into());
+            return Err(pinara_core::tr!("engine.io.ssh_save_unconfirmed").into());
         }
         Ok(DiskFingerprint::from_bytes(bytes))
     }
@@ -248,7 +248,7 @@ impl SshHost {
         let mut input = HELPER.to_vec();
         if let Some((expected, bytes)) = upload {
             if bytes.len() > MAX_BYTES {
-                return Err("SSH: file exceeds 2 MiB".into());
+                return Err(pinara_core::tr!("engine.io.ssh_size_limit").into());
             }
             header["expected"] = json!(expected.sha256_hex);
             header["length"] = json!(bytes.len());
@@ -309,15 +309,32 @@ impl SshHost {
             runner.run_with_input(req, cancel, None, Some(input)).await
         };
         if !result.is_success() || result.stdout_truncated {
-            let detail = result.stderr_lossy();
+            let stderr = result.stderr_lossy();
+            let detail = ssh_error_detail(stderr.trim());
             return Err(format!(
-                "SSH {:?}: {}",
-                result.status,
-                detail.trim().chars().take(512).collect::<String>()
+                "SSH {}: {}",
+                result.status.label(),
+                detail.chars().take(512).collect::<String>()
             ));
         }
         Ok(result.stdout)
     }
+}
+
+// Only the bundled helper's final line is a code. Keep OpenSSH diagnostics verbatim.
+fn ssh_error_detail(stderr: &str) -> String {
+    let (prefix, code) = stderr.split_at(stderr.rfind('\n').map_or(0, |i| i + 1));
+    let message = match code {
+        "pinara-ssh:regular_only" => pinara_core::tr!("engine.io.ssh_regular_only"),
+        "pinara-ssh:size_limit" => pinara_core::tr!("engine.io.ssh_size_limit"),
+        "pinara-ssh:invalid_upload" => pinara_core::tr!("engine.io.ssh_invalid_upload"),
+        "pinara-ssh:not_writable" => pinara_core::tr!("engine.io.ssh_not_writable"),
+        "pinara-ssh:file_changed" => pinara_core::tr!("engine.io.ssh_file_changed"),
+        "pinara-ssh:too_many_entries" => pinara_core::tr!("engine.io.ssh_too_many_entries"),
+        "pinara-ssh:unknown_operation" => pinara_core::tr!("engine.io.ssh_unknown_operation"),
+        _ => return stderr.to_owned(),
+    };
+    format!("{prefix}{message}")
 }
 
 fn parse_port(port: &str) -> Result<u16, String> {
@@ -331,6 +348,19 @@ fn parse_port(port: &str) -> Result<u16, String> {
 mod tests {
     use super::*;
     use pinara_core::command_words;
+
+    #[test]
+    fn ssh_helper_messages_preserve_external_diagnostics() {
+        assert_eq!(
+            ssh_error_detail("notice\r\npinara-ssh:file_changed"),
+            format!(
+                "notice\r\n{}",
+                pinara_core::tr!("engine.io.ssh_file_changed")
+            )
+        );
+        assert_eq!(ssh_error_detail("Permission denied"), "Permission denied");
+        assert_eq!(ssh_error_detail("pinara-ssh:unknown"), "pinara-ssh:unknown");
+    }
 
     #[test]
     fn ssh_form_validates_ports_and_keeps_credentials_out_of_commands() {
@@ -539,7 +569,10 @@ mod tests {
             .save(&path, &expected, b"stale", cancel.clone())
             .await
             .unwrap_err();
-        assert!(conflict.contains("Conflict"), "{conflict}");
+        assert!(
+            conflict.contains(pinara_core::tr!("engine.io.ssh_file_changed")),
+            "{conflict}"
+        );
         assert_eq!(
             host.read(&path, cancel.clone()).await.unwrap(),
             edited.as_bytes()
@@ -552,7 +585,7 @@ mod tests {
             host.list("~", cancel)
                 .await
                 .unwrap_err()
-                .contains("Cancelled")
+                .contains(pinara_core::tr!("core.misc.process_cancelled"))
         );
     }
 }

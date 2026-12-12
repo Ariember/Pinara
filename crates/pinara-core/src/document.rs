@@ -114,7 +114,7 @@ impl LineEnding {
         match self {
             Self::Lf => "LF",
             Self::CrLf => "CRLF",
-            Self::Mixed => "Mixed",
+            Self::Mixed => crate::tr!("core.document.mixed"),
         }
     }
 }

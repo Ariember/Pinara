@@ -2053,7 +2053,11 @@ impl PinaraWorkbench {
             .child(
                 Button::new("debug-rtt-format")
                     .small()
-                    .label(if rtt.hex_mode { "HEX" } else { "Text" })
+                    .label(if rtt.hex_mode {
+                        "HEX"
+                    } else {
+                        tr!("devices.debug.rtt_text")
+                    })
                     .on_click(cx.listener(|wb, _, _, cx| {
                         wb.debug_panel.inspection.rtt.hex_mode =
                             !wb.debug_panel.inspection.rtt.hex_mode;

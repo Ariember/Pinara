@@ -109,3 +109,59 @@ en = "Debug session failed to start: {detail}"
 [abort_cancelled_by_user]
 zh = "用户已取消工作流"
 en = "Workflow cancelled by user"
+
+[esp_empty_offset]
+zh = "flasher_args.json 中的烧录偏移量为空"
+en = "flasher_args.json contains empty flash offset"
+
+[esp_no_images]
+zh = "flasher_args.json 中的 flash_files 为空"
+en = "flasher_args.json contains empty flash_files"
+
+[esp_missing_chip]
+zh = "flasher_args.json 缺少 extra_esptool_args.chip"
+en = "flasher_args.json missing extra_esptool_args.chip"
+
+[esp_invalid_manifest]
+zh = "flasher_args.json 无效：{error}"
+en = "invalid flasher_args.json: {error}"
+
+[esp_invalid_path]
+zh = "烧录文件路径无效：{path}"
+en = "invalid flash file path: {path}"
+
+[esp_path_escapes]
+zh = "烧录文件路径超出 build_dir 范围：{path}"
+en = "flash file path escapes build_dir: {path}"
+
+[esp_relative_path]
+zh = "烧录文件必须使用相对于 build_dir 的路径：{path}"
+en = "flash file path must be relative to build_dir: {path}"
+
+[esp_empty_path]
+zh = "flasher_args.json 中的烧录文件路径为空"
+en = "empty flash file path in flasher_args.json"
+
+[empty_snapshot_identity]
+zh = "产物快照的 SHA-256 或路径为空"
+en = "artifact snapshot SHA-256 or snapshot path is empty"
+
+[missing_firmware_snapshot]
+zh = "构建成功，但缺少已验证的固件快照"
+en = "build succeeded without a verified firmware artifact snapshot"
+
+[build_not_completed]
+zh = "构建未成功完成"
+en = "build did not reach terminal succeeded status"
+
+[mismatched_build_task]
+zh = "构建摘要中的任务 #{actual} 与工作流中的构建任务 #{expected} 不一致"
+en = "build summary task #{actual} does not match workflow build task #{expected}"
+
+[missing_build_summary]
+zh = "缺少构建结果摘要"
+en = "missing build run summary"
+
+[build_not_dispatched]
+zh = "本次工作流尚未启动构建"
+en = "build step was never dispatched for this workflow run"

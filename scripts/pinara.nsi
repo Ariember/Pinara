@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "x64.nsh"
@@ -22,9 +22,20 @@ BrandingText "Pinara ${VERSION}"
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
+LangString RequireX64 ${LANG_ENGLISH} "Pinara requires Windows x64."
+LangString RequireX64 ${LANG_SIMPCHINESE} "Pinara 需要 64 位 Windows。"
+LangString AlreadyInstalled ${LANG_ENGLISH} "Use Settings > About to update Pinara, or uninstall the existing copy first."
+LangString AlreadyInstalled ${LANG_SIMPCHINESE} "请在“设置 → 关于”中更新 Pinara，或先卸载已安装的版本。"
+LangString EmptyFolder ${LANG_ENGLISH} "Please select an empty folder for Pinara."
+LangString EmptyFolder ${LANG_SIMPCHINESE} "请选择一个空文件夹安装 Pinara。"
+LangString RegistrationFailed ${LANG_ENGLISH} "Failed to register Pinara."
+LangString RegistrationFailed ${LANG_SIMPCHINESE} "注册 Pinara 失败。"
+LangString CloseBeforeUninstall ${LANG_ENGLISH} "Close Pinara before uninstalling."
+LangString CloseBeforeUninstall ${LANG_SIMPCHINESE} "请先关闭 Pinara 再卸载。"
+
 Function .onInit
   ${IfNot} ${RunningX64}
-    MessageBox MB_ICONSTOP "Pinara requires Windows x64." /SD IDOK
+    MessageBox MB_ICONSTOP "$(RequireX64)" /SD IDOK
     Abort
   ${EndIf}
   ; The shortcut and uninstall registration are shared by all install locations.
@@ -32,7 +43,7 @@ Function .onInit
   ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
   ${If} $0 != ""
   ${AndIf} ${FileExists} "$0\pinara.exe"
-    MessageBox MB_ICONSTOP "Use Settings > About to update Pinara, or uninstall the existing copy first.$\r$\n$0" /SD IDOK
+    MessageBox MB_ICONSTOP "$(AlreadyInstalled)$\r$\n$0" /SD IDOK
     Abort
   ${EndIf}
 FunctionEnd
@@ -45,7 +56,7 @@ loop:
   StrCmp $1 "." next
   StrCmp $1 ".." next
   FindClose $0
-  MessageBox MB_ICONSTOP "Please select an empty folder for Pinara.$\r$\n$INSTDIR" /SD IDOK
+  MessageBox MB_ICONSTOP "$(EmptyFolder)$\r$\n$INSTDIR" /SD IDOK
   Abort
 next:
   FindNext $0 $1
@@ -74,13 +85,13 @@ Section
   WriteRegDWORD HKCU "${ARP}" "NoModify" 1
   WriteRegDWORD HKCU "${ARP}" "NoRepair" 1
   IfErrors 0 +2
-    Abort "Failed to register Pinara."
+    Abort "$(RegistrationFailed)"
 SectionEnd
 
 Section "Uninstall"
   Delete "$INSTDIR\pinara.exe"
   IfErrors 0 +3
-    MessageBox MB_ICONSTOP "Close Pinara before uninstalling." /SD IDOK
+    MessageBox MB_ICONSTOP "$(CloseBeforeUninstall)" /SD IDOK
     Abort
   ; An in-app update changes the archive name. Keep all archives if the installed
   ; manifest cannot be read or its commit is invalid. Never interpolate a path into code.

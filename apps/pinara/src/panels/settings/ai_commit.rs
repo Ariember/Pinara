@@ -24,9 +24,7 @@ impl AiForm {
 
     fn key_input(window: &mut Window, cx: &mut Context<PinaraWorkbench>) -> Entity<InputState> {
         cx.new(|cx| {
-            InputState::new(window, cx)
-                .masked(true)
-                .placeholder(tr!("git.panel.ai_key_hint"))
+            crate::language::input(window, cx, || tr!("git.panel.ai_key_hint")).masked(true)
         })
     }
 
@@ -179,7 +177,7 @@ pub(super) fn render(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) ->
         .children(
             [
                 ("Base URL", &form.url),
-                ("Model", &form.model),
+                (tr!("git.panel.ai_model"), &form.model),
                 ("API Key", &form.key),
             ]
             .into_iter()
@@ -217,4 +215,61 @@ pub(super) fn render(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) ->
                 ),
         )
         .into_any_element()
+}
+
+#[cfg(test)]
+#[gpui_kit::test]
+fn display_language_refreshes_existing_settings_hints(cx: &mut gpui_kit::TestAppContext) {
+    cx.background_executor.allow_parking();
+    let (wb, vcx) = cx.add_window_view(|window, cx| {
+        gpui_kit::init(cx);
+        ui::init_theme(gpui_kit::component::ThemeMode::Light, cx);
+        PinaraWorkbench::new_with_config(
+            pinara_engine::EngineRuntime::new().unwrap(),
+            None,
+            None,
+            crate::workbench::WorkbenchConfig {
+                config_dir: Some(
+                    std::env::temp_dir().join(format!("pinara-hints-{}", std::process::id())),
+                ),
+                auto_probe_tools_on_startup: false,
+                ..Default::default()
+            },
+            window,
+            cx,
+        )
+    });
+    // Simulate stale hints without changing the process-wide language of parallel tests.
+    vcx.update(|window, cx| {
+        wb.update(cx, |wb, cx| {
+            let settings = &wb.settings_ui;
+            settings
+                .ai
+                .key
+                .update(cx, |input, cx| input.set_placeholder("", window, cx));
+            settings.tree_exclude_input.update(cx, |input, cx| {
+                input.set_value("*.o", window, cx);
+                input.set_placeholder("", window, cx);
+            });
+            cx.set_global(crate::language::DisplayLanguage);
+            settings.refresh_placeholders(window, cx);
+        });
+    });
+    wb.read_with(vcx, |wb, cx| {
+        let settings = &wb.settings_ui;
+        let key = settings.ai.key.read(cx).presentation();
+        assert!(key.is_masked());
+        assert_eq!(key.placeholder().as_ref(), tr!("git.panel.ai_key_hint"));
+        let rules = settings.tree_exclude_input.read(cx);
+        assert_eq!(rules.value().as_ref(), "*.o");
+        assert_eq!(
+            rules.presentation().placeholder().as_ref(),
+            tr!("workbench.file_preferences.exclude_placeholder")
+        );
+        assert_eq!(
+            crate::editor::find_language_spec("plaintext").label(),
+            tr!("editor.document.plain_text")
+        );
+        assert_eq!(crate::editor::find_language_spec("asm").label(), "Assembly");
+    });
 }

@@ -1228,7 +1228,7 @@ async fn run_pyocd_flash_pipeline(
                             failure_kind = Some(FlashFailureKind::VerifyFailed);
                             failure_message = Some(pinara_core::tr!(
                                 "engine.flash.pyocd_readback_verify_failed",
-                                detail = format!("{other:?}: {}", rb_text.trim())
+                                detail = format!("{}: {}", other.label(), rb_text.trim())
                             ));
                             verify_outcome = FlashStepOutcome::Failed;
                         }
@@ -1304,7 +1304,7 @@ async fn run_pyocd_flash_pipeline(
                         failure_kind = Some(FlashFailureKind::ResetFailed);
                         failure_message = Some(pinara_core::tr!(
                             "engine.flash.pyocd_reset_failed",
-                            detail = format!("{other:?}: {}", rst_text.trim())
+                            detail = format!("{}: {}", other.label(), rst_text.trim())
                         ));
                         reset_outcome = FlashStepOutcome::Failed;
                     }

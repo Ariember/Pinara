@@ -1447,6 +1447,13 @@ impl SettingsModalState {
         self.keys_search_input.update(cx, |input, cx| {
             input.set_placeholder(tr!("settings.shortcuts.search_placeholder"), window, cx);
         });
+        self.tree_exclude_input.update(cx, |input, cx| {
+            input.set_placeholder(
+                tr!("workbench.file_preferences.exclude_placeholder"),
+                window,
+                cx,
+            );
+        });
         self.terminal_custom_shell_input.update(cx, |input, cx| {
             input.set_placeholder(
                 tr!("settings.general.terminal_custom_shell_placeholder"),
@@ -2901,7 +2908,7 @@ fn render_item_row(
         SettingItem::DetectLanguageOnPaste => toggle!(detect_language_on_paste),
         SettingItem::DefaultNewFileLanguage => {
             let current = cfg.default_new_file_language.clone();
-            let display = crate::editor::find_language_spec(&current).display;
+            let display = crate::editor::find_language_spec(&current).label();
             let view = cx.entity();
             let current_for_menu = current.clone();
             let control = settings_select_trigger("select-default-lang", display)
@@ -2910,7 +2917,7 @@ fn render_item_row(
                     for spec in crate::editor::ALL_LANGUAGES {
                         let v = view.clone();
                         menu = menu.item(
-                            PopupMenuItem::new(spec.display)
+                            PopupMenuItem::new(spec.label())
                                 .checked(current_for_menu.eq_ignore_ascii_case(spec.id))
                                 .on_click(move |_, window, cx| {
                                     v.update(cx, |this, cx| {

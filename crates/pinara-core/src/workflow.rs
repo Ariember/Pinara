@@ -557,13 +557,13 @@ pub fn verify_fresh_build_for_device<'a>(
 
     let Some(expected_task_id) = identity.dispatched_build_task_id else {
         return Err(WorkflowAbortReason::StaleOrMissingArtifact {
-            detail: "build step was never dispatched for this workflow run".to_string(),
+            detail: crate::tr!("core.workflow.build_not_dispatched").to_string(),
         });
     };
 
     let Some(summary) = summary else {
         return Err(WorkflowAbortReason::StaleOrMissingArtifact {
-            detail: "missing build run summary".to_string(),
+            detail: crate::tr!("core.workflow.missing_build_summary").to_string(),
         });
     };
 
@@ -576,9 +576,10 @@ pub fn verify_fresh_build_for_device<'a>(
     if summary.task_id != expected_task_id || summary.task_id.0 < identity.min_fresh_build_task_id.0
     {
         return Err(WorkflowAbortReason::StaleOrMissingArtifact {
-            detail: format!(
-                "build summary task #{} does not match workflow build task #{}",
-                summary.task_id.0, expected_task_id.0
+            detail: crate::tr!(
+                "core.workflow.mismatched_build_task",
+                actual = summary.task_id.0,
+                expected = expected_task_id.0
             ),
         });
     }
@@ -595,7 +596,7 @@ pub fn verify_fresh_build_for_device<'a>(
         BuildStatus::TimedOut { .. } => return Err(WorkflowAbortReason::BuildTimedOut),
         BuildStatus::Idle | BuildStatus::Running { .. } => {
             return Err(WorkflowAbortReason::StaleOrMissingArtifact {
-                detail: "build did not reach terminal succeeded status".to_string(),
+                detail: crate::tr!("core.workflow.build_not_completed").to_string(),
             });
         }
     }
@@ -636,7 +637,7 @@ pub fn verify_fresh_build_for_device<'a>(
 
     let Some(artifact) = summary.artifact.as_ref() else {
         return Err(WorkflowAbortReason::StaleOrMissingArtifact {
-            detail: "build succeeded without a verified firmware artifact snapshot".to_string(),
+            detail: crate::tr!("core.workflow.missing_firmware_snapshot").to_string(),
         });
     };
 
@@ -650,7 +651,7 @@ pub fn verify_fresh_build_for_device<'a>(
 
     if artifact.elf_sha256.trim().is_empty() || artifact.snapshot_elf_path.as_os_str().is_empty() {
         return Err(WorkflowAbortReason::StaleOrMissingArtifact {
-            detail: "artifact snapshot SHA-256 or snapshot path is empty".to_string(),
+            detail: crate::tr!("core.workflow.empty_snapshot_identity").to_string(),
         });
     }
 
@@ -865,12 +866,13 @@ fn parse_flash_offset_sort_key(raw: &str) -> u64 {
 fn validate_relative_flash_file_path(raw: &str) -> Result<PathBuf, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err("empty flash file path in flasher_args.json".to_string());
+        return Err(crate::tr!("core.workflow.esp_empty_path").to_string());
     }
     let path = Path::new(trimmed);
     if path.is_absolute() {
-        return Err(format!(
-            "flash file path must be relative to build_dir: {trimmed}"
+        return Err(crate::tr!(
+            "core.workflow.esp_relative_path",
+            path = trimmed
         ));
     }
     let mut normalized = PathBuf::new();
@@ -879,32 +881,32 @@ fn validate_relative_flash_file_path(raw: &str) -> Result<PathBuf, String> {
             Component::Normal(part) => normalized.push(part),
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(format!("flash file path escapes build_dir: {trimmed}"));
+                return Err(crate::tr!("core.workflow.esp_path_escapes", path = trimmed));
             }
         }
     }
     if normalized.as_os_str().is_empty() {
-        return Err(format!("invalid flash file path: {trimmed}"));
+        return Err(crate::tr!("core.workflow.esp_invalid_path", path = trimmed));
     }
     Ok(normalized)
 }
 
 /// Parses and validates `<build_dir>/flasher_args.json` produced by an ESP-IDF build.
 pub fn parse_esp_flasher_args_json(bytes: &[u8]) -> Result<EspFlasherArgsSpec, String> {
-    let parsed: RawEspFlasherArgs =
-        serde_json::from_slice(bytes).map_err(|e| format!("invalid flasher_args.json: {e}"))?;
+    let parsed: RawEspFlasherArgs = serde_json::from_slice(bytes)
+        .map_err(|e| crate::tr!("core.workflow.esp_invalid_manifest", error = e))?;
     let chip = parsed.extra_esptool_args.chip.trim().to_string();
     if chip.is_empty() {
-        return Err("flasher_args.json missing extra_esptool_args.chip".to_string());
+        return Err(crate::tr!("core.workflow.esp_missing_chip").to_string());
     }
     if parsed.flash_files.is_empty() {
-        return Err("flasher_args.json contains empty flash_files".to_string());
+        return Err(crate::tr!("core.workflow.esp_no_images").to_string());
     }
     let mut flash_files = Vec::with_capacity(parsed.flash_files.len());
     for (offset, rel_raw) in parsed.flash_files {
         let trimmed_offset = offset.trim().to_string();
         if trimmed_offset.is_empty() {
-            return Err("flasher_args.json contains empty flash offset".to_string());
+            return Err(crate::tr!("core.workflow.esp_empty_offset").to_string());
         }
         let rel_path = validate_relative_flash_file_path(&rel_raw)?;
         flash_files.push((trimmed_offset, rel_path));

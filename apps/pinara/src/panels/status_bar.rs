@@ -515,7 +515,7 @@ fn render_eol_control(
     cx: &mut Context<PinaraWorkbench>,
 ) -> AnyElement {
     let eol_label = match current_eol {
-        Some(LineEnding::Mixed) => "Mixed ⚠",
+        Some(LineEnding::Mixed) => tr!("panels.status_bar.eol_mixed"),
         Some(other) => other.label(),
         None => "-",
     };
@@ -787,7 +787,7 @@ fn render_language_picker_popover_body(
             ix,
             doc_id,
             spec.id,
-            spec.display,
+            spec.label(),
             spec.id == lang_id,
             is_auto,
             fg,

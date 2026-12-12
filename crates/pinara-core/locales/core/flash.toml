@@ -373,3 +373,11 @@ en = "pyOCD detected no connected debug probes"
 [err_pyocd_probe_choice_required]
 zh = "连接了多支探针（{available}），必须先绑定唯一探针序列号"
 en = "Multiple probes are connected ({available}); an explicit unique probe UID is required"
+
+[pyocd_missing_probe_array]
+zh = "pyocd json --probes 的输出缺少有效的 boards 或 probes 数组"
+en = "pyocd json --probes output has no valid 'boards' or 'probes' array"
+
+[pyocd_invalid_probe_output]
+zh = "pyocd json --probes 的输出无效：{err}"
+en = "invalid pyocd json --probes output: {err}"

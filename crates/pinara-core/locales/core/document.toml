@@ -1,3 +1,7 @@
+[mixed]
+zh = "混合"
+en = "Mixed"
+
 [lsp_non_utf8_note]
 zh = "非 UTF-8 仅保证编辑兼容，clangd 语言服务以 UTF-8 项目为主"
 en = "Non-UTF-8 files are supported for editing; clangd language services primarily target UTF-8 projects"

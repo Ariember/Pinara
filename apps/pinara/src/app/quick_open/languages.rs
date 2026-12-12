@@ -23,7 +23,7 @@ impl PinaraWorkbench {
                 .iter()
                 .enumerate()
                 .map(|(index, spec)| Candidate {
-                    label: spec.display.into(),
+                    label: spec.label().into(),
                     detail: spec.id.into(),
                     search_path: spec.id.into(),
                     shortcut: None,

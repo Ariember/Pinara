@@ -198,10 +198,10 @@ impl EspFlashManifest {
         let clean_build = strip_windows_verbatim_prefix(&build_dir);
         let clean_art_build = strip_windows_verbatim_prefix(&artifact.build_directory);
         if FilePathKey::from_path(&clean_build) != FilePathKey::from_path(&clean_art_build) {
-            return Err(format!(
-                "artifact build directory '{}' does not match bound ESP-IDF build directory '{}'",
-                clean_art_build.display(),
-                clean_build.display()
+            return Err(pinara_core::tr!(
+                "engine.cmake.esp_directory_mismatch",
+                actual = clean_art_build.display(),
+                expected = clean_build.display()
             ));
         }
 
@@ -214,18 +214,22 @@ impl EspFlashManifest {
             let expected_elf = clean_build.join(app_elf);
             let clean_orig_elf = strip_windows_verbatim_prefix(&artifact.original_elf_path);
             if FilePathKey::from_path(&expected_elf) != FilePathKey::from_path(&clean_orig_elf) {
-                return Err(format!(
-                    "project_description.json app_elf '{}' does not match verified artifact '{}'",
-                    expected_elf.display(),
-                    clean_orig_elf.display()
+                return Err(pinara_core::tr!(
+                    "engine.cmake.esp_elf_mismatch",
+                    expected = expected_elf.display(),
+                    actual = clean_orig_elf.display()
                 ));
             }
         }
 
         let flasher_args_path = clean_build.join("flasher_args.json");
-        let flasher_bytes = tokio::fs::read(&flasher_args_path)
-            .await
-            .map_err(|e| format!("missing {}: {e}", flasher_args_path.display()))?;
+        let flasher_bytes = tokio::fs::read(&flasher_args_path).await.map_err(|e| {
+            pinara_core::tr!(
+                "engine.cmake.esp_unreadable",
+                path = flasher_args_path.display(),
+                error = e
+            )
+        })?;
         let flasher_args_sha256 = sha256_hex(&flasher_bytes);
         let spec = parse_esp_flasher_args_json(&flasher_bytes)?;
 
@@ -243,21 +247,24 @@ impl EspFlashManifest {
         ));
         tokio::fs::create_dir_all(&snapshot_dir)
             .await
-            .map_err(|e| format!("create ESP flash snapshot dir: {e}"))?;
+            .map_err(|e| pinara_core::tr!("engine.cmake.esp_snapshot_directory", error = e))?;
 
         let mut entries = Vec::with_capacity(spec.flash_files.len());
         for (idx, (offset, rel_path)) in spec.flash_files.iter().enumerate() {
             let build_file_path = clean_build.join(rel_path);
             let bytes = tokio::fs::read(&build_file_path).await.map_err(|e| {
-                format!(
-                    "missing flash image '{}' ({offset}): {e}",
-                    build_file_path.display()
+                pinara_core::tr!(
+                    "engine.cmake.esp_read_image",
+                    path = build_file_path.display(),
+                    offset = offset,
+                    error = e
                 )
             })?;
             if bytes.is_empty() {
-                return Err(format!(
-                    "flash image '{}' ({offset}) is empty",
-                    build_file_path.display()
+                return Err(pinara_core::tr!(
+                    "engine.cmake.esp_empty_image",
+                    path = build_file_path.display(),
+                    offset = offset
                 ));
             }
             let sha256 = sha256_hex(&bytes);
@@ -268,7 +275,13 @@ impl EspFlashManifest {
             let snapshot_file_path = snapshot_dir.join(format!("{idx:02}_{file_name}"));
             tokio::fs::write(&snapshot_file_path, &bytes)
                 .await
-                .map_err(|e| format!("snapshot flash image '{}': {e}", rel_path.display()))?;
+                .map_err(|e| {
+                    pinara_core::tr!(
+                        "engine.cmake.esp_snapshot_image",
+                        path = rel_path.display(),
+                        error = e
+                    )
+                })?;
 
             entries.push(EspFlashFileEntry {
                 offset: offset.clone(),
@@ -301,45 +314,66 @@ impl EspFlashManifest {
     pub async fn verify_before_flash(&self) -> Result<(), String> {
         let live_flasher = tokio::fs::read(&self.flasher_args_path)
             .await
-            .map_err(|e| format!("flasher_args.json unreadable ({e})"))?;
+            .map_err(|e| {
+                pinara_core::tr!(
+                    "engine.cmake.esp_unreadable",
+                    path = "flasher_args.json",
+                    error = e
+                )
+            })?;
         if sha256_hex(&live_flasher) != self.flasher_args_sha256 {
-            return Err("flasher_args.json modified".to_string());
+            return Err(pinara_core::tr!(
+                "engine.cmake.esp_modified",
+                path = "flasher_args.json"
+            ));
         }
         if let (Some(fa_path), Some(expected_sha)) =
             (&self.flash_args_path, &self.flash_args_sha256)
         {
-            let live_fa = tokio::fs::read(fa_path)
-                .await
-                .map_err(|e| format!("flash_args unreadable ({e})"))?;
+            let live_fa = tokio::fs::read(fa_path).await.map_err(|e| {
+                pinara_core::tr!(
+                    "engine.cmake.esp_unreadable",
+                    path = "flash_args",
+                    error = e
+                )
+            })?;
             if &sha256_hex(&live_fa) != expected_sha {
-                return Err("flash_args modified".to_string());
+                return Err(pinara_core::tr!(
+                    "engine.cmake.esp_modified",
+                    path = "flash_args"
+                ));
             }
         }
         for entry in &self.entries {
             let build_bytes = tokio::fs::read(&entry.build_file_path).await.map_err(|e| {
-                format!(
-                    "{} missing or unreadable ({e})",
-                    entry.relative_path.display()
+                pinara_core::tr!(
+                    "engine.cmake.esp_unreadable",
+                    path = entry.relative_path.display(),
+                    error = e
                 )
             })?;
             if build_bytes.len() as u64 != entry.byte_len
                 || sha256_hex(&build_bytes) != entry.sha256
             {
-                return Err(format!("{} modified", entry.relative_path.display()));
+                return Err(pinara_core::tr!(
+                    "engine.cmake.esp_modified",
+                    path = entry.relative_path.display()
+                ));
             }
             let snap_bytes = tokio::fs::read(&entry.snapshot_file_path)
                 .await
                 .map_err(|e| {
-                    format!(
-                        "snapshot for {} missing ({e})",
-                        entry.relative_path.display()
+                    pinara_core::tr!(
+                        "engine.cmake.esp_snapshot_missing",
+                        path = entry.relative_path.display(),
+                        error = e
                     )
                 })?;
             if snap_bytes.len() as u64 != entry.byte_len || sha256_hex(&snap_bytes) != entry.sha256
             {
-                return Err(format!(
-                    "snapshot for {} corrupted",
-                    entry.relative_path.display()
+                return Err(pinara_core::tr!(
+                    "engine.cmake.esp_snapshot_corrupt",
+                    path = entry.relative_path.display()
                 ));
             }
         }

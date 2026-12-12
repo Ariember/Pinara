@@ -258,6 +258,10 @@ en = "Memory Details (Top {symbols} · {sections} sec)"
 zh = "容量未知"
 en = "Capacity unknown"
 
+[mem_tag_other]
+zh = "其他"
+en = "Other"
+
 [mem_tag_high_usage]
 zh = "≥85%"
 en = "≥85%"

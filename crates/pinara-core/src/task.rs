@@ -121,6 +121,18 @@ pub enum ProcessExitStatus {
     Terminated,
 }
 
+impl ProcessExitStatus {
+    pub fn label(&self) -> String {
+        match self {
+            Self::Exited(code) => crate::tr!("core.misc.process_exit_code", code = code),
+            Self::TimedOut => crate::tr!("core.build.failure_timed_out").to_owned(),
+            Self::Cancelled => crate::tr!("core.misc.process_cancelled").to_owned(),
+            Self::SpawnFailed(error) => crate::tr!("core.misc.process_spawn_failed", error = error),
+            Self::Terminated => crate::tr!("core.misc.process_terminated").to_owned(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessResult {
     pub task_id: TaskId,

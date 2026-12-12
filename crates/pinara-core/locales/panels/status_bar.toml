@@ -78,6 +78,10 @@ en = "{line}:{col} ({lines} lines, {chars} chars)"
 zh = "点击跳转到指定行 (Ctrl+G)"
 en = "Click to go to line (Ctrl+G)"
 
+[eol_mixed]
+zh = "混合 ⚠"
+en = "Mixed ⚠"
+
 [eol_tooltip]
 zh = "选择换行符（CRLF / LF）"
 en = "Select line ending (CRLF / LF)"

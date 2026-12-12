@@ -123,7 +123,7 @@ impl PinaraWorkbench {
         let count = rel_paths.len();
         let configured_git = self.settings_ui.config.git_path.clone();
         self.run_git_mutation_logged(
-            format!("git add ({count} files)"),
+            format!("git add ({})", tr!("git.panel.file_count", count = count)),
             tr!("git.panel.busy_stage").to_string(),
             tr!("git.panel.done_stage_files", count = count),
             window,
@@ -153,7 +153,10 @@ impl PinaraWorkbench {
         let count = rel_paths.len();
         let configured_git = self.settings_ui.config.git_path.clone();
         self.run_git_mutation_logged(
-            format!("git restore --staged ({count} files)"),
+            format!(
+                "git restore --staged ({})",
+                tr!("git.panel.file_count", count = count)
+            ),
             tr!("git.panel.busy_unstage").to_string(),
             tr!("git.panel.done_unstage_files", count = count),
             window,
@@ -943,9 +946,10 @@ impl PinaraWorkbench {
         let lbl = pattern.clone();
         let configured_git = self.settings_ui.config.git_path.clone();
         self.run_git_mutation_logged(
-            format!(
-                "ignore {lbl} -> {}",
-                if local_exclude {
+            tr!(
+                "git.panel.log_ignore",
+                pattern = lbl,
+                path = if local_exclude {
                     ".git/info/exclude"
                 } else {
                     ".gitignore"
@@ -1839,13 +1843,13 @@ impl PinaraWorkbench {
                 let all_untracked = !items.is_empty() && items.iter().all(|(_, u)| *u);
                 let (cmd_label, busy_label, done_label) = if all_untracked {
                     (
-                        format!("delete untracked ({count} files)"),
+                        tr!("git.panel.log_delete_untracked", count = count),
                         tr!("git.panel.busy_delete_untracked").to_string(),
                         tr!("git.panel.done_delete_untracked_files", count = count),
                     )
                 } else {
                     (
-                        format!("git rollback ({count} files)"),
+                        tr!("git.panel.log_discard", count = count),
                         tr!("git.panel.busy_discard").to_string(),
                         tr!("git.panel.done_discard_files", count = count),
                     )

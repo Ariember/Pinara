@@ -1,3 +1,7 @@
+[plain_text]
+zh = "纯文本"
+en = "Plain Text"
+
 [placeholder]
 zh = "打开文件或开始输入..."
 en = "Open a file or start typing..."

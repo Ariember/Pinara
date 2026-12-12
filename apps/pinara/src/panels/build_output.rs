@@ -1741,7 +1741,9 @@ fn render_section_usage_row(
         SectionResidencyKind::FlashAndRam => ui::Tag::warning().xsmall().child("Flash+RAM"),
         SectionResidencyKind::RamOnly => ui::Tag::success().xsmall().child("RAM"),
         SectionResidencyKind::ExternalFlash => ui::Tag::secondary().xsmall().child("Ext Flash"),
-        SectionResidencyKind::Other => ui::Tag::secondary().xsmall().child("Other"),
+        SectionResidencyKind::Other => ui::Tag::secondary()
+            .xsmall()
+            .child(tr!("panels.build_output.mem_tag_other")),
     };
 
     let lma_str = sec

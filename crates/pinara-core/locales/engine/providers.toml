@@ -137,3 +137,135 @@ en = "Failed to re-read Makefile {path} before starting build: {err}"
 [make_goal_missing_on_disk]
 zh = "磁盘上的 Makefile {path} 中未找到所选 Goal \"{goal}\""
 en = "Selected Goal \"{goal}\" was not found in on-disk Makefile {path}"
+
+[ninja_unmapped_path]
+zh = "{context} 中带路径的选项“{option}”没有映射"
+en = "unmapped path-bearing option '{option}' in {context}"
+
+[ninja_unmapped_argument]
+zh = "{context} 中的位置参数“{option}”没有映射"
+en = "unmapped positional argument '{option}' in {context}"
+
+[ninja_missing_directory]
+zh = "{context} 中的“{option}”后缺少目录"
+en = "missing directory after '{option}' in {context}"
+
+[ninja_missing_argument]
+zh = "{context} 中的“{option}”后缺少参数"
+en = "missing argument after '{option}' in {context}"
+
+[ninja_unmapped_option]
+zh = "{context} 中的选项“{option}”没有映射"
+en = "unmapped option '{option}' in {context}"
+
+[ninja_relative_include]
+zh = "无法解析 {context} 中强制包含文件的相对路径“{file}”"
+en = "unresolvable relative forced include '{file}' in {context}"
+
+[ninja_include_missing]
+zh = "找不到 {context} 中强制包含的文件“{file}”"
+en = "missing forced include file '{file}' in {context}"
+
+[ninja_include_empty]
+zh = "{context} 中的包含文件选项为空"
+en = "empty include file option in {context}"
+
+[ninja_linker_misc]
+zh = "链接器 Misc controls"
+en = "Linker Misc controls"
+
+[ninja_misc_context]
+zh = "{file} 的 {tool} MiscControls"
+en = "{tool} MiscControls on {file}"
+
+[ninja_armasm_undefine]
+zh = "{file} 的旧版 armasm <Undefine> 需要 µVision"
+en = "legacy armasm <Undefine> on {file} requires µVision"
+
+[ninja_empty]
+zh = "目标中没有可构建的源文件或目标文件"
+en = "target contains no buildable source or object files"
+
+[ninja_unknown_type]
+zh = "无法识别 {file} 的 FileType({code})"
+en = "unrecognized FileType({code}) for {file}"
+
+[ninja_no_object]
+zh = "找不到目标文件或库文件 ({path})"
+en = "object/library input not found ({path})"
+
+[ninja_no_armasm]
+zh = "旧版 armasm 汇编文件 ({file}) 需要配置 armasm.exe"
+en = "legacy armasm assembly ({file}) without configured armasm.exe"
+
+[ninja_no_assembly]
+zh = "找不到汇编文件 ({path})"
+en = "assembly file not found ({path})"
+
+[ninja_no_source]
+zh = "找不到源文件 ({path})"
+en = "source file not found ({path})"
+
+[ninja_custom_command]
+zh = "文件 {file} 使用自定义构建命令"
+en = "custom build command on file {file}"
+
+[ninja_file_override]
+zh = "文件 {file} 单独设置了 {option}"
+en = "{option} override on file {file}"
+
+[ninja_tool_missing]
+zh = "未配置 {tool} 可执行文件"
+en = "{tool} executable not configured"
+
+[ninja_compiler_missing]
+zh = "未配置 Keil {compiler} 编译器可执行文件"
+en = "Keil {compiler} compiler executable not configured"
+
+[ninja_no_layout]
+zh = "缺少 scatter (.sct) 文件和目标 IROM/IRAM 内存布局"
+en = "missing scatter (.sct) file and target IROM/IRAM memory layout"
+
+[ninja_scatter_missing]
+zh = "找不到 scatter 文件 ({path})"
+en = "scatter file missing on disk ({path})"
+
+[ninja_unmapped_cpu]
+zh = "未找到目标 CPU 到 {tool} 的映射 ({cpu:?})"
+en = "unmapped target CPU for {tool} ({cpu:?})"
+
+[ninja_pack_resolution]
+zh = "已启用的 RTE 组件 {class}::{group} 需要 µVision 解析 Pack 源文件和配置"
+en = "active RTE component {class}::{group} requires µVision Pack source/config resolution"
+
+[ninja_external_generator]
+zh = "RTE 组件 {class}::{group} 使用外部生成器"
+en = "RTE component {class}::{group} with external generator"
+
+[ninja_include_libs]
+zh = "使用了自定义 <IncludeLibs> 库列表"
+en = "custom <IncludeLibs> library list"
+
+[ninja_linker_input]
+zh = "使用了自定义链接器控制文件 (<useFile>/<LinkerInputFile>)"
+en = "custom linker steering file (<useFile>/<LinkerInputFile>)"
+
+[ninja_xo]
+zh = "已启用 Execute-Only 代码生成 (<useXO>)"
+en = "Execute-Only code generation enabled (<useXO>)"
+
+[ninja_lto]
+zh = "已启用 Link-Time Optimization (<uLtcg>/<v6Lto>)"
+en = "Link-Time Optimization enabled (<uLtcg>/<v6Lto>)"
+
+[ninja_ropi]
+zh = "已启用 ROPI/RWPI 位置无关模式 (<Ropi>/<Rwpi>)"
+en = "ROPI/RWPI position-independent mode (<Ropi>/<Rwpi>)"
+
+[ninja_static_library]
+zh = "目标为静态库 (<CreateLib>1)"
+en = "static library target (<CreateLib>1)"
+
+[ninja_user_script]
+zh = "已启用 {hook} 用户脚本"
+en = "{hook} user script enabled"

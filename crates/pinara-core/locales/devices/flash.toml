@@ -477,3 +477,7 @@ en = "Bound erase scope: {scope} (ST-LINK SN: {serial}, Device ID: {device_id})"
 [maint_read_target_first_hint]
 zh = "请先读取并核对实际连接的目标芯片（同一设备租约下复核通过后方可解锁擦除/RDP 操作）。"
 en = "Read and verify the actual connected target MCU first (destructive actions unlock only under an active verified target lease)."
+
+[verified_image_count]
+zh = "已验证 {count} 个镜像"
+en = "{count} verified image(s)"

@@ -10,6 +10,10 @@ en = "AI commit messages"
 zh = "点击生成时，会将待提交的差异（最多 32 KiB，未跟踪文件仅含文件名）发送至所选端点。请先检查敏感信息。"
 en = "Generate sends up to 32 KiB of pending changes to this endpoint, using names only for untracked files. Check for sensitive content first."
 
+[ai_model]
+zh = "模型"
+en = "Model"
+
 [ai_endpoint]
 zh = "端点类型"
 en = "Endpoint type"
@@ -905,3 +909,15 @@ en = "Copied commit hash {hash}"
 [requires_trust]
 zh = "信任此工作区后即可使用 Git。"
 en = "Trust this workspace to use Git."
+
+[log_delete_untracked]
+zh = "删除未跟踪文件（{count} 个）"
+en = "Delete untracked files ({count})"
+
+[log_discard]
+zh = "丢弃更改（{count} 个文件）"
+en = "Discard changes ({count} file(s))"
+
+[log_ignore]
+zh = "将忽略规则 {pattern} 写入 {path}"
+en = "Add ignore rule {pattern} to {path}"

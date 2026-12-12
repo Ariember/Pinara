@@ -101,3 +101,19 @@ en = "Terminal"
 [terminal_cmd_with_exe]
 zh = "命令提示符 (cmd)"
 en = "Command Prompt (cmd)"
+
+[process_exit_code]
+zh = "退出码 {code}"
+en = "Exit code {code}"
+
+[process_cancelled]
+zh = "已取消"
+en = "Cancelled"
+
+[process_spawn_failed]
+zh = "启动失败：{error}"
+en = "Failed to start process: {error}"
+
+[process_terminated]
+zh = "进程已终止"
+en = "Process terminated"

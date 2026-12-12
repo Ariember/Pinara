@@ -11,9 +11,9 @@ import tempfile
 def regular(path):
     info = os.lstat(path)
     if not stat.S_ISREG(info.st_mode):
-        raise ValueError("Only regular files are supported")
+        sys.exit("pinara-ssh:regular_only")
     if info.st_size > limit:
-        raise ValueError("File exceeds the SSH size limit")
+        sys.exit("pinara-ssh:size_limit")
     return info
 
 
@@ -22,17 +22,17 @@ def read_file(path):
     with open(path, "rb") as source:
         data = source.read(limit + 1)
     if len(data) > limit:
-        raise ValueError("File exceeds the SSH size limit")
+        sys.exit("pinara-ssh:size_limit")
     return data
 
 
 def save(path):
     data = stream.read(limit + 1)
     if len(data) != request["length"] or len(data) > limit:
-        raise ValueError("Incomplete or oversized SSH upload")
+        sys.exit("pinara-ssh:invalid_upload")
     info = regular(path)
     if info.st_nlink != 1 or info.st_uid != os.geteuid() or not os.access(path, os.W_OK):
-        raise ValueError("Requires a writable, owned file without hard links")
+        sys.exit("pinara-ssh:not_writable")
     with open(path, "rb") as original:
         fcntl.flock(original, fcntl.LOCK_EX)
         with tempfile.NamedTemporaryFile(dir=os.path.dirname(path), delete=False) as temp:
@@ -47,7 +47,7 @@ def save(path):
                 if (not os.path.samestat(info, current) or
                         current.st_ctime_ns != info.st_ctime_ns or
                         hashlib.sha256(read_file(path)).hexdigest() != request["expected"]):
-                    raise ValueError("Conflict: remote file changed. Reopen before saving.")
+                    sys.exit("pinara-ssh:file_changed")
                 os.replace(name, path)
             finally:
                 if os.path.exists(name):
@@ -63,7 +63,7 @@ def list_directory(path):
             if folder or entry.is_file(follow_symlinks=False):
                 entries.append(dict(name=entry.name, folder=folder))
                 if len(entries) > 4096:
-                    raise ValueError("Directory exceeds 4096 entries")
+                    sys.exit("pinara-ssh:too_many_entries")
     entries.sort(key=lambda e: (not e["folder"], e["name"].casefold()))
     print(json.dumps(dict(path=path, entries=entries)))
 
@@ -80,6 +80,6 @@ try:
     elif request["op"] == "save":
         save(path)
     else:
-        raise ValueError("Unknown SSH operation")
+        sys.exit("pinara-ssh:unknown_operation")
 except (OSError, ValueError, KeyError) as error:
     sys.exit(str(error))

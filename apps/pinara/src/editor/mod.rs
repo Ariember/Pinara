@@ -52,8 +52,17 @@ pub struct LanguageSpec {
     pub id: &'static str,
     /// `gpui-component` highlighter language name.
     pub highlighter: &'static str,
-    /// User-facing label shown in the status bar and language picker.
+    /// Canonical name used for ordering the language picker.
     pub display: &'static str,
+}
+
+impl LanguageSpec {
+    pub fn label(&self) -> &'static str {
+        match self.id {
+            "plaintext" => tr!("editor.document.plain_text"),
+            _ => self.display,
+        }
+    }
 }
 
 /// All languages available in Pinara's language picker and automatic file detection.
@@ -613,7 +622,7 @@ impl EditorAdapter {
     }
 
     pub fn language_display(&self) -> &'static str {
-        self.language_spec.display
+        self.language_spec.label()
     }
 
     pub fn is_language_auto(&self) -> bool {
@@ -1244,5 +1253,5 @@ pub fn detect_language_spec_from_path(path: Option<&Path>) -> &'static LanguageS
 #[allow(dead_code)]
 pub fn detect_language_from_path(path: Option<&Path>) -> (&'static str, &'static str) {
     let spec = detect_language_spec_from_path(path);
-    (spec.highlighter, spec.display)
+    (spec.highlighter, spec.label())
 }

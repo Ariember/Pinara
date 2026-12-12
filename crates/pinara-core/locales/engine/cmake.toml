@@ -501,3 +501,43 @@ en = "Failed to parse existing CMakeUserPresets.json; refusing to overwrite: {er
 [toolchain_lock_unsatisfied_stopped]
 zh = "CMake 实际采用的工具链与锁定套件不一致，已阻止构建（{details}）。请检查 CMakePresets.json 的 environment/cacheVariables 或工具链文件中的硬编码编译器覆盖，或重新配置匹配的套件"
 en = "CMake selected a toolchain that does not match the locked profile; stopped before build ({details}). Check CMakePresets.json environment/cacheVariables or hardcoded compiler overrides in your toolchainFile, or select a matching profile"
+
+[esp_snapshot_corrupt]
+zh = "{path} 的快照已损坏"
+en = "snapshot for {path} corrupted"
+
+[esp_snapshot_missing]
+zh = "无法读取 {path} 的快照（{error}）"
+en = "cannot read snapshot for {path} ({error})"
+
+[esp_modified]
+zh = "{path} 已修改"
+en = "{path} modified"
+
+[esp_unreadable]
+zh = "无法读取 {path}（{error}）"
+en = "{path} unreadable ({error})"
+
+[esp_snapshot_image]
+zh = "无法为烧录镜像“{path}”创建快照：{error}"
+en = "snapshot flash image '{path}': {error}"
+
+[esp_empty_image]
+zh = "烧录镜像“{path}” ({offset}) 为空"
+en = "flash image '{path}' ({offset}) is empty"
+
+[esp_read_image]
+zh = "无法读取烧录镜像“{path}” ({offset})：{error}"
+en = "cannot read flash image '{path}' ({offset}): {error}"
+
+[esp_snapshot_directory]
+zh = "无法创建 ESP 烧录快照目录：{error}"
+en = "create ESP flash snapshot dir: {error}"
+
+[esp_elf_mismatch]
+zh = "project_description.json 的 app_elf“{expected}”与已核验的产物“{actual}”不一致"
+en = "project_description.json app_elf '{expected}' does not match verified artifact '{actual}'"
+
+[esp_directory_mismatch]
+zh = "产物构建目录“{actual}”与指定的 ESP-IDF 构建目录“{expected}”不一致"
+en = "artifact build directory '{actual}' does not match bound ESP-IDF build directory '{expected}'"

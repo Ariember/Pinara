@@ -98,6 +98,10 @@ en = " (file not found)"
 zh = "未报告"
 en = "Not reported"
 
+[overflow_bytes]
+zh = "{bytes} 字节"
+en = "{bytes} bytes"
+
 [memory_overflow_meta]
 zh = "原始链接器溢出信息 | 区域: {region} | 段: {section} | 溢出: {overflow}"
 en = "Raw linker overflow | Region: {region} | Section: {section} | Overflow: {overflow}"

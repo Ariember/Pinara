@@ -157,8 +157,9 @@ impl PinaraWorkbench {
                     Some(tr!("devices.flash.status_timed_out").into())
                 }
                 Ok(Ok(other)) => Some(format!(
-                    "{} ({other:?})",
-                    tr!("devices.flash.status_failed")
+                    "{} ({})",
+                    tr!("devices.flash.status_failed"),
+                    other.label()
                 )),
                 Ok(Err(err)) => Some(err),
                 Err(err) => Some(tr!("devices.flash.task_exited_abnormally", err = err)),
@@ -244,10 +245,13 @@ impl PinaraWorkbench {
         self.flash_panel.cancel = Some(cancel.clone());
         self.flash_panel.workflow_run_id = Some(workflow_run_id);
         self.flash_panel.live_log = format!(
-            "esptool --chip {} -p {} write_flash ({} verified image(s))\n",
+            "esptool --chip {} -p {} write_flash ({})\n",
             manifest.spec.chip,
             port.port_name,
-            manifest.entries.len()
+            tr!(
+                "devices.flash.verified_image_count",
+                count = manifest.entries.len()
+            )
         );
         self.success_notice = None;
         let locks = self.runtime.build_dir_locks();
@@ -345,47 +349,48 @@ impl PinaraWorkbench {
                     return;
                 }
             }
-            let (wf_res, display_status): (Result<(), WorkflowAbortReason>, String) =
-                match job.await {
-                    Ok(Ok(ProcessExitStatus::Exited(0))) => {
-                        (Ok(()), tr!("devices.flash.esp_done").to_owned())
-                    }
-                    Ok(Ok(ProcessExitStatus::Cancelled)) => (
-                        Err(WorkflowAbortReason::CancelledByUser),
-                        tr!("devices.flash.status_cancelled").into(),
-                    ),
-                    Ok(Ok(ProcessExitStatus::TimedOut)) => {
-                        let msg: String = tr!("devices.flash.status_timed_out").into();
-                        (
-                            Err(WorkflowAbortReason::FlashFailed {
-                                detail: msg.clone(),
-                            }),
-                            msg,
-                        )
-                    }
-                    Ok(Ok(other)) => {
-                        let msg = format!("{} ({other:?})", tr!("devices.flash.status_failed"));
-                        (
-                            Err(WorkflowAbortReason::FlashFailed {
-                                detail: msg.clone(),
-                            }),
-                            msg,
-                        )
-                    }
-                    Ok(Err(abort_reason)) => {
-                        let msg = abort_reason.message();
-                        (Err(abort_reason), msg)
-                    }
-                    Err(err) => {
-                        let msg = tr!("devices.flash.task_exited_abnormally", err = err);
-                        (
-                            Err(WorkflowAbortReason::FlashFailed {
-                                detail: msg.clone(),
-                            }),
-                            msg,
-                        )
-                    }
-                };
+            let (wf_res, display_status): (Result<(), WorkflowAbortReason>, String) = match job
+                .await
+            {
+                Ok(Ok(ProcessExitStatus::Exited(0))) => {
+                    (Ok(()), tr!("devices.flash.esp_done").to_owned())
+                }
+                Ok(Ok(ProcessExitStatus::Cancelled)) => (
+                    Err(WorkflowAbortReason::CancelledByUser),
+                    tr!("devices.flash.status_cancelled").into(),
+                ),
+                Ok(Ok(ProcessExitStatus::TimedOut)) => {
+                    let msg: String = tr!("devices.flash.status_timed_out").into();
+                    (
+                        Err(WorkflowAbortReason::FlashFailed {
+                            detail: msg.clone(),
+                        }),
+                        msg,
+                    )
+                }
+                Ok(Ok(other)) => {
+                    let msg = format!("{} ({})", tr!("devices.flash.status_failed"), other.label());
+                    (
+                        Err(WorkflowAbortReason::FlashFailed {
+                            detail: msg.clone(),
+                        }),
+                        msg,
+                    )
+                }
+                Ok(Err(abort_reason)) => {
+                    let msg = abort_reason.message();
+                    (Err(abort_reason), msg)
+                }
+                Err(err) => {
+                    let msg = tr!("devices.flash.task_exited_abnormally", err = err);
+                    (
+                        Err(WorkflowAbortReason::FlashFailed {
+                            detail: msg.clone(),
+                        }),
+                        msg,
+                    )
+                }
+            };
             let _ = this.update(cx, |this, cx| {
                 if this.workspace_epoch == epoch {
                     if wf_res.is_ok() {

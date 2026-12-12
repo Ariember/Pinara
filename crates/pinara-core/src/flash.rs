@@ -2571,12 +2571,12 @@ pub fn build_pyocd_probe_list_args() -> Vec<String> {
 /// Parses `unique_id` values from `pyocd json --probes` JSON output.
 pub fn parse_pyocd_probe_uids(output: &str) -> Result<Vec<String>, String> {
     let val: serde_json::Value = serde_json::from_str(output.trim())
-        .map_err(|err| format!("invalid pyocd json --probes output: {err}"))?;
+        .map_err(|err| crate::tr!("core.flash.pyocd_invalid_probe_output", err = err))?;
     let list = val
         .get("boards")
         .or_else(|| val.get("probes"))
         .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| "pyocd json --probes output missing 'boards' array".to_string())?;
+        .ok_or_else(|| crate::tr!("core.flash.pyocd_missing_probe_array").to_string())?;
     let mut uids = Vec::with_capacity(list.len());
     for item in list {
         if let Some(uid) = item

@@ -195,3 +195,43 @@ en = "Failed to serialize workspace path: {err}"
 [write_queue_aborted]
 zh = "持久化写入任务意外结束"
 en = "Persistence write task terminated unexpectedly"
+
+[ssh_regular_only]
+zh = "仅支持普通文件"
+en = "Only regular files are supported"
+
+[ssh_size_limit]
+zh = "文件超过 SSH 的 2 MiB 大小限制"
+en = "File exceeds the 2 MiB SSH size limit"
+
+[ssh_invalid_upload]
+zh = "SSH 上传内容不完整或超过大小限制"
+en = "Incomplete or oversized SSH upload"
+
+[ssh_not_writable]
+zh = "文件必须属于当前用户、允许写入且没有其他硬链接"
+en = "Requires a writable, owned file without hard links"
+
+[ssh_file_changed]
+zh = "保存冲突：远程文件已更改，请重新打开后再保存。"
+en = "Conflict: remote file changed. Reopen before saving."
+
+[ssh_too_many_entries]
+zh = "目录中的条目超过 4096 个"
+en = "Directory exceeds 4096 entries"
+
+[ssh_unknown_operation]
+zh = "未知的 SSH 操作"
+en = "Unknown SSH operation"
+
+[ssh_invalid_entry]
+zh = "SSH：不支持该目录条目"
+en = "SSH: unsupported directory entry"
+
+[ssh_invalid_file]
+zh = "SSH：文件响应无效"
+en = "SSH: invalid file response"
+
+[ssh_save_unconfirmed]
+zh = "SSH：未收到保存确认"
+en = "SSH: missing save confirmation"

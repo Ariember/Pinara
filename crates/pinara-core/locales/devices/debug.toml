@@ -578,6 +578,10 @@ en = "Control block or SRAM start (e.g. 0x20000000)"
 zh = "发送文本到 RTT 下行通道 0，回车发送"
 en = "Send text to RTT downlink, press Enter"
 
+[rtt_text]
+zh = "文本"
+en = "Text"
+
 [rtt_action_start]
 zh = "启动 RTT"
 en = "Start RTT"
