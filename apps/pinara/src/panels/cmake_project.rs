@@ -2104,8 +2104,16 @@ fn render_cmake_status_summary(
         .into_any_element()
 }
 
-pub(crate) fn notify_cmake_issues(wb: &mut PinaraWorkbench) {
+pub(crate) fn compiler_mismatch_detail(wb: &PinaraWorkbench) -> Option<String> {
     let st = &wb.cmake_project;
+    // Project inspection and tool discovery can finish in either order.
+    if st.inspecting
+        || st.active_entry.is_none()
+        || wb.tools_settings.probing_all
+        || wb.tools_settings.report.is_none()
+    {
+        return None;
+    }
     let is_cmake_family = matches!(
         st.active_provider_kind(),
         Some(BuildProviderKind::Cmake) | None
@@ -2113,7 +2121,7 @@ pub(crate) fn notify_cmake_issues(wb: &mut PinaraWorkbench) {
     let verification = (is_cmake_family && !st.project_config.build.is_esp_idf())
         .then(|| wb.active_cmake_toolchain_verification())
         .flatten();
-    let mismatch_detail = verification
+    verification
         .as_ref()
         .filter(|v| !v.is_fully_consistent())
         .map(|v| v.discrepancy_messages().join("；"))
@@ -2122,12 +2130,23 @@ pub(crate) fn notify_cmake_issues(wb: &mut PinaraWorkbench) {
             (!st.ambiguous_entries && !st.project_config.build.is_esp_idf())
                 .then(|| wb.active_target_toolchain_selection().warning)
                 .flatten()
-        });
+        })
+}
 
-    if let Some(detail) = mismatch_detail {
+pub(crate) fn notify_compiler_issues(wb: &mut PinaraWorkbench) {
+    if let Some(detail) = compiler_mismatch_detail(wb) {
         wb.notices
             .warning(tr!("panels.cmake.alert_compiler_mismatch", detail = detail));
     }
+}
+
+pub(crate) fn notify_cmake_issues(wb: &mut PinaraWorkbench) {
+    notify_compiler_issues(wb);
+    let st = &wb.cmake_project;
+    let is_cmake_family = matches!(
+        st.active_provider_kind(),
+        Some(BuildProviderKind::Cmake) | None
+    );
     if let Some(err) = &st.project_config_error {
         wb.notices
             .error(tr!("panels.cmake.alert_project_cfg_failed", err = err));

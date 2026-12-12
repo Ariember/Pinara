@@ -4804,6 +4804,7 @@ impl PinaraWorkbench {
             }
         }
         if self.cmake_project.trust_state.is_trusted() {
+            self.auto_detect_board(cx);
             self.refresh_git_status(window, cx);
         }
     }
@@ -4878,6 +4879,7 @@ impl PinaraWorkbench {
         );
 
         if state.is_trusted() {
+            self.auto_detect_board(cx);
             self.refresh_git_status(window, cx);
             self.build_panel.trust_gate_pending_action = None;
             self.refresh_derived_clangd_database_if_trusted(window, cx);
@@ -5671,8 +5673,10 @@ impl PinaraWorkbench {
                     }
                 }
                 this.tools_settings.report = Some(report);
+                this.auto_detect_board(cx);
                 this.tools_settings.sync_inputs_from_draft(window, cx);
                 this.sync_cmake_presets_for_active_toolchain(window, cx);
+                crate::panels::cmake_project::notify_compiler_issues(this);
                 this.refresh_derived_clangd_database_if_trusted(window, cx);
                 this.push_log(summary_line);
                 if has_drift {
@@ -22780,6 +22784,21 @@ while ($true) {
                 .ready_openocd_installation()
                 .expect("structured OpenOCD installation");
             assert!(ocd.scripts_dir.is_some(), "expected OpenOCD scripts_dir");
+        });
+
+        workbench.update(vcx, |wb, _| {
+            use crate::panels::cmake_project::compiler_mismatch_detail;
+
+            // A pending scan and a completed scan with no compiler are distinct.
+            let report = wb.tools_settings.report.take().unwrap();
+            assert_eq!(compiler_mismatch_detail(wb), None);
+            wb.tools_settings.report = Some(ToolchainProbeReport::new(0, 0));
+            wb.tools_settings.probing_all = true;
+            assert_eq!(compiler_mismatch_detail(wb), None);
+            wb.tools_settings.probing_all = false;
+            assert!(compiler_mismatch_detail(wb).is_some());
+            wb.tools_settings.report = Some(report);
+            assert_eq!(compiler_mismatch_detail(wb), None);
         });
 
         // Configure ST search dir + Keil MDK root and trigger one clean background re-probe
