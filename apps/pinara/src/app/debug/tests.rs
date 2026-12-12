@@ -51,6 +51,10 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
                 registers: Ok(vec![
                     ("r0".into(), "0x4".into()),
                     ("r1".into(), "0x0".into()),
+                    ("r2".into(), "0x8".into()),
+                    ("r3".into(), "0x10".into()),
+                    ("r4".into(), "0x20".into()),
+                    ("sp".into(), "0x20004fc0".into()),
                     ("pc".into(), "0x80000ee".into()),
                 ]),
             });
@@ -60,8 +64,11 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
         window.render_frame(cx);
         let initial = window.find("debug-inspection").bounds();
         let r0 = window.find("debug-register-r0").bounds();
-        assert!(window.find("debug-register-pc").bounds().top() < r0.top());
+        let pc = window.find("debug-register-pc").bounds();
+        assert!(window.find("debug-register-sp").bounds().top() < pc.top());
+        assert!(pc.top() < r0.top());
         assert_eq!(window.find("debug-register-r1").bounds().top(), r0.top());
+        assert!(window.find("debug-register-r2").bounds().top() > r0.top());
         assert_eq!(
             window.find("debug-tab-watch").bounds().top(),
             window.find("debug-tab-live-rtt").bounds().top()
@@ -72,13 +79,24 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
             window.find("debug-watch-add").bounds()
         );
         let start = window.find("inspection-resize-handle").bounds().center();
-        window.drag(start, start - point(px(100.), px(0.)), cx);
+        window.drag(start, start - point(px(300.), px(0.)), cx);
         window.render_frame(cx);
         let wide = window.find("debug-inspection").bounds();
         assert!(
-            wide.size.width > initial.size.width + px(80.),
+            wide.size.width > initial.size.width + px(280.),
             "{initial:?} -> {wide:?}"
         );
+        let sp = window.find("debug-register-sp").bounds();
+        let pc = window.find("debug-register-pc").bounds();
+        assert_eq!(sp.top(), pc.top());
+        assert!(sp.right() <= pc.left());
+        let r0 = window.find("debug-register-r0").bounds();
+        let r3 = window.find("debug-register-r3").bounds();
+        let r4 = window.find("debug-register-r4").bounds();
+        assert_eq!(r0.top(), r3.top());
+        assert!(r3.right() <= wide.right());
+        assert!(r4.top() > r0.top());
+        assert_eq!(r4.left(), r0.left());
         window.click("debug-group-watch", cx);
         window.render_frame(cx);
         assert!(window.find_all("debug-watch-add").is_empty());
@@ -89,7 +107,7 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
         window.render_frame(cx);
         assert_eq!(window.find("debug-inspection").bounds(), wide);
         let start = window.find("inspection-resize-handle").bounds().center();
-        window.drag(start, start + point(px(270.), px(0.)), cx);
+        window.drag(start, start + point(px(470.), px(0.)), cx);
         window.render_frame(cx);
         assert_eq!(
             window.find("debug-inspection").bounds().size.width,

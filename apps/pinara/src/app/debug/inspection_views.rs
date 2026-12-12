@@ -1,7 +1,9 @@
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{AnyElement, FontWeight, Pixels, SharedString, component::input::Input, div, px};
+use gpui_kit::{
+    AnyElement, FontWeight, Pixels, SharedString, component::input::Input, div, px, rems,
+};
 use pinara_core::{FaultPcPrecision, SvdReadSafety};
 use pinara_engine::debug::{
     FaultSourceResolution, FrameContext, MemoryViewMode, RttStatus, WatchChildSegment,
@@ -221,7 +223,7 @@ impl PinaraWorkbench {
                 |cx| self.render_call_stack(cx),
             ));
         if let Some(frame) = state.frame {
-            let two_columns = width >= window.rem_size() * 20.;
+            let width_rem = width / window.rem_size();
             body = body
                 .child(self.inspection_group(
                     "debug-group-locals",
@@ -242,7 +244,7 @@ impl PinaraWorkbench {
                     tr!("devices.debug.section_registers"),
                     window,
                     cx,
-                    |cx| self.render_cpu_registers(two_columns, cx),
+                    |cx| self.render_cpu_registers(width_rem, cx),
                 ));
         }
         body.into_any_element()
@@ -503,7 +505,7 @@ impl PinaraWorkbench {
     }
 
     #[inline(never)]
-    fn render_cpu_registers(&self, two_columns: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn render_cpu_registers(&self, width_rem: f32, cx: &mut Context<Self>) -> AnyElement {
         let state = &self.debug_panel.inspection;
         let mut body = v_flex().w_full().text_xs();
         body = match state.overview.as_ref().map(|s| &s.registers) {
@@ -513,6 +515,11 @@ impl PinaraWorkbench {
                 error = e.as_str()
             )),
             Some(Ok(regs)) => {
+                // Reserve the sidebar padding and gutter. Special registers also have a caption.
+                let available = width_rem - 1.5;
+                let general_cols = ((available / 9.) as u16).clamp(1, 4);
+                let special_cols = if available >= 31. { 2 } else { 1 };
+                let theme = cx.theme();
                 let mut general = Vec::new();
                 let mut special = Vec::new();
                 for (name, raw) in regs {
@@ -526,52 +533,59 @@ impl PinaraWorkbench {
                     let cell = h_flex()
                         .id(SharedString::from(format!("debug-register-{name}")))
                         .test_support()
-                        .flex_1()
                         .min_w_0()
-                        .gap_1p5()
+                        .flex_wrap()
+                        .gap_x_2()
                         .px_1p5()
                         .py_0p5()
-                        .font_family(cx.theme().mono_font_family.clone())
                         .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(name.to_ascii_uppercase()),
-                        )
-                        .children(caption.map(|label| {
-                            div()
-                                .font_family(cx.theme().font_family.clone())
-                                .text_color(cx.theme().muted_foreground)
-                                .child(label)
-                        }))
-                        .child(div().flex_1().text_right().child(register_value(raw)));
-                    if caption.is_some() {
-                        special.push(cell.bg(cx.theme().list_active).into_any_element());
-                    } else {
-                        general.push(cell.into_any_element());
-                    }
-                }
-                for cell in special {
-                    body = body.child(h_flex().w_full().child(cell));
-                }
-                let mut cells = general.into_iter();
-                let mut stripe = false;
-                while let Some(cell) = cells.next() {
-                    let mut row = h_flex()
-                        .w_full()
-                        .gap_1()
-                        .when(stripe, |row| row.bg(cx.theme().muted.opacity(0.5)))
-                        .child(cell);
-                    if two_columns {
-                        row = row.child(
-                            cells
-                                .next()
-                                .unwrap_or_else(|| div().flex_1().into_any_element()),
+                            h_flex()
+                                .min_w_0()
+                                .font_family(theme.mono_font_family.clone())
+                                .child(
+                                    div()
+                                        .w(rems(2.5))
+                                        .flex_shrink_0()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(if caption.is_some() {
+                                            theme.primary
+                                        } else {
+                                            theme.muted_foreground
+                                        })
+                                        .child(name.to_ascii_uppercase()),
+                                )
+                                .child(div().min_w_0().child(register_value(raw))),
                         );
+                    if let Some(label) = caption {
+                        special.push(
+                            cell.rounded_sm()
+                                .bg(theme.primary.opacity(0.06))
+                                .child(div().text_color(theme.muted_foreground).child(label)),
+                        );
+                    } else {
+                        let row = general.len() / usize::from(general_cols);
+                        general.push(cell.when(row % 2 == 1, |s| s.bg(theme.muted.opacity(0.5))));
                     }
-                    body = body.child(row);
-                    stripe = !stripe;
                 }
-                body
+                body.gap_1p5()
+                    .when(!special.is_empty(), |body| {
+                        body.child(
+                            div()
+                                .grid()
+                                .grid_cols(special_cols)
+                                .gap_1()
+                                .children(special),
+                        )
+                    })
+                    .when(!general.is_empty(), |body| {
+                        body.child(
+                            div()
+                                .grid()
+                                .grid_cols(general_cols)
+                                .gap_x_1()
+                                .children(general),
+                        )
+                    })
             }
         };
         body.into_any_element()
