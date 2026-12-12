@@ -45,7 +45,7 @@ fn switching_language_updates_plain_and_formatted_messages() {
         pinara_core::FaultCauseId::UfsrDivByZero.summary(),
         "整数除以零 (UFSR.DIVBYZERO)"
     );
-    assert_eq!(tr!("devices.debug.section_watch"), "持久观察 (Watch)");
+    assert_eq!(tr!("devices.debug.section_watch"), "持久观察");
 
     set_language(Language::English);
     assert_eq!(
@@ -61,5 +61,5 @@ fn switching_language_updates_plain_and_formatted_messages() {
         pinara_core::FaultCauseId::UfsrDivByZero.summary(),
         "Divide by zero (UFSR.DIVBYZERO)"
     );
-    assert_eq!(tr!("devices.debug.section_watch"), "Persistent Watch");
+    assert_eq!(tr!("devices.debug.section_watch"), "Watch");
 }
