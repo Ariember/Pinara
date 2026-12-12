@@ -460,8 +460,7 @@ impl<'a> LatexParser<'a> {
                 });
             }
             "middle" => {
-                let delim = self.parse_delimiter();
-                let text = delimiter_fallback_text(delim);
+                let text = self.parse_delimiter().glyph();
                 return Some(MathNode::Symbol {
                     text: text.into(),
                     kind: OpKind::Relation,
@@ -918,28 +917,6 @@ impl<'a> LatexParser<'a> {
         }
 
         MathNode::Matrix { kind, rows }
-    }
-}
-
-fn delimiter_fallback_text(delim: Delimiter) -> &'static str {
-    match delim {
-        Delimiter::None => "",
-        Delimiter::ParenLeft => "(",
-        Delimiter::ParenRight => ")",
-        Delimiter::BracketLeft => "[",
-        Delimiter::BracketRight => "]",
-        Delimiter::BraceLeft => "{",
-        Delimiter::BraceRight => "}",
-        Delimiter::Pipe => "|",
-        Delimiter::DoublePipe => "‖",
-        Delimiter::AngleLeft => "⟨",
-        Delimiter::AngleRight => "⟩",
-        Delimiter::FloorLeft => "⌊",
-        Delimiter::FloorRight => "⌋",
-        Delimiter::CeilLeft => "⌈",
-        Delimiter::CeilRight => "⌉",
-        Delimiter::Slash => "/",
-        Delimiter::Backslash => "\\",
     }
 }
 

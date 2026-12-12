@@ -14,9 +14,9 @@ use tokio::sync::mpsc;
 use super::KeilBuildRequest;
 use super::uv4_runner::{
     extract_keil_or_make_diagnostics, finalize_keil_artifact_and_summary, make_keil_failure,
-    make_keil_interrupted, refresh_keil_request_from_disk, run_keil_uv4_pipeline,
+    make_keil_outcome, refresh_keil_request_from_disk, run_keil_uv4_pipeline,
 };
-use crate::cmake::build::run_process_with_batched_logs;
+use crate::cmake::build::{first_diagnostic_or_tail, run_process_with_batched_logs};
 use crate::cmake::{
     BuildDirLockRegistry, BuildEvent, BuildLogBatch, BuildLogChunk, BuildRunOutcome,
 };
@@ -837,7 +837,7 @@ async fn run_admitted_keil_ninja_inner(
     };
 
     if cancel.is_cancelled() {
-        return make_keil_interrupted(
+        return make_keil_outcome(
             request,
             identity,
             plan.ninja_dir,
@@ -966,7 +966,7 @@ async fn run_admitted_keil_ninja_inner(
 
     match proc_res.status {
         ProcessExitStatus::Cancelled => {
-            return make_keil_interrupted(
+            return make_keil_outcome(
                 request,
                 identity,
                 plan.ninja_dir,
@@ -981,7 +981,7 @@ async fn run_admitted_keil_ninja_inner(
             );
         }
         ProcessExitStatus::TimedOut => {
-            return make_keil_interrupted(
+            return make_keil_outcome(
                 request,
                 identity,
                 plan.ninja_dir,
@@ -1130,31 +1130,6 @@ async fn run_admitted_keil_ninja_inner(
         &log_tx,
     )
     .await
-}
-
-fn first_diagnostic_or_tail(
-    diagnostics: &DiagnosticCollection,
-    stdout: &[u8],
-    stderr: &[u8],
-) -> String {
-    if let Some(err) = diagnostics
-        .items
-        .iter()
-        .find(|d| d.severity == DiagnosticSeverity::Error)
-    {
-        return err.message.clone();
-    }
-    let err_str = crate::platform::decode_process_output_mixed(stderr);
-    if let Some(line) = err_str.lines().rev().find(|l| !l.trim().is_empty()) {
-        return line.trim().to_string();
-    }
-    let out_str = crate::platform::decode_process_output_mixed(stdout);
-    out_str
-        .lines()
-        .rev()
-        .find(|l| !l.trim().is_empty())
-        .map(|l| l.trim().to_string())
-        .unwrap_or_default()
 }
 
 fn map_cpu_for_armlink(cpu: &KeilCpuSummary) -> Option<&'static str> {
@@ -1310,6 +1285,46 @@ fn push_implicit_device_defines(
     }
 }
 
+fn finish_compile_flags(
+    mut flags: Vec<String>,
+    target: &UvprojxTarget,
+    file: &KeilResolvedSourceFile,
+    uvprojx_dir: &Path,
+    pack_includes: &[PathBuf],
+    device_defines: &[String],
+    context: &str,
+) -> Result<Vec<String>, String> {
+    if target.use_microlib {
+        flags.push("-D__MICROLIB".to_string());
+    }
+    let search_inc_dirs: Vec<_> = file
+        .include_paths
+        .iter()
+        .map(|inc| resolve_against_uvprojx(uvprojx_dir, inc))
+        .chain(pack_includes.iter().cloned())
+        .collect();
+    for dir in &search_inc_dirs {
+        flags.push("-I".to_string());
+        flags.push(dir.to_string_lossy().replace('\\', "/"));
+    }
+    push_implicit_device_defines(&mut flags, device_defines, file);
+    for def in &file.defines {
+        flags.push(format!("-D{def}"));
+    }
+    for undef in &file.undefines {
+        flags.push(format!("-U{undef}"));
+    }
+    let mapped_misc = map_and_validate_keil_misc_flags(
+        &file.misc_controls,
+        uvprojx_dir,
+        &search_inc_dirs,
+        &format!("{context} MiscControls on {}", file.file_name),
+        false,
+    )?;
+    flags.extend(mapped_misc);
+    Ok(flags)
+}
+
 fn build_ac6_compile_flags(
     target: &UvprojxTarget,
     file: &KeilResolvedSourceFile,
@@ -1400,37 +1415,15 @@ fn build_ac6_compile_flags(
         // Match µVision `<OneElfS>1`: only `-ffunction-sections` (never `-fdata-sections`).
         flags.push("-ffunction-sections".to_string());
     }
-    if target.use_microlib {
-        flags.push("-D__MICROLIB".to_string());
-    }
-    let mut search_inc_dirs = Vec::with_capacity(file.include_paths.len() + pack_includes.len());
-    for inc in &file.include_paths {
-        let abs = resolve_against_uvprojx(uvprojx_dir, inc);
-        flags.push("-I".to_string());
-        flags.push(abs.to_string_lossy().replace('\\', "/"));
-        search_inc_dirs.push(abs);
-    }
-    for pack_inc in pack_includes {
-        flags.push("-I".to_string());
-        flags.push(pack_inc.to_string_lossy().replace('\\', "/"));
-        search_inc_dirs.push(pack_inc.clone());
-    }
-    push_implicit_device_defines(&mut flags, device_defines, file);
-    for def in &file.defines {
-        flags.push(format!("-D{def}"));
-    }
-    for undef in &file.undefines {
-        flags.push(format!("-U{undef}"));
-    }
-    let mapped_misc = map_and_validate_keil_misc_flags(
-        &file.misc_controls,
+    finish_compile_flags(
+        flags,
+        target,
+        file,
         uvprojx_dir,
-        &search_inc_dirs,
-        &format!("C/C++ MiscControls on {}", file.file_name),
-        false,
-    )?;
-    flags.extend(mapped_misc);
-    Ok(flags)
+        pack_includes,
+        device_defines,
+        "C/C++",
+    )
 }
 
 fn build_ac6_asm_flags(
@@ -1522,37 +1515,15 @@ fn build_ac5_compile_flags(
     if file.one_elf_section_per_func {
         flags.push("--split_sections".to_string());
     }
-    if target.use_microlib {
-        flags.push("-D__MICROLIB".to_string());
-    }
-    let mut search_inc_dirs = Vec::with_capacity(file.include_paths.len() + pack_includes.len());
-    for inc in &file.include_paths {
-        let abs = resolve_against_uvprojx(uvprojx_dir, inc);
-        flags.push("-I".to_string());
-        flags.push(abs.to_string_lossy().replace('\\', "/"));
-        search_inc_dirs.push(abs);
-    }
-    for pack_inc in pack_includes {
-        flags.push("-I".to_string());
-        flags.push(pack_inc.to_string_lossy().replace('\\', "/"));
-        search_inc_dirs.push(pack_inc.clone());
-    }
-    push_implicit_device_defines(&mut flags, device_defines, file);
-    for def in &file.defines {
-        flags.push(format!("-D{def}"));
-    }
-    for undef in &file.undefines {
-        flags.push(format!("-U{undef}"));
-    }
-    let mapped_misc = map_and_validate_keil_misc_flags(
-        &file.misc_controls,
+    finish_compile_flags(
+        flags,
+        target,
+        file,
         uvprojx_dir,
-        &search_inc_dirs,
-        &format!("AC5 MiscControls on {}", file.file_name),
-        false,
-    )?;
-    flags.extend(mapped_misc);
-    Ok(flags)
+        pack_includes,
+        device_defines,
+        "AC5",
+    )
 }
 
 fn build_armasm_flags(

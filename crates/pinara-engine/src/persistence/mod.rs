@@ -45,6 +45,38 @@ use pinara_core::{
 };
 
 use crate::document_io::replace_file;
+fn platform_config_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("PINARA_CONFIG_DIR").filter(|dir| !dir.is_empty()) {
+        return dir.into();
+    }
+    dirs::config_dir()
+        .or_else(dirs::data_local_dir)
+        .unwrap_or_else(|| std::env::temp_dir().join("pinara-config"))
+        .join("Pinara")
+        .join("config")
+}
+
+async fn read_config<T: serde::de::DeserializeOwned>(
+    path: &Path,
+) -> Result<Option<T>, PinaraError> {
+    let raw = match tokio::fs::read_to_string(path).await {
+        Ok(content) => content,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(source) => {
+            return Err(PinaraError::FileIo {
+                path: path.to_owned(),
+                source,
+            });
+        }
+    };
+    toml::from_str(&raw)
+        .map(Some)
+        .map_err(|err| PinaraError::ConfigCorrupted {
+            path: path.to_owned(),
+            message: err.to_string(),
+        })
+}
+
 fn platform_state_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("PINARA_STATE_DIR").filter(|dir| !dir.is_empty()) {
         return dir.into();

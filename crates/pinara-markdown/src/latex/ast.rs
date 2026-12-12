@@ -41,6 +41,30 @@ pub enum Delimiter {
     Backslash,
 }
 
+impl Delimiter {
+    pub(super) fn glyph(self) -> &'static str {
+        match self {
+            Self::None => "",
+            Self::ParenLeft => "(",
+            Self::ParenRight => ")",
+            Self::BracketLeft => "[",
+            Self::BracketRight => "]",
+            Self::BraceLeft => "{",
+            Self::BraceRight => "}",
+            Self::Pipe => "|",
+            Self::DoublePipe => "‖",
+            Self::AngleLeft => "⟨",
+            Self::AngleRight => "⟩",
+            Self::FloorLeft => "⌊",
+            Self::FloorRight => "⌋",
+            Self::CeilLeft => "⌈",
+            Self::CeilRight => "⌉",
+            Self::Slash => "/",
+            Self::Backslash => "\\",
+        }
+    }
+}
+
 /// Fraction rendering style.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FracStyle {

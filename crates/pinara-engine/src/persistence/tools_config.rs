@@ -1,12 +1,8 @@
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use pinara_core::{PinaraError, UserToolsConfig};
-use tokio::io::AsyncWriteExt as _;
 
-use crate::document_io::replace_file;
-
-static CONFIG_TMP_COUNTER: AtomicU64 = AtomicU64::new(1);
+use crate::document_io::{create_dir_all, write_bytes_atomic};
 
 const TOOLS_CONFIG_FILENAME: &str = "tools.toml";
 
@@ -42,16 +38,7 @@ impl ToolsConfigStore {
     /// - On Windows, uses `%APPDATA%\Pinara\config` via `dirs::config_dir()`;
     /// - Falls back to `<temp_dir>/pinara-config` only if platform dirs are unavailable.
     pub fn default_platform_store() -> Self {
-        if let Some(override_dir) = std::env::var_os("PINARA_CONFIG_DIR")
-            && !override_dir.is_empty()
-        {
-            return Self::new(PathBuf::from(override_dir));
-        }
-
-        let base = dirs::config_dir()
-            .or_else(dirs::data_local_dir)
-            .unwrap_or_else(|| std::env::temp_dir().join("pinara-config"));
-        Self::new(base.join("Pinara").join("config"))
+        Self::new(super::platform_config_dir())
     }
 
     pub fn root_dir(&self) -> &Path {
@@ -70,26 +57,14 @@ impl ToolsConfigStore {
     /// - Unknown `schema_version` -> returns `PinaraError::UnsupportedSchemaVersion`.
     pub async fn load(&self) -> Result<LoadedToolsConfig, PinaraError> {
         let path = self.config_path();
-        let raw = match tokio::fs::read_to_string(&path).await {
-            Ok(content) => content,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(LoadedToolsConfig {
-                    config: UserToolsConfig::default(),
-                    existed_on_disk: false,
-                    migrated_from_schema: None,
-                    path,
-                });
-            }
-            Err(source) => {
-                return Err(PinaraError::FileIo { path, source });
-            }
+        let Some(mut config) = super::read_config::<UserToolsConfig>(&path).await? else {
+            return Ok(LoadedToolsConfig {
+                config: UserToolsConfig::default(),
+                existed_on_disk: false,
+                migrated_from_schema: None,
+                path,
+            });
         };
-
-        let mut config: UserToolsConfig =
-            toml::from_str(&raw).map_err(|err| PinaraError::ConfigCorrupted {
-                path: path.clone(),
-                message: err.to_string(),
-            })?;
         let migrated_from_schema = config.migrate_if_needed()?;
 
         Ok(LoadedToolsConfig {
@@ -104,12 +79,7 @@ impl ToolsConfigStore {
     pub async fn save(&self, config: &UserToolsConfig) -> Result<PathBuf, PinaraError> {
         config.validate()?;
 
-        tokio::fs::create_dir_all(&self.root_dir)
-            .await
-            .map_err(|source| PinaraError::FileIo {
-                path: self.root_dir.clone(),
-                source,
-            })?;
+        create_dir_all(&self.root_dir).await?;
 
         let body = toml::to_string_pretty(config).map_err(|err| {
             PinaraError::InvalidState(pinara_core::tr!(
@@ -120,47 +90,7 @@ impl ToolsConfigStore {
         let payload = pinara_core::tr!("engine.io.tools_config_header", body = body);
 
         let dest = self.config_path();
-        let seq = CONFIG_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let tmp_path = self.root_dir.join(format!(
-            ".{TOOLS_CONFIG_FILENAME}.pinara-tmp-{}-{seq}",
-            std::process::id()
-        ));
-
-        let write_res: Result<(), std::io::Error> = async {
-            let mut file = tokio::fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(&tmp_path)
-                .await?;
-            file.write_all(payload.as_bytes()).await?;
-            file.sync_all().await?;
-            drop(file);
-            Ok(())
-        }
-        .await;
-
-        if let Err(source) = write_res {
-            let _ = tokio::fs::remove_file(&tmp_path).await;
-            return Err(PinaraError::FileIo {
-                path: tmp_path,
-                source,
-            });
-        }
-
-        let replace_res = {
-            let src = tmp_path.clone();
-            let dst = dest.clone();
-            tokio::task::spawn_blocking(move || replace_file(&src, &dst))
-                .await
-                .map_err(|err| std::io::Error::other(err.to_string()))
-                .and_then(|inner| inner)
-        };
-
-        if let Err(source) = replace_res {
-            let _ = tokio::fs::remove_file(&tmp_path).await;
-            return Err(PinaraError::FileIo { path: dest, source });
-        }
-
+        write_bytes_atomic(&dest, payload.as_bytes(), None).await?;
         Ok(dest)
     }
 }
@@ -215,6 +145,19 @@ mod tests {
         assert_eq!(reloaded.config, cfg);
 
         let _ = tokio::fs::remove_dir_all(&dir).await;
+    }
+
+    #[tokio::test]
+    async fn failed_replace_reports_destination_and_removes_staged_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ToolsConfigStore::new(dir.path().to_owned());
+        let dest = store.config_path();
+        std::fs::create_dir(&dest).unwrap();
+
+        let err = store.save(&UserToolsConfig::default()).await.unwrap_err();
+        assert!(matches!(err, PinaraError::FileIo { path, .. } if path == dest));
+        assert!(dest.is_dir());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 
     #[tokio::test]

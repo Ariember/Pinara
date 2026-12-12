@@ -26,7 +26,7 @@ use pinara_core::{GitBranchInfo, GitBranchTreeRow, GitRepoSnapshot, build_branch
 
 use crate::app::PinaraWorkbench;
 use crate::icons::PinaraIcon;
-use crate::panels::git::{GitModalDialog, render_count_pill, render_tracking_counts};
+use crate::panels::git::{BranchTreeView, GitModalDialog, render_tracking_counts};
 
 /// Renders a trigger element wrapped in the branch picker Popover.
 #[inline(never)]
@@ -192,7 +192,7 @@ fn render_branch_picker_body(
     // Local group
     if !local_items.is_empty() {
         let local_open = searching || !wb.git_panel.picker_collapsed_groups.contains("local");
-        list = list.child(render_picker_group_header(
+        list = list.child(BranchTreeView::Picker.render_group(
             "picker-grp-local",
             tr!("git.picker.group_local"),
             local_items.len(),
@@ -218,7 +218,7 @@ fn render_branch_picker_body(
     // Remote group
     if !remote_items.is_empty() {
         let remote_open = searching || !wb.git_panel.picker_collapsed_groups.contains("remote");
-        list = list.child(render_picker_group_header(
+        list = list.child(BranchTreeView::Picker.render_group(
             "picker-grp-remote",
             tr!("git.picker.group_remote"),
             remote_items.len(),
@@ -244,7 +244,7 @@ fn render_branch_picker_body(
     // Tags group
     if !tag_items.is_empty() {
         let tags_open = searching || !wb.git_panel.picker_collapsed_groups.contains("tags");
-        list = list.child(render_picker_group_header(
+        list = list.child(BranchTreeView::Picker.render_group(
             "picker-grp-tags",
             tr!("git.picker.group_tags"),
             tag_items.len(),
@@ -469,53 +469,6 @@ fn render_picker_action_row(
         .into_any_element()
 }
 
-fn render_picker_group_header(
-    id: &'static str,
-    title: &'static str,
-    count: usize,
-    open: bool,
-    group_key: &'static str,
-    cx: &mut Context<PinaraWorkbench>,
-) -> AnyElement {
-    let muted_fg = cx.theme().muted_foreground;
-    let accent_bg = cx.theme().sidebar_accent;
-    h_flex()
-        .id(id)
-        .w_full()
-        .h(px(24.))
-        .px_1p5()
-        .rounded(px(5.))
-        .gap_1()
-        .items_center()
-        .cursor_pointer()
-        .hover(move |s| s.bg(accent_bg.opacity(0.7)))
-        .on_click(cx.listener(move |this, _, _, cx| {
-            if !this.git_panel.picker_collapsed_groups.remove(group_key) {
-                this.git_panel.picker_collapsed_groups.insert(group_key);
-            }
-            cx.notify();
-        }))
-        .child(
-            (if open {
-                PinaraIcon::ChevronDown
-            } else {
-                PinaraIcon::ChevronRight
-            })
-            .sized(11.)
-            .text_color(muted_fg),
-        )
-        .child(
-            div()
-                .flex_1()
-                .text_size(px(11.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(muted_fg)
-                .child(title),
-        )
-        .child(render_count_pill(count, cx))
-        .into_any_element()
-}
-
 #[inline(never)]
 fn render_picker_branch_tree_row(
     row: GitBranchTreeRow,
@@ -525,10 +478,7 @@ fn render_picker_branch_tree_row(
     busy: bool,
     cx: &mut Context<PinaraWorkbench>,
 ) -> AnyElement {
-    let theme = cx.theme();
-    let muted_fg = theme.muted_foreground;
-    let accent_bg = theme.sidebar_accent;
-    let primary_fg = theme.primary;
+    let primary_fg = cx.theme().primary;
 
     match row {
         GitBranchTreeRow::Folder {
@@ -536,56 +486,14 @@ fn render_picker_branch_tree_row(
             label,
             depth,
             collapsed,
-        } => {
-            let indent = px(14. + depth as f32 * 14.);
-            let toggle_key = key.clone();
-            h_flex()
-                .id(SharedString::from(format!("picker-dir-{tag}-{ridx}")))
-                .w_full()
-                .h(px(24.))
-                .pl(indent)
-                .pr_1p5()
-                .rounded(px(5.))
-                .gap_1()
-                .items_center()
-                .cursor_pointer()
-                .hover(move |s| s.bg(accent_bg))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if !this.git_panel.picker_collapsed_folders.remove(&toggle_key) {
-                        this.git_panel
-                            .picker_collapsed_folders
-                            .insert(toggle_key.clone());
-                    }
-                    cx.notify();
-                }))
-                .child(
-                    (if collapsed {
-                        PinaraIcon::ChevronRight
-                    } else {
-                        PinaraIcon::ChevronDown
-                    })
-                    .sized(11.)
-                    .text_color(muted_fg),
-                )
-                .child(
-                    (if collapsed {
-                        PinaraIcon::Folder
-                    } else {
-                        PinaraIcon::FolderOpen
-                    })
-                    .sized(13.)
-                    .text_color(muted_fg),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(12.))
-                        .truncate()
-                        .child(label),
-                )
-                .into_any_element()
-        }
+        } => BranchTreeView::Picker.render_folder(
+            format!("picker-dir-{tag}-{ridx}"),
+            key,
+            label,
+            depth,
+            collapsed,
+            cx,
+        ),
         GitBranchTreeRow::Branch {
             index,
             label,

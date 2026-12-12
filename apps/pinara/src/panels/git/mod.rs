@@ -27,8 +27,9 @@ use gpui_kit::component::{
     input::{InputEvent, InputState, TextareaState},
 };
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, IntoElement,
-    ParentElement as _, Styled as _, Subscription, Task, Window, div, px,
+    AnyElement, AppContext as _, Context, Entity, FontWeight, Hsla, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Task, Window, div, px,
 };
 use pinara_core::{
     GitChangeKind, GitCommitDetail, GitCommitFileChange, GitCommitGroup, GitCommitInfo,
@@ -37,6 +38,7 @@ use pinara_core::{
 use pinara_engine::process::CancelToken;
 
 use crate::app::PinaraWorkbench;
+use crate::icons::PinaraIcon;
 
 pub use dialogs::render_git_modal_dialog;
 pub use log::render_git_log_view;
@@ -644,6 +646,131 @@ pub fn render_tracking_counts(
         );
     }
     Some(row.into_any_element())
+}
+
+#[derive(Clone, Copy)]
+enum BranchTreeView {
+    Log,
+    Picker,
+}
+
+impl BranchTreeView {
+    fn render_group(
+        self,
+        id: &'static str,
+        title: &'static str,
+        count: usize,
+        open: bool,
+        key: &'static str,
+        cx: &mut Context<PinaraWorkbench>,
+    ) -> AnyElement {
+        let muted_fg = cx.theme().muted_foreground;
+        let accent_bg = cx.theme().sidebar_accent;
+        let row = h_flex().id(id).w_full().h(px(24.));
+        let row = match self {
+            Self::Log => row.px_1().mt_1(),
+            Self::Picker => row.px_1p5(),
+        };
+        row.rounded(px(5.))
+            .gap_1()
+            .items_center()
+            .cursor_pointer()
+            .hover(move |s| s.bg(accent_bg.opacity(0.7)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let groups = match self {
+                    Self::Log => &mut this.git_panel.log.collapsed_branch_groups,
+                    Self::Picker => &mut this.git_panel.picker_collapsed_groups,
+                };
+                if !groups.remove(key) {
+                    groups.insert(key);
+                }
+                cx.notify();
+            }))
+            .child(
+                (if open {
+                    PinaraIcon::ChevronDown
+                } else {
+                    PinaraIcon::ChevronRight
+                })
+                .sized(11.)
+                .text_color(muted_fg),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(muted_fg)
+                    .child(title),
+            )
+            .child(render_count_pill(count, cx))
+            .into_any_element()
+    }
+
+    fn render_folder(
+        self,
+        id: String,
+        key: String,
+        label: String,
+        depth: usize,
+        collapsed: bool,
+        cx: &mut Context<PinaraWorkbench>,
+    ) -> AnyElement {
+        let muted_fg = cx.theme().muted_foreground;
+        let accent_bg = cx.theme().sidebar_accent;
+        let icon_size = match self {
+            Self::Log => 12.5,
+            Self::Picker => 13.,
+        };
+        h_flex()
+            .id(SharedString::from(id))
+            .w_full()
+            .h(px(24.))
+            .pl(px(14. + depth as f32 * 14.))
+            .pr_1p5()
+            .rounded(px(5.))
+            .gap_1()
+            .items_center()
+            .cursor_pointer()
+            .hover(move |s| s.bg(accent_bg))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let folders = match self {
+                    Self::Log => &mut this.git_panel.log.collapsed_branch_folders,
+                    Self::Picker => &mut this.git_panel.picker_collapsed_folders,
+                };
+                if !folders.remove(&key) {
+                    folders.insert(key.clone());
+                }
+                cx.notify();
+            }))
+            .child(
+                (if collapsed {
+                    PinaraIcon::ChevronRight
+                } else {
+                    PinaraIcon::ChevronDown
+                })
+                .sized(11.)
+                .text_color(muted_fg),
+            )
+            .child(
+                (if collapsed {
+                    PinaraIcon::Folder
+                } else {
+                    PinaraIcon::FolderOpen
+                })
+                .sized(icon_size)
+                .text_color(muted_fg),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(px(12.))
+                    .truncate()
+                    .child(label),
+            )
+            .into_any_element()
+    }
 }
 
 /// Shared count pill (`16px` high translucent pill badge aligned to the right end column).

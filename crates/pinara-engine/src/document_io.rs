@@ -85,7 +85,28 @@ pub async fn save_document_atomic(
     line_ending: LineEnding,
 ) -> Result<SaveResult, PinaraError> {
     let encoded = encode_document_bytes(editor_text, encoding, line_ending)?;
+    write_bytes_atomic(path, &encoded, expected_fingerprint).await?;
 
+    let normalized_path = crate::workspace::normalize_existing_path(path).await;
+    let disk_metadata = read_disk_metadata(&normalized_path).await;
+    Ok(SaveResult {
+        path: normalized_path,
+        fingerprint: DiskFingerprint::from_bytes(&encoded),
+        disk_metadata,
+    })
+}
+
+pub(crate) async fn create_dir_all(dir: &Path) -> Result<(), PinaraError> {
+    tokio::fs::create_dir_all(dir)
+        .await
+        .map_err(|source| PinaraError::FileIo {
+            path: dir.to_owned(),
+            source,
+        })
+}
+
+/// Stage bytes beside the destination. The caller must replace or remove the staged file.
+pub(crate) async fn stage_bytes(path: &Path, bytes: &[u8]) -> Result<PathBuf, PinaraError> {
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -110,7 +131,7 @@ pub async fn save_document_atomic(
             source,
         })?;
     let write_res: Result<(), std::io::Error> = async {
-        tmp_file.write_all(&encoded).await?;
+        tmp_file.write_all(bytes).await?;
         tmp_file.flush().await?;
         tmp_file.sync_all().await?;
         drop(tmp_file);
@@ -125,7 +146,15 @@ pub async fn save_document_atomic(
             source,
         });
     }
+    Ok(tmp_path)
+}
 
+pub(crate) async fn write_bytes_atomic(
+    path: &Path,
+    bytes: &[u8],
+    expected_fingerprint: Option<&DiskFingerprint>,
+) -> Result<(), PinaraError> {
+    let tmp_path = stage_bytes(path, bytes).await?;
     let src = tmp_path.clone();
     let dest = path.to_path_buf();
     let expected = expected_fingerprint.cloned();
@@ -142,14 +171,7 @@ pub async fn save_document_atomic(
         let _ = tokio::fs::remove_file(&tmp_path).await;
         return Err(err);
     }
-
-    let normalized_path = crate::workspace::normalize_existing_path(path).await;
-    let disk_metadata = read_disk_metadata(&normalized_path).await;
-    Ok(SaveResult {
-        path: normalized_path,
-        fingerprint: DiskFingerprint::from_bytes(&encoded),
-        disk_metadata,
-    })
+    Ok(())
 }
 
 // Check after the temporary file is synced, without yielding between the check and replace.

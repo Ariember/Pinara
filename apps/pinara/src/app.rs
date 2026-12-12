@@ -17810,24 +17810,20 @@ mod tests {
         workbench.read_with(vcx, |wb, _| assert!(wb.outline_panel.symbols().is_empty()));
     }
 
-    #[gpui_kit::test]
-    fn b01_cmake_presets_trust_gate_real_file_api_and_project_config_persistence(
-        cx: &mut TestAppContext,
-    ) {
-        cx.background_executor.allow_parking();
-        let runtime = EngineRuntime::new().expect("engine runtime");
-        let ws_dir = unique_test_dir("b01-real-ws");
-        let config_dir = unique_test_dir("b01-cfg");
-        write_stm32_minimal_fixture(&ws_dir, true);
-
+    fn open_cmake_test_workspace<'a>(
+        cx: &'a mut TestAppContext,
+        runtime: EngineRuntime,
+        ws_dir: &Path,
+        config_dir: &Path,
+    ) -> (Entity<PinaraWorkbench>, &'a mut VisualTestContext) {
         let (workbench, vcx) = cx.add_window_view(|window, cx| {
             gpui_kit::init(cx);
             PinaraWorkbench::new_with_config(
                 runtime,
-                Some(ws_dir.clone()),
+                Some(ws_dir.to_owned()),
                 None,
                 WorkbenchConfig {
-                    config_dir: Some(config_dir.clone()),
+                    config_dir: Some(config_dir.to_owned()),
                     auto_probe_tools_on_startup: true,
                     ..WorkbenchConfig::default()
                 },
@@ -17845,6 +17841,20 @@ mod tests {
                     && !wb.is_tools_probing()
             })
         });
+        (workbench, vcx)
+    }
+
+    #[gpui_kit::test]
+    fn b01_cmake_presets_trust_gate_real_file_api_and_project_config_persistence(
+        cx: &mut TestAppContext,
+    ) {
+        cx.background_executor.allow_parking();
+        let runtime = EngineRuntime::new().expect("engine runtime");
+        let ws_dir = unique_test_dir("b01-real-ws");
+        let config_dir = unique_test_dir("b01-cfg");
+        write_stm32_minimal_fixture(&ws_dir, true);
+
+        let (workbench, vcx) = open_cmake_test_workspace(cx, runtime, &ws_dir, &config_dir);
 
         // 1) Strictly read-only on untrusted open: presets detected, NO build/ or .pinara/ created
         workbench.read_with(vcx, |wb, _| {
@@ -17975,30 +17985,7 @@ mod tests {
         let bad_toml = "schema_version = 99\nname = \"corrupt\"\n[build]\nprovider = \"cmake\"\n";
         std::fs::write(ws_dir.join(".pinara").join("project.toml"), bad_toml).unwrap();
 
-        let (workbench, vcx) = cx.add_window_view(|window, cx| {
-            gpui_kit::init(cx);
-            PinaraWorkbench::new_with_config(
-                runtime,
-                Some(ws_dir.clone()),
-                None,
-                WorkbenchConfig {
-                    config_dir: Some(config_dir.clone()),
-                    auto_probe_tools_on_startup: true,
-                    ..WorkbenchConfig::default()
-                },
-                window,
-                cx,
-            )
-        });
-
-        pump_until(vcx, 1200, |vcx| {
-            workbench.read_with(vcx, |wb, _| {
-                wb.cmake_preset_catalog().is_some()
-                    && !wb.is_cmake_inspecting()
-                    && wb.tools_probe_report().is_some()
-                    && !wb.is_tools_probing()
-            })
-        });
+        let (workbench, vcx) = open_cmake_test_workspace(cx, runtime, &ws_dir, &config_dir);
 
         workbench.read_with(vcx, |wb, _| {
             assert!(wb.cmake_project_config_error().is_some());
@@ -19936,6 +19923,87 @@ while ($true) {
         );
     }
 
+    fn open_test_workspace<'a>(
+        cx: &'a mut TestAppContext,
+        runtime: &EngineRuntime,
+        ws_dir: &Path,
+        cfg_dir: &Path,
+        file: &Path,
+    ) -> (Entity<PinaraWorkbench>, &'a mut VisualTestContext) {
+        cx.add_window_view(|window, cx| {
+            gpui_kit::init(cx);
+            PinaraWorkbench::new_with_config(
+                runtime.clone(),
+                Some(ws_dir.to_owned()),
+                Some(file.to_owned()),
+                WorkbenchConfig {
+                    config_dir: Some(cfg_dir.to_owned()),
+                    auto_probe_tools_on_startup: false,
+                    ..WorkbenchConfig::default()
+                },
+                window,
+                cx,
+            )
+        })
+    }
+
+    fn run_test_git(ws_dir: &Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(ws_dir)
+            .output()
+            .expect("run git");
+        assert!(
+            out.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    fn init_sidebar_repo(ws_dir: &Path) -> PathBuf {
+        run_test_git(ws_dir, &["init", "-b", "main"]);
+        run_test_git(ws_dir, &["config", "user.email", "test@pinara.dev"]);
+        run_test_git(ws_dir, &["config", "user.name", "Pinara Test"]);
+        let main_c = ws_dir.join("main.c");
+        std::fs::write(&main_c, b"int main(void) { return 0; }\r\n").expect("write main.c");
+        main_c
+    }
+
+    fn open_test_git_sidebar(workbench: &Entity<PinaraWorkbench>, vcx: &mut VisualTestContext) {
+        pump_until(vcx, 1200, |vcx| {
+            workbench.read_with(vcx, |wb, _| {
+                wb.workspace.is_some()
+                    && wb.git_panel.snapshot.is_none()
+                    && !wb.git_panel.loading
+                    && wb.is_workspace_trust_modal_open()
+            })
+        });
+        VisualTestContext::update(vcx, |window, cx| {
+            window.render_frame(cx);
+            window.click("workspace-trust-modal-trust", cx);
+        });
+        vcx.run_until_parked();
+
+        // Switch from Files to Git with pending changes.
+        VisualTestContext::update(vcx, |window, cx| {
+            window.render_frame(cx);
+            window.click("btn-sidebar-git", cx);
+        });
+    }
+
+    fn wait_for_git_sidebar(workbench: &Entity<PinaraWorkbench>, vcx: &mut VisualTestContext) {
+        pump_until(vcx, 600, |vcx| {
+            workbench.read_with(vcx, |wb, _| {
+                wb.sidebar_view == SidebarView::Git && !wb.git_panel.loading
+            })
+        });
+        VisualTestContext::update(vcx, |window, cx| {
+            window.render_frame(cx);
+        });
+    }
+
     #[gpui_kit::test]
     fn untitled_tab_plus_button_lifecycle_and_save_into_project(cx: &mut TestAppContext) {
         use gpui_kit::test::TestWindowExt as _;
@@ -19947,21 +20015,7 @@ while ($true) {
         let existing_file = ws_dir.join("main.c");
         std::fs::write(&existing_file, b"int main(void) { return 0; }\r\n").expect("seed main.c");
 
-        let (workbench, vcx) = cx.add_window_view(|window, cx| {
-            gpui_kit::init(cx);
-            PinaraWorkbench::new_with_config(
-                runtime.clone(),
-                Some(ws_dir.clone()),
-                Some(existing_file.clone()),
-                WorkbenchConfig {
-                    config_dir: Some(cfg_dir.clone()),
-                    auto_probe_tools_on_startup: false,
-                    ..WorkbenchConfig::default()
-                },
-                window,
-                cx,
-            )
-        });
+        let (workbench, vcx) = open_test_workspace(cx, &runtime, &ws_dir, &cfg_dir, &existing_file);
 
         pump_until(vcx, 200, |vcx| {
             workbench.read_with(vcx, |wb, _| {
@@ -20153,25 +20207,8 @@ while ($true) {
         let cfg_dir = unique_test_dir("git-sidebar-cfg");
 
         // Initialize a real git repository with commits + staged + unstaged + untracked changes.
-        let run_git = |args: &[&str]| {
-            let out = std::process::Command::new("git")
-                .args(args)
-                .current_dir(&ws_dir)
-                .output()
-                .expect("run git");
-            assert!(
-                out.status.success(),
-                "git {:?} failed: {}",
-                args,
-                String::from_utf8_lossy(&out.stderr)
-            );
-            String::from_utf8(out.stdout).unwrap().trim().to_string()
-        };
-        run_git(&["init", "-b", "main"]);
-        run_git(&["config", "user.email", "test@pinara.dev"]);
-        run_git(&["config", "user.name", "Pinara Test"]);
-        let main_c = ws_dir.join("main.c");
-        std::fs::write(&main_c, b"int main(void) { return 0; }\r\n").expect("write main.c");
+        let main_c = init_sidebar_repo(&ws_dir);
+        let run_git = |args: &[&str]| run_test_git(&ws_dir, args);
         std::fs::write(ws_dir.join("old.c"), "renamed\n").unwrap();
         std::fs::write(ws_dir.join("deleted.c"), "deleted\n").unwrap();
         run_git(&["add", "."]);
@@ -20192,41 +20229,8 @@ while ($true) {
         std::fs::write(&main_c, b"int main(void) { return 1; }\r\n").expect("modify main.c");
         std::fs::write(ws_dir.join("untracked.c"), b"int u = 2;\n").expect("write untracked.c");
 
-        let (workbench, vcx) = cx.add_window_view(|window, cx| {
-            gpui_kit::init(cx);
-            PinaraWorkbench::new_with_config(
-                runtime.clone(),
-                Some(ws_dir.clone()),
-                Some(main_c.clone()),
-                WorkbenchConfig {
-                    config_dir: Some(cfg_dir.clone()),
-                    auto_probe_tools_on_startup: false,
-                    ..WorkbenchConfig::default()
-                },
-                window,
-                cx,
-            )
-        });
-
-        pump_until(vcx, 1200, |vcx| {
-            workbench.read_with(vcx, |wb, _| {
-                wb.workspace.is_some()
-                    && wb.git_panel.snapshot.is_none()
-                    && !wb.git_panel.loading
-                    && wb.is_workspace_trust_modal_open()
-            })
-        });
-        VisualTestContext::update(vcx, |window, cx| {
-            window.render_frame(cx);
-            window.click("workspace-trust-modal-trust", cx);
-        });
-        vcx.run_until_parked();
-
-        // Switch from Files to Git with pending changes.
-        VisualTestContext::update(vcx, |window, cx| {
-            window.render_frame(cx);
-            window.click("btn-sidebar-git", cx);
-        });
+        let (workbench, vcx) = open_test_workspace(cx, &runtime, &ws_dir, &cfg_dir, &main_c);
+        open_test_git_sidebar(&workbench, vcx);
         for _ in 0..10 {
             vcx.executor().advance_clock(Duration::from_millis(16));
             VisualTestContext::update(vcx, |window, cx| {
@@ -20669,74 +20673,18 @@ while ($true) {
         let ws_dir = unique_test_dir("git-hover-ws");
         let cfg_dir = unique_test_dir("git-hover-cfg");
 
-        let run_git = |args: &[&str]| {
-            let out = std::process::Command::new("git")
-                .args(args)
-                .current_dir(&ws_dir)
-                .output()
-                .expect("run git");
-            assert!(
-                out.status.success(),
-                "git {:?} failed: {}",
-                args,
-                String::from_utf8_lossy(&out.stderr)
-            );
-        };
-        run_git(&["init", "-b", "main"]);
-        run_git(&["config", "user.email", "test@pinara.dev"]);
-        run_git(&["config", "user.name", "Pinara Test"]);
-        let main_c = ws_dir.join("main.c");
-        std::fs::write(&main_c, b"int main(void) { return 0; }\r\n").expect("write main.c");
-        run_git(&["add", "main.c"]);
-        run_git(&["commit", "-m", "initial commit"]);
+        let main_c = init_sidebar_repo(&ws_dir);
+        run_test_git(&ws_dir, &["add", "main.c"]);
+        run_test_git(&ws_dir, &["commit", "-m", "initial commit"]);
         // Create a stash so the stash drawer is also rendered.
         std::fs::write(&main_c, b"int main(void) { return 42; }\r\n").expect("modify for stash");
-        run_git(&["stash", "push", "-m", "wip stash"]);
+        run_test_git(&ws_dir, &["stash", "push", "-m", "wip stash"]);
         // Leave working tree dirty so change group & file rows render.
         std::fs::write(&main_c, b"int main(void) { return 1; }\r\n").expect("modify main.c");
 
-        let (workbench, vcx) = cx.add_window_view(|window, cx| {
-            gpui_kit::init(cx);
-            PinaraWorkbench::new_with_config(
-                runtime.clone(),
-                Some(ws_dir.clone()),
-                Some(main_c.clone()),
-                WorkbenchConfig {
-                    config_dir: Some(cfg_dir.clone()),
-                    auto_probe_tools_on_startup: false,
-                    ..WorkbenchConfig::default()
-                },
-                window,
-                cx,
-            )
-        });
-
-        pump_until(vcx, 1200, |vcx| {
-            workbench.read_with(vcx, |wb, _| {
-                wb.workspace.is_some()
-                    && wb.git_panel.snapshot.is_none()
-                    && !wb.git_panel.loading
-                    && wb.is_workspace_trust_modal_open()
-            })
-        });
-        VisualTestContext::update(vcx, |window, cx| {
-            window.render_frame(cx);
-            window.click("workspace-trust-modal-trust", cx);
-        });
-        vcx.run_until_parked();
-
-        VisualTestContext::update(vcx, |window, cx| {
-            window.render_frame(cx);
-            window.click("btn-sidebar-git", cx);
-        });
-        pump_until(vcx, 600, |vcx| {
-            workbench.read_with(vcx, |wb, _| {
-                wb.sidebar_view == SidebarView::Git && !wb.git_panel.loading
-            })
-        });
-        VisualTestContext::update(vcx, |window, cx| {
-            window.render_frame(cx);
-        });
+        let (workbench, vcx) = open_test_workspace(cx, &runtime, &ws_dir, &cfg_dir, &main_c);
+        open_test_git_sidebar(&workbench, vcx);
+        wait_for_git_sidebar(&workbench, vcx);
 
         // Hover every group_hover row/header in the Git sidebar (previously panicked with
         // `must call prepaint before paint` when `.hidden().group_hover(..., |s| s.flex())`
@@ -20787,26 +20735,9 @@ while ($true) {
         let ws_dir = unique_test_dir("git-del-untracked-ws");
         let cfg_dir = unique_test_dir("git-del-untracked-cfg");
 
-        let run_git = |args: &[&str]| {
-            let out = std::process::Command::new("git")
-                .args(args)
-                .current_dir(&ws_dir)
-                .output()
-                .expect("run git");
-            assert!(
-                out.status.success(),
-                "git {:?} failed: {}",
-                args,
-                String::from_utf8_lossy(&out.stderr)
-            );
-        };
-        run_git(&["init", "-b", "main"]);
-        run_git(&["config", "user.email", "test@pinara.dev"]);
-        run_git(&["config", "user.name", "Pinara Test"]);
-        let main_c = ws_dir.join("main.c");
-        std::fs::write(&main_c, b"int main(void) { return 0; }\r\n").expect("write main.c");
-        run_git(&["add", "main.c"]);
-        run_git(&["commit", "-m", "initial commit"]);
+        let main_c = init_sidebar_repo(&ws_dir);
+        run_test_git(&ws_dir, &["add", "main.c"]);
+        run_test_git(&ws_dir, &["commit", "-m", "initial commit"]);
         // Tracked modification + multiple untracked files.
         std::fs::write(&main_c, b"int main(void) { return 7; }\r\n").expect("modify main.c");
         let untracked_a = ws_dir.join("arm-none-eabi.cmake");
@@ -20814,48 +20745,9 @@ while ($true) {
         std::fs::write(&untracked_a, b"set(CMAKE_SYSTEM_NAME Generic)\n").expect("write a");
         std::fs::write(&untracked_b, b"draft\n").expect("write b");
 
-        let (workbench, vcx) = cx.add_window_view(|window, cx| {
-            gpui_kit::init(cx);
-            PinaraWorkbench::new_with_config(
-                runtime.clone(),
-                Some(ws_dir.clone()),
-                Some(main_c.clone()),
-                WorkbenchConfig {
-                    config_dir: Some(cfg_dir.clone()),
-                    auto_probe_tools_on_startup: false,
-                    ..WorkbenchConfig::default()
-                },
-                window,
-                cx,
-            )
-        });
-
-        pump_until(vcx, 1200, |vcx| {
-            workbench.read_with(vcx, |wb, _| {
-                wb.workspace.is_some()
-                    && wb.git_panel.snapshot.is_none()
-                    && !wb.git_panel.loading
-                    && wb.is_workspace_trust_modal_open()
-            })
-        });
-        VisualTestContext::update(vcx, |window, cx| {
-            window.render_frame(cx);
-            window.click("workspace-trust-modal-trust", cx);
-        });
-        vcx.run_until_parked();
-
-        VisualTestContext::update(vcx, |window, cx| {
-            window.render_frame(cx);
-            window.click("btn-sidebar-git", cx);
-        });
-        pump_until(vcx, 600, |vcx| {
-            workbench.read_with(vcx, |wb, _| {
-                wb.sidebar_view == SidebarView::Git && !wb.git_panel.loading
-            })
-        });
-        VisualTestContext::update(vcx, |window, cx| {
-            window.render_frame(cx);
-        });
+        let (workbench, vcx) = open_test_workspace(cx, &runtime, &ws_dir, &cfg_dir, &main_c);
+        open_test_git_sidebar(&workbench, vcx);
+        wait_for_git_sidebar(&workbench, vcx);
 
         // The Untracked group's delete-all button sits inline on the group header row (right of
         // the checkbox, leaving room for the count pill on the far right) and opens a confirmation
@@ -21304,19 +21196,7 @@ while ($true) {
         let cfg_dir = unique_test_dir("editor-ctx-cfg");
         std::fs::create_dir_all(ws_dir.join("src")).expect("create src");
 
-        let run_git = |args: &[&str]| {
-            let out = std::process::Command::new("git")
-                .args(args)
-                .current_dir(&ws_dir)
-                .output()
-                .expect("run git");
-            assert!(
-                out.status.success(),
-                "git {:?} failed: {}",
-                args,
-                String::from_utf8_lossy(&out.stderr)
-            );
-        };
+        let run_git = |args: &[&str]| run_test_git(&ws_dir, args);
         run_git(&["init"]);
         run_git(&["config", "user.name", "Pinara Context Test"]);
         run_git(&["config", "user.email", "ctx@pinara.local"]);

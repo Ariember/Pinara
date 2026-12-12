@@ -1,12 +1,8 @@
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use pinara_core::{PinaraError, ProjectConfig, strip_windows_verbatim_prefix};
-use tokio::io::AsyncWriteExt as _;
 
-use crate::document_io::replace_file;
-
-static PROJECT_CFG_TMP_COUNTER: AtomicU64 = AtomicU64::new(1);
+use crate::document_io::{create_dir_all, write_bytes_atomic};
 
 const PINARA_DIR_NAME: &str = ".pinara";
 const PROJECT_CONFIG_FILENAME: &str = "project.toml";
@@ -56,26 +52,18 @@ impl ProjectConfigStore {
     /// Loads `<workspace>/.pinara/project.toml` without creating or modifying any files.
     pub async fn load(&self) -> Result<LoadedProjectConfig, PinaraError> {
         let path = self.config_path();
-        let raw = match tokio::fs::read_to_string(&path).await {
-            Ok(content) => content,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(LoadedProjectConfig {
-                    config: ProjectConfig::for_workspace_name(self.default_project_name()),
-                    existed_on_disk: false,
-                    has_build_provider: false,
-                    path,
-                });
-            }
-            Err(source) => {
-                return Err(PinaraError::FileIo { path, source });
-            }
+        let Some(table) = super::read_config::<toml::Table>(&path).await? else {
+            return Ok(LoadedProjectConfig {
+                config: ProjectConfig::for_workspace_name(self.default_project_name()),
+                existed_on_disk: false,
+                has_build_provider: false,
+                path,
+            });
         };
-
         let parse_error = |err: toml::de::Error| PinaraError::ConfigCorrupted {
             path: path.clone(),
             message: err.to_string(),
         };
-        let table: toml::Table = toml::from_str(&raw).map_err(parse_error)?;
         let has_build_provider = table
             .get("build")
             .and_then(|build| build.get("provider"))
@@ -99,12 +87,7 @@ impl ProjectConfigStore {
         config.validate()?;
 
         let dir = self.pinara_dir();
-        tokio::fs::create_dir_all(&dir)
-            .await
-            .map_err(|source| PinaraError::FileIo {
-                path: dir.clone(),
-                source,
-            })?;
+        create_dir_all(&dir).await?;
 
         let body = toml::to_string_pretty(config).map_err(|err| {
             PinaraError::InvalidState(pinara_core::tr!(
@@ -115,47 +98,7 @@ impl ProjectConfigStore {
         let payload = pinara_core::tr!("engine.io.project_config_header", body = body);
 
         let dest = self.config_path();
-        let seq = PROJECT_CFG_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let tmp_path = dir.join(format!(
-            ".{PROJECT_CONFIG_FILENAME}.pinara-tmp-{}-{seq}",
-            std::process::id()
-        ));
-
-        let write_res: Result<(), std::io::Error> = async {
-            let mut file = tokio::fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(&tmp_path)
-                .await?;
-            file.write_all(payload.as_bytes()).await?;
-            file.sync_all().await?;
-            drop(file);
-            Ok(())
-        }
-        .await;
-
-        if let Err(source) = write_res {
-            let _ = tokio::fs::remove_file(&tmp_path).await;
-            return Err(PinaraError::FileIo {
-                path: tmp_path,
-                source,
-            });
-        }
-
-        let replace_res = {
-            let src = tmp_path.clone();
-            let dst = dest.clone();
-            tokio::task::spawn_blocking(move || replace_file(&src, &dst))
-                .await
-                .map_err(|err| std::io::Error::other(err.to_string()))
-                .and_then(|inner| inner)
-        };
-
-        if let Err(source) = replace_res {
-            let _ = tokio::fs::remove_file(&tmp_path).await;
-            return Err(PinaraError::FileIo { path: dest, source });
-        }
-
+        write_bytes_atomic(&dest, payload.as_bytes(), None).await?;
         Ok(dest)
     }
 }

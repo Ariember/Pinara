@@ -1059,27 +1059,8 @@ impl<'a, S: TextShaper + ?Sized> LayoutCtx<'a, S> {
 
         // If normal height, use native Cambria Math glyph for unmatched optical beauty.
         if height <= em * 1.45 {
-            let glyph = match delim {
-                Delimiter::None => "",
-                Delimiter::ParenLeft => "(",
-                Delimiter::ParenRight => ")",
-                Delimiter::BracketLeft => "[",
-                Delimiter::BracketRight => "]",
-                Delimiter::BraceLeft => "{",
-                Delimiter::BraceRight => "}",
-                Delimiter::Pipe => "|",
-                Delimiter::DoublePipe => "‖",
-                Delimiter::AngleLeft => "⟨",
-                Delimiter::AngleRight => "⟩",
-                Delimiter::FloorLeft => "⌊",
-                Delimiter::FloorRight => "⌋",
-                Delimiter::CeilLeft => "⌈",
-                Delimiter::CeilRight => "⌉",
-                Delimiter::Slash => "/",
-                Delimiter::Backslash => "\\",
-            };
             return self.shape_glyph(
-                glyph,
+                delim.glyph(),
                 self.math_font(false, false),
                 em,
                 self.theme.color,
@@ -1115,15 +1096,20 @@ impl<'a, S: TextShaper + ?Sized> LayoutCtx<'a, S> {
                 });
                 em * 0.46
             }
-            Delimiter::ParenLeft => {
+            Delimiter::ParenLeft | Delimiter::ParenRight => {
                 let width = (em * 0.36).max(height * 0.09).min(em * 0.56);
+                let (end, control) = if delim == Delimiter::ParenLeft {
+                    (0.88, 0.02)
+                } else {
+                    (0.12, 0.98)
+                };
                 ops.push(MathDrawOp::Stroke {
                     cmds: vec![
-                        PathCmd::MoveTo(width * 0.88, top_y),
+                        PathCmd::MoveTo(width * end, top_y),
                         PathCmd::QuadTo {
-                            ctrl_x: width * 0.02,
+                            ctrl_x: width * control,
                             ctrl_y: mid_y,
-                            to_x: width * 0.88,
+                            to_x: width * end,
                             to_y: bot_y,
                         },
                     ],
@@ -1132,58 +1118,45 @@ impl<'a, S: TextShaper + ?Sized> LayoutCtx<'a, S> {
                 });
                 width
             }
-            Delimiter::ParenRight => {
-                let width = (em * 0.36).max(height * 0.09).min(em * 0.56);
-                ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(width * 0.12, top_y),
-                        PathCmd::QuadTo {
-                            ctrl_x: width * 0.98,
-                            ctrl_y: mid_y,
-                            to_x: width * 0.12,
-                            to_y: bot_y,
-                        },
-                    ],
-                    width: stroke_w * 1.05,
-                    color: self.theme.color,
-                });
-                width
-            }
-            Delimiter::BracketLeft => {
+            Delimiter::BracketLeft
+            | Delimiter::BracketRight
+            | Delimiter::FloorLeft
+            | Delimiter::FloorRight
+            | Delimiter::CeilLeft
+            | Delimiter::CeilRight => {
                 let width = em * 0.34;
-                let x_bar = width * 0.25;
+                let left = matches!(
+                    delim,
+                    Delimiter::BracketLeft | Delimiter::FloorLeft | Delimiter::CeilLeft
+                );
+                let x_bar = width * if left { 0.25 } else { 0.75 };
+                let x_end = width * if left { 0.92 } else { 0.08 };
+                let mut cmds = Vec::with_capacity(4);
+                if matches!(delim, Delimiter::FloorLeft | Delimiter::FloorRight) {
+                    cmds.push(PathCmd::MoveTo(x_bar, top_y));
+                } else {
+                    cmds.push(PathCmd::MoveTo(x_end, top_y));
+                    cmds.push(PathCmd::LineTo(x_bar, top_y));
+                }
+                cmds.push(PathCmd::LineTo(x_bar, bot_y));
+                if !matches!(delim, Delimiter::CeilLeft | Delimiter::CeilRight) {
+                    cmds.push(PathCmd::LineTo(x_end, bot_y));
+                }
                 ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(width * 0.92, top_y),
-                        PathCmd::LineTo(x_bar, top_y),
-                        PathCmd::LineTo(x_bar, bot_y),
-                        PathCmd::LineTo(width * 0.92, bot_y),
-                    ],
+                    cmds,
                     width: stroke_w,
                     color: self.theme.color,
                 });
                 width
             }
-            Delimiter::BracketRight => {
-                let width = em * 0.34;
-                let x_bar = width * 0.75;
-                ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(width * 0.08, top_y),
-                        PathCmd::LineTo(x_bar, top_y),
-                        PathCmd::LineTo(x_bar, bot_y),
-                        PathCmd::LineTo(width * 0.08, bot_y),
-                    ],
-                    width: stroke_w,
-                    color: self.theme.color,
-                });
-                width
-            }
-            Delimiter::BraceLeft => {
+            Delimiter::BraceLeft | Delimiter::BraceRight => {
                 let width = em * 0.48;
-                let x_tip = width * 0.12;
-                let x_mid = width * 0.52;
-                let x_end = width * 0.90;
+                let (tip, mid, end) = if delim == Delimiter::BraceLeft {
+                    (0.12, 0.52, 0.90)
+                } else {
+                    (0.88, 0.48, 0.10)
+                };
+                let (x_tip, x_mid, x_end) = (width * tip, width * mid, width * end);
                 let r = (em * 0.22).min(height * 0.18);
                 ops.push(MathDrawOp::Stroke {
                     cmds: vec![
@@ -1220,147 +1193,35 @@ impl<'a, S: TextShaper + ?Sized> LayoutCtx<'a, S> {
                 });
                 width
             }
-            Delimiter::BraceRight => {
-                let width = em * 0.48;
-                let x_tip = width * 0.88;
-                let x_mid = width * 0.48;
-                let x_end = width * 0.10;
-                let r = (em * 0.22).min(height * 0.18);
-                ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(x_end, top_y),
-                        PathCmd::QuadTo {
-                            ctrl_x: x_mid,
-                            ctrl_y: top_y,
-                            to_x: x_mid,
-                            to_y: top_y + r,
-                        },
-                        PathCmd::LineTo(x_mid, mid_y - r),
-                        PathCmd::QuadTo {
-                            ctrl_x: x_mid,
-                            ctrl_y: mid_y,
-                            to_x: x_tip,
-                            to_y: mid_y,
-                        },
-                        PathCmd::QuadTo {
-                            ctrl_x: x_mid,
-                            ctrl_y: mid_y,
-                            to_x: x_mid,
-                            to_y: mid_y + r,
-                        },
-                        PathCmd::LineTo(x_mid, bot_y - r),
-                        PathCmd::QuadTo {
-                            ctrl_x: x_mid,
-                            ctrl_y: bot_y,
-                            to_x: x_end,
-                            to_y: bot_y,
-                        },
-                    ],
-                    width: stroke_w,
-                    color: self.theme.color,
-                });
-                width
-            }
-            Delimiter::AngleLeft => {
+            Delimiter::AngleLeft | Delimiter::AngleRight => {
+                let (end, tip) = if delim == Delimiter::AngleLeft {
+                    (0.88, 0.12)
+                } else {
+                    (0.12, 0.88)
+                };
                 let width = em * 0.42;
                 ops.push(MathDrawOp::Stroke {
                     cmds: vec![
-                        PathCmd::MoveTo(width * 0.88, top_y),
-                        PathCmd::LineTo(width * 0.12, mid_y),
-                        PathCmd::LineTo(width * 0.88, bot_y),
+                        PathCmd::MoveTo(width * end, top_y),
+                        PathCmd::LineTo(width * tip, mid_y),
+                        PathCmd::LineTo(width * end, bot_y),
                     ],
                     width: stroke_w,
                     color: self.theme.color,
                 });
                 width
             }
-            Delimiter::AngleRight => {
-                let width = em * 0.42;
-                ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(width * 0.12, top_y),
-                        PathCmd::LineTo(width * 0.88, mid_y),
-                        PathCmd::LineTo(width * 0.12, bot_y),
-                    ],
-                    width: stroke_w,
-                    color: self.theme.color,
-                });
-                width
-            }
-            Delimiter::FloorLeft => {
-                let width = em * 0.34;
-                let x_bar = width * 0.25;
-                ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(x_bar, top_y),
-                        PathCmd::LineTo(x_bar, bot_y),
-                        PathCmd::LineTo(width * 0.92, bot_y),
-                    ],
-                    width: stroke_w,
-                    color: self.theme.color,
-                });
-                width
-            }
-            Delimiter::FloorRight => {
-                let width = em * 0.34;
-                let x_bar = width * 0.75;
-                ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(x_bar, top_y),
-                        PathCmd::LineTo(x_bar, bot_y),
-                        PathCmd::LineTo(width * 0.08, bot_y),
-                    ],
-                    width: stroke_w,
-                    color: self.theme.color,
-                });
-                width
-            }
-            Delimiter::CeilLeft => {
-                let width = em * 0.34;
-                let x_bar = width * 0.25;
-                ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(width * 0.92, top_y),
-                        PathCmd::LineTo(x_bar, top_y),
-                        PathCmd::LineTo(x_bar, bot_y),
-                    ],
-                    width: stroke_w,
-                    color: self.theme.color,
-                });
-                width
-            }
-            Delimiter::CeilRight => {
-                let width = em * 0.34;
-                let x_bar = width * 0.75;
-                ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(width * 0.08, top_y),
-                        PathCmd::LineTo(x_bar, top_y),
-                        PathCmd::LineTo(x_bar, bot_y),
-                    ],
-                    width: stroke_w,
-                    color: self.theme.color,
-                });
-                width
-            }
-            Delimiter::Slash => {
+            Delimiter::Slash | Delimiter::Backslash => {
+                let (top, bottom) = if delim == Delimiter::Slash {
+                    (0.85, 0.15)
+                } else {
+                    (0.15, 0.85)
+                };
                 let width = em * 0.44;
                 ops.push(MathDrawOp::Stroke {
                     cmds: vec![
-                        PathCmd::MoveTo(width * 0.85, top_y),
-                        PathCmd::LineTo(width * 0.15, bot_y),
-                    ],
-                    width: stroke_w,
-                    color: self.theme.color,
-                });
-                width
-            }
-            Delimiter::Backslash => {
-                let width = em * 0.44;
-                ops.push(MathDrawOp::Stroke {
-                    cmds: vec![
-                        PathCmd::MoveTo(width * 0.15, top_y),
-                        PathCmd::LineTo(width * 0.85, bot_y),
+                        PathCmd::MoveTo(width * top, top_y),
+                        PathCmd::LineTo(width * bottom, bot_y),
                     ],
                     width: stroke_w,
                     color: self.theme.color,

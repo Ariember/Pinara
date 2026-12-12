@@ -226,7 +226,7 @@ async fn run_keil_uv4_pipeline_inner(
     };
 
     if cancel.is_cancelled() {
-        return make_keil_interrupted(
+        return make_keil_outcome(
             request,
             identity,
             output_dir_abs,
@@ -420,7 +420,7 @@ async fn run_keil_uv4_pipeline_inner(
     // Determine exact outcome from ProcessExitStatus & UV4 exit code table
     let (exit_code_opt, verdict_opt) = match &proc_res.status {
         ProcessExitStatus::Cancelled => {
-            return make_keil_interrupted(
+            return make_keil_outcome(
                 request,
                 identity,
                 output_dir_abs,
@@ -435,7 +435,7 @@ async fn run_keil_uv4_pipeline_inner(
             );
         }
         ProcessExitStatus::TimedOut => {
-            return make_keil_interrupted(
+            return make_keil_outcome(
                 request,
                 identity,
                 output_dir_abs,
@@ -927,7 +927,7 @@ pub(crate) async fn finalize_keil_artifact_and_summary(
             .as_bytes(),
         );
         let cfg_digest = sha256_hex(identity.display_summary().as_bytes());
-        let mut input = ArtifactCaptureInput {
+        let input = ArtifactCaptureInput {
             artifact_id: format!("art-{finished_wall_ms}-{}", request.task_id.0),
             workspace_root: strip_windows_verbatim_prefix(&request.workspace_root),
             target_identity: Some(identity.clone()),
@@ -954,39 +954,18 @@ pub(crate) async fn finalize_keil_artifact_and_summary(
             )),
             flash_image: None,
         };
-        let deadline = started_mono.checked_add(request.build_timeout);
-        let captured = tokio::task::spawn_blocking(move || {
-            input.flash_image = crate::cmake::build::resolve_post_build_flash_image(
-                pre_build_flash_img?,
-                verified_elf.mtime_changed == Some(true),
-                &cancel,
-                deadline,
-            )?;
-            store.capture_with_budget_sync(input, &cancel, deadline)
-        })
+        match crate::cmake::build::capture_provider_artifact(
+            store,
+            input,
+            pre_build_flash_img,
+            verified_elf.mtime_changed == Some(true),
+            cancel,
+            started_mono.checked_add(request.build_timeout),
+            emit_sys_log,
+        )
         .await
-        .map_err(|e| e.to_string())
-        .and_then(|r| r.map_err(|e| e.to_string()));
-        match captured {
-            Ok(a) => {
-                let warning = if a.supports_full_source_debug() {
-                    ""
-                } else if a.debug_info.split_debug_reference {
-                    pinara_core::tr!("engine.cmake.snapshot_warn_split_dwarf")
-                } else {
-                    pinara_core::tr!("engine.cmake.snapshot_warn_no_dwarf")
-                };
-                emit_sys_log(
-                    BuildStage::VerifyOutput,
-                    pinara_core::tr!(
-                        "engine.cmake.log_snapshot_created",
-                        sha256 = &a.elf_sha256,
-                        path = a.snapshot_elf_path.display(),
-                        warning = warning
-                    ),
-                );
-                artifact = Some(a);
-            }
+        {
+            Ok(a) => artifact = Some(a),
             Err(err) => {
                 let err_msg = pinara_core::tr!("engine.cmake.snapshot_failed", err = err);
                 emit_sys_log(BuildStage::VerifyOutput, err_msg.clone());
@@ -1292,52 +1271,22 @@ pub(crate) fn make_keil_failure(
     diagnostics: DiagnosticCollection,
     dropped_log_chunks: u64,
 ) -> BuildRunOutcome {
-    let summary = BuildRunSummary {
-        task_id: request.task_id,
-        workspace_id: request.workspace_id,
-        workspace_epoch: request.workspace_epoch,
-        action: request.action,
-        target_identity: Some(identity),
-        preset_name: format!("Keil ({})", request.target.compiler.badge_label()),
-        target_name: Some(request.target.target_name.clone()),
+    make_keil_outcome(
+        request,
+        identity,
         build_dir,
-        parallel_jobs: request.parallel_jobs,
-        configured_this_run: false,
-        status: BuildStatus::Failed { kind, headline },
-        started_at_ms: started_wall_ms,
-        finished_at_ms: current_unix_ms(),
-        duration_ms: started_mono.elapsed().as_millis() as u64,
+        BuildStatus::Failed { kind, headline },
+        started_wall_ms,
+        started_mono,
         command_line_display,
-        exit_code,
-        verified_elf: None,
-        artifact: None,
-        source_modified_during_build: false,
-        stdout_truncated: build_result.as_ref().is_some_and(|r| r.stdout_truncated),
-        stderr_truncated: build_result.as_ref().is_some_and(|r| r.stderr_truncated),
-        job_cleanup_error: build_result
-            .as_ref()
-            .and_then(|r| r.job_cleanup_error.clone()),
-    };
-    BuildRunOutcome {
-        summary,
-        linker_overflows: build_result
-            .as_ref()
-            .map(|r| {
-                let output = format!("{}\n{}", r.stdout_lossy(), r.stderr_lossy());
-                pinara_core::extract_linker_overflows(&diagnostics, &output)
-            })
-            .unwrap_or_default(),
-        file_api: None,
-        toolchain_verification: None,
-        configure_result: None,
         build_result,
-        diagnostics,
         dropped_log_chunks,
-    }
+    )
+    .with_failure_details(exit_code, diagnostics)
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn make_keil_interrupted(
+pub(crate) fn make_keil_outcome(
     request: &KeilBuildRequest,
     identity: BuildTargetIdentity,
     build_dir: PathBuf,
@@ -1419,7 +1368,7 @@ mod tests {
             flash_config: None,
         };
         crate::cmake::build::assert_interrupted_outcomes(|status, result| {
-            make_keil_interrupted(
+            make_keil_outcome(
                 &request,
                 BuildTargetIdentity::for_keil("demo.uvprojx", "demo"),
                 "build".into(),

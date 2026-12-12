@@ -1,15 +1,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 
 use pinara_core::{FilePathKey, LocalProjectConfig, PinaraError, strip_windows_verbatim_prefix};
-use tokio::io::AsyncWriteExt as _;
 use tokio::sync::Mutex as AsyncMutex;
 
-use crate::document_io::replace_file;
-
-static LOCAL_CFG_TMP_COUNTER: AtomicU64 = AtomicU64::new(1);
+use crate::document_io::{create_dir_all, write_bytes_atomic};
 
 const PINARA_DIR_NAME: &str = ".pinara";
 const LOCAL_CONFIG_FILENAME: &str = "local.toml";
@@ -84,28 +80,13 @@ impl LocalProjectConfigStore {
     }
 
     async fn read_and_parse(path: &Path) -> Result<LoadedLocalProjectConfig, PinaraError> {
-        let raw = match tokio::fs::read_to_string(path).await {
-            Ok(content) => content,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(LoadedLocalProjectConfig {
-                    config: LocalProjectConfig::default(),
-                    existed_on_disk: false,
-                    path: path.to_path_buf(),
-                });
-            }
-            Err(source) => {
-                return Err(PinaraError::FileIo {
-                    path: path.to_path_buf(),
-                    source,
-                });
-            }
-        };
-
-        let config: LocalProjectConfig =
-            toml::from_str(&raw).map_err(|err| PinaraError::ConfigCorrupted {
+        let Some(config) = super::read_config::<LocalProjectConfig>(path).await? else {
+            return Ok(LoadedLocalProjectConfig {
+                config: LocalProjectConfig::default(),
+                existed_on_disk: false,
                 path: path.to_path_buf(),
-                message: err.to_string(),
-            })?;
+            });
+        };
         config.validate()?;
 
         Ok(LoadedLocalProjectConfig {
@@ -200,12 +181,7 @@ impl LocalProjectConfigStore {
         merged.validate()?;
         let dest = self.config_path();
         let dir = self.pinara_dir();
-        tokio::fs::create_dir_all(&dir)
-            .await
-            .map_err(|source| PinaraError::FileIo {
-                path: dir.clone(),
-                source,
-            })?;
+        create_dir_all(&dir).await?;
 
         let body = toml::to_string_pretty(&merged).map_err(|err| {
             PinaraError::InvalidState(pinara_core::tr!(
@@ -215,47 +191,7 @@ impl LocalProjectConfigStore {
         })?;
         let payload = pinara_core::tr!("engine.io.local_config_header", body = body);
 
-        let seq = LOCAL_CFG_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let tmp_path = dir.join(format!(
-            ".{LOCAL_CONFIG_FILENAME}.pinara-tmp-{}-{seq}",
-            std::process::id()
-        ));
-
-        let write_res: Result<(), std::io::Error> = async {
-            let mut file = tokio::fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(&tmp_path)
-                .await?;
-            file.write_all(payload.as_bytes()).await?;
-            file.sync_all().await?;
-            drop(file);
-            Ok(())
-        }
-        .await;
-
-        if let Err(source) = write_res {
-            let _ = tokio::fs::remove_file(&tmp_path).await;
-            return Err(PinaraError::FileIo {
-                path: tmp_path,
-                source,
-            });
-        }
-
-        let replace_res = {
-            let src = tmp_path.clone();
-            let dst = dest.clone();
-            tokio::task::spawn_blocking(move || replace_file(&src, &dst))
-                .await
-                .map_err(|err| std::io::Error::other(err.to_string()))
-                .and_then(|inner| inner)
-        };
-
-        if let Err(source) = replace_res {
-            let _ = tokio::fs::remove_file(&tmp_path).await;
-            return Err(PinaraError::FileIo { path: dest, source });
-        }
-
+        write_bytes_atomic(&dest, payload.as_bytes(), None).await?;
         Ok(dest)
     }
 }

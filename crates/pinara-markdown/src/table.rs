@@ -157,7 +157,7 @@ impl MarkdownTableView {
 }
 
 impl RenderOnce for MarkdownTableView {
-    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = &self.theme;
         let cache_key = self.compute_cache_key();
         let state_id = ElementId::Name(SharedString::from(format!(
@@ -186,107 +186,51 @@ impl RenderOnce for MarkdownTableView {
         let inline_math_click = self.inline_math_click;
         let cell_fs = t.base_font_size - 1.5;
 
-        let mut table_rows = div().flex().flex_col().flex_none().min_w_full();
-
-        if !self.headers.is_empty() {
-            let is_only_row = self.rows.is_empty();
-            let mut hrow = div().flex().flex_row().w_full().bg(t.table_header_bg);
-            if !is_only_row {
-                hrow = hrow.border_b_1().border_color(t.table_border);
-            }
-
-            let mut header_iter = std::mem::take(&mut self.headers).into_iter();
-            for (c_idx, &col_w) in col_widths.iter().enumerate() {
-                let mut cdiv = div()
-                    .min_w(px(col_w))
-                    .px(px(12.0))
-                    .pt(px(9.0))
-                    .pb(px(if is_only_row { 13.0 } else { 9.0 }));
-                apply_column_flex(&mut cdiv, col_w);
-                if c_idx > 0 {
-                    cdiv = cdiv.border_l_1().border_color(t.border_subtle);
-                }
-
-                if let Some(cell) = header_iter.next() {
-                    let mut cdiv = cdiv.id(("md-th-cell", cell.cell_id));
-                    if let Some(editor_el) = cell.active_editor {
-                        cdiv = cdiv.child(editor_el);
-                    } else {
-                        let align =
-                            to_flow_align(self.alignments.get(c_idx).copied().unwrap_or_default());
-                        let is_last_col = c_idx + 1 == col_widths.len();
-                        let flow = InlineFlowElement::new(
-                            ("md-th", cell.cell_id),
-                            &cell.inlines,
-                            t,
-                            cell_fs,
-                            t.text_heading,
-                            FontWeight::SEMIBOLD,
-                            cell.inline_handler,
-                        )
-                        .with_align(align)
-                        .with_line_height(1.45)
-                        .with_inline_math_click(inline_math_click)
-                        .with_selection(self.selection.clone())
-                        .with_separator_after(if is_last_col { "\n" } else { "\t" });
-                        cdiv = cdiv.child(flow);
-                        if top_level
-                            && let (Some(cs), Some(on_act)) =
-                                (cell.span, self.on_block_activate.clone())
-                        {
-                            cdiv = cdiv.cursor_text().on_mouse_down(
-                                MouseButton::Left,
-                                move |event, window, cx| {
-                                    cx.stop_propagation();
-                                    on_act(
-                                        BlockActivation {
-                                            span: cs,
-                                            line: table_line,
-                                            is_display_math: false,
-                                            is_table_cell: true,
-                                            clicked_inline_math: None,
-                                            click_position: Some(event.position),
-                                        },
-                                        window,
-                                        cx,
-                                    );
-                                },
-                            );
-                        }
-                    }
-                    hrow = hrow.child(cdiv);
-                } else {
-                    hrow = hrow.child(cdiv);
-                }
-            }
-            table_rows = table_rows.child(hrow);
-        }
-
         let row_count = self.rows.len();
-        for (r_idx, row) in std::mem::take(&mut self.rows).into_iter().enumerate() {
-            let is_last_row = r_idx + 1 == row_count;
+        let render_row = |row: Vec<TableCellSpec>, body_index: Option<usize>| {
+            let is_header = body_index.is_none();
+            let is_last_row = body_index.map_or(row_count == 0, |index| index + 1 == row_count);
             let mut rdiv = div().flex().flex_row().w_full();
-            if r_idx % 2 == 1 {
+            if is_header {
+                rdiv = rdiv.bg(t.table_header_bg);
+            } else if body_index.is_some_and(|index| index % 2 == 1) {
                 rdiv = rdiv.bg(t.table_row_alt_bg);
             }
             if !is_last_row {
-                rdiv = rdiv.border_b_1().border_color(t.border_subtle);
+                let border = if is_header {
+                    t.table_border
+                } else {
+                    t.border_subtle
+                };
+                rdiv = rdiv.border_b_1().border_color(border);
             }
 
+            let (cell_id, flow_id) = if is_header {
+                ("md-th-cell", "md-th")
+            } else {
+                ("md-td-cell", "md-td")
+            };
+            let (color, weight) = if is_header {
+                (t.text_heading, FontWeight::SEMIBOLD)
+            } else {
+                (t.text_primary, FontWeight::NORMAL)
+            };
+            let line_height = if is_header { 1.45 } else { 1.5 };
+            let pad = if is_header { 9.0 } else { 8.0 };
             let mut cell_iter = row.into_iter();
             for (c_idx, &col_w) in col_widths.iter().enumerate() {
                 let mut cdiv = div()
                     .min_w(px(col_w))
-                    .px(px(12.0))
-                    .pt(px(8.0))
-                    .pb(px(if is_last_row { 12.0 } else { 8.0 }));
+                    .px(px(TABLE_CELL_PAD_X / 2.0))
+                    .pt(px(pad))
+                    .pb(px(if is_last_row { pad + 4.0 } else { pad }));
                 apply_column_flex(&mut cdiv, col_w);
                 if c_idx > 0 {
                     cdiv = cdiv.border_l_1().border_color(t.border_subtle);
                 }
 
                 if let Some(cell) = cell_iter.next() {
-                    let mut cdiv = cdiv.id(("md-td-cell", cell.cell_id));
+                    let mut cdiv = cdiv.id((cell_id, cell.cell_id));
                     if let Some(editor_el) = cell.active_editor {
                         cdiv = cdiv.child(editor_el);
                     } else {
@@ -294,16 +238,16 @@ impl RenderOnce for MarkdownTableView {
                             to_flow_align(self.alignments.get(c_idx).copied().unwrap_or_default());
                         let is_last_col = c_idx + 1 == col_widths.len();
                         let flow = InlineFlowElement::new(
-                            ("md-td", cell.cell_id),
+                            (flow_id, cell.cell_id),
                             &cell.inlines,
                             t,
                             cell_fs,
-                            t.text_primary,
-                            FontWeight::NORMAL,
+                            color,
+                            weight,
                             cell.inline_handler,
                         )
                         .with_align(align)
-                        .with_line_height(1.5)
+                        .with_line_height(line_height)
                         .with_inline_math_click(inline_math_click)
                         .with_selection(self.selection.clone())
                         .with_separator_after(if is_last_col { "\n" } else { "\t" });
@@ -337,7 +281,15 @@ impl RenderOnce for MarkdownTableView {
                     rdiv = rdiv.child(cdiv);
                 }
             }
-            table_rows = table_rows.child(rdiv);
+            rdiv
+        };
+
+        let mut table_rows = div().flex().flex_col().flex_none().min_w_full();
+        if !self.headers.is_empty() {
+            table_rows = table_rows.child(render_row(self.headers, None));
+        }
+        for (index, row) in self.rows.into_iter().enumerate() {
+            table_rows = table_rows.child(render_row(row, Some(index)));
         }
 
         let scroll_box =

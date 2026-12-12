@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use pinara_core::{
     CmakeArtifactModel, CmakeCompileCommandsStatus, CmakeCompileGroupModel, CmakeFileApiSnapshot,
@@ -9,11 +8,8 @@ use pinara_core::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::io::AsyncWriteExt as _;
 
-use crate::document_io::replace_file;
-
-static QUERY_TMP_COUNTER: AtomicU64 = AtomicU64::new(1);
+use crate::document_io::{create_dir_all, write_bytes_atomic};
 
 const INTERESTING_CACHE_KEYS: &[&str] = &[
     super::build::PRESET_CACHE_KEY,
@@ -39,12 +35,7 @@ pub async fn write_file_api_query(build_dir: &Path) -> Result<PathBuf, PinaraErr
         .join("v1")
         .join("query")
         .join(PINARA_FILE_API_CLIENT);
-    tokio::fs::create_dir_all(&query_dir)
-        .await
-        .map_err(|source| PinaraError::FileIo {
-            path: query_dir.clone(),
-            source,
-        })?;
+    create_dir_all(&query_dir).await?;
 
     let payload = json!({
         "requests": [
@@ -62,47 +53,7 @@ pub async fn write_file_api_query(build_dir: &Path) -> Result<PathBuf, PinaraErr
     })?;
 
     let dest = query_dir.join("query.json");
-    let seq = QUERY_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let tmp_path = query_dir.join(format!(
-        ".query.json.pinara-tmp-{}-{seq}",
-        std::process::id()
-    ));
-
-    let write_res: Result<(), std::io::Error> = async {
-        let mut file = tokio::fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&tmp_path)
-            .await?;
-        file.write_all(&bytes).await?;
-        file.sync_all().await?;
-        drop(file);
-        Ok(())
-    }
-    .await;
-
-    if let Err(source) = write_res {
-        let _ = tokio::fs::remove_file(&tmp_path).await;
-        return Err(PinaraError::FileIo {
-            path: tmp_path,
-            source,
-        });
-    }
-
-    let replace_res = {
-        let src = tmp_path.clone();
-        let dst = dest.clone();
-        tokio::task::spawn_blocking(move || replace_file(&src, &dst))
-            .await
-            .map_err(|err| std::io::Error::other(err.to_string()))
-            .and_then(|inner| inner)
-    };
-
-    if let Err(source) = replace_res {
-        let _ = tokio::fs::remove_file(&tmp_path).await;
-        return Err(PinaraError::FileIo { path: dest, source });
-    }
-
+    write_bytes_atomic(&dest, &bytes, None).await?;
     Ok(dest)
 }
 

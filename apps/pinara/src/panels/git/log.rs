@@ -30,7 +30,7 @@ use crate::app::PinaraWorkbench;
 use crate::icons::PinaraIcon;
 use crate::panels::git::graph::{CommitGraphStyle, avatar_color, render_commit_graph_cell};
 use crate::panels::git::{
-    GitModalDialog, git_status_color, render_count_pill, render_tracking_counts,
+    BranchTreeView, GitModalDialog, git_status_color, render_tracking_counts,
 };
 use crate::ui;
 
@@ -670,7 +670,7 @@ fn render_log_branches_pane(
 
     if !local_items.is_empty() {
         let open = searching || !log.collapsed_branch_groups.contains("local");
-        list = list.child(render_log_branch_group_hdr(
+        list = list.child(BranchTreeView::Log.render_group(
             "log-br-grp-local",
             tr!("git.log.group_local"),
             local_items.len(),
@@ -693,7 +693,7 @@ fn render_log_branches_pane(
 
     if !remote_items.is_empty() {
         let open = searching || !log.collapsed_branch_groups.contains("remote");
-        list = list.child(render_log_branch_group_hdr(
+        list = list.child(BranchTreeView::Log.render_group(
             "log-br-grp-remote",
             tr!("git.log.group_remote"),
             remote_items.len(),
@@ -716,7 +716,7 @@ fn render_log_branches_pane(
 
     if !tag_items.is_empty() {
         let open = searching || !log.collapsed_branch_groups.contains("tags");
-        list = list.child(render_log_branch_group_hdr(
+        list = list.child(BranchTreeView::Log.render_group(
             "log-br-grp-tags",
             tr!("git.log.group_tags"),
             tag_items.len(),
@@ -773,54 +773,6 @@ fn render_log_branches_pane(
         .into_any_element()
 }
 
-fn render_log_branch_group_hdr(
-    id: &'static str,
-    title: &'static str,
-    count: usize,
-    open: bool,
-    key: &'static str,
-    cx: &mut Context<PinaraWorkbench>,
-) -> AnyElement {
-    let muted_fg = cx.theme().muted_foreground;
-    let accent_bg = cx.theme().sidebar_accent;
-    h_flex()
-        .id(id)
-        .w_full()
-        .h(px(LOG_ROW_H))
-        .px_1()
-        .mt_1()
-        .rounded(px(5.))
-        .gap_1()
-        .items_center()
-        .cursor_pointer()
-        .hover(move |s| s.bg(accent_bg.opacity(0.7)))
-        .on_click(cx.listener(move |this, _, _, cx| {
-            if !this.git_panel.log.collapsed_branch_groups.remove(key) {
-                this.git_panel.log.collapsed_branch_groups.insert(key);
-            }
-            cx.notify();
-        }))
-        .child(
-            (if open {
-                PinaraIcon::ChevronDown
-            } else {
-                PinaraIcon::ChevronRight
-            })
-            .sized(11.)
-            .text_color(muted_fg),
-        )
-        .child(
-            div()
-                .flex_1()
-                .text_size(px(11.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(muted_fg)
-                .child(title),
-        )
-        .child(render_count_pill(count, cx))
-        .into_any_element()
-}
-
 fn render_log_branch_row(
     wb: &PinaraWorkbench,
     snap: &GitRepoSnapshot,
@@ -839,61 +791,14 @@ fn render_log_branch_row(
             label,
             depth,
             collapsed,
-        } => {
-            let toggle_key = key.clone();
-            h_flex()
-                .id(SharedString::from(format!("log-br-dir-{tag}-{ridx}")))
-                .w_full()
-                .h(px(LOG_ROW_H))
-                .pl(px(14. + depth as f32 * 14.))
-                .pr_1p5()
-                .rounded(px(5.))
-                .gap_1()
-                .items_center()
-                .cursor_pointer()
-                .hover(move |s| s.bg(accent_bg))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if !this
-                        .git_panel
-                        .log
-                        .collapsed_branch_folders
-                        .remove(&toggle_key)
-                    {
-                        this.git_panel
-                            .log
-                            .collapsed_branch_folders
-                            .insert(toggle_key.clone());
-                    }
-                    cx.notify();
-                }))
-                .child(
-                    (if collapsed {
-                        PinaraIcon::ChevronRight
-                    } else {
-                        PinaraIcon::ChevronDown
-                    })
-                    .sized(11.)
-                    .text_color(muted_fg),
-                )
-                .child(
-                    (if collapsed {
-                        PinaraIcon::Folder
-                    } else {
-                        PinaraIcon::FolderOpen
-                    })
-                    .sized(12.5)
-                    .text_color(muted_fg),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(12.))
-                        .truncate()
-                        .child(label),
-                )
-                .into_any_element()
-        }
+        } => BranchTreeView::Log.render_folder(
+            format!("log-br-dir-{tag}-{ridx}"),
+            key,
+            label,
+            depth,
+            collapsed,
+            cx,
+        ),
         GitBranchTreeRow::Branch {
             index,
             label,

@@ -16,7 +16,7 @@ use pinara_core::{
 use tokio::io::AsyncReadExt as _;
 use tokio::sync::mpsc;
 
-use crate::cmake::build::run_process_with_batched_logs;
+use crate::cmake::build::{first_diagnostic_or_tail, run_process_with_batched_logs};
 use crate::cmake::{
     BuildDirLockRegistry, BuildEvent, BuildLogBatch, BuildLogChunk, BuildRunOutcome,
 };
@@ -178,7 +178,7 @@ async fn run_makefile_build_pipeline_inner(
     if !request.trust_state.is_trusted() {
         let headline = pinara_core::tr!("engine.providers.err_workspace_untrusted").to_string();
         emit_sys_log(BuildStage::Preflight, headline.clone());
-        return make_make_failure(
+        return make_makefile_failure(
             request,
             identity,
             effective_goal,
@@ -204,7 +204,7 @@ async fn run_makefile_build_pipeline_inner(
     else {
         let headline = pinara_core::tr!("engine.providers.make_missing_executable").to_string();
         emit_sys_log(BuildStage::Preflight, headline.clone());
-        return make_make_failure(
+        return make_makefile_failure(
             request,
             identity,
             effective_goal,
@@ -227,7 +227,7 @@ async fn run_makefile_build_pipeline_inner(
             path = makefile_abs.display()
         );
         emit_sys_log(BuildStage::Preflight, headline.clone());
-        return make_make_failure(
+        return make_makefile_failure(
             request,
             identity,
             effective_goal,
@@ -260,7 +260,7 @@ async fn run_makefile_build_pipeline_inner(
                     err = err
                 );
                 emit_sys_log(BuildStage::Preflight, headline.clone());
-                return make_make_failure(
+                return make_makefile_failure(
                     request,
                     identity,
                     effective_goal,
@@ -284,7 +284,7 @@ async fn run_makefile_build_pipeline_inner(
                 err = err
             );
             emit_sys_log(BuildStage::Preflight, headline.clone());
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -317,7 +317,7 @@ async fn run_makefile_build_pipeline_inner(
             goal = &effective_goal
         );
         emit_sys_log(BuildStage::Preflight, headline.clone());
-        return make_make_failure(
+        return make_makefile_failure(
             request,
             identity,
             effective_goal,
@@ -352,7 +352,7 @@ async fn run_makefile_build_pipeline_inner(
                 operation = active_operation
             );
             emit_sys_log(BuildStage::Preflight, headline.clone());
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -369,7 +369,7 @@ async fn run_makefile_build_pipeline_inner(
             );
         }
         Err(err) => {
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -388,7 +388,7 @@ async fn run_makefile_build_pipeline_inner(
     };
 
     if cancel.is_cancelled() {
-        return make_make_interrupted(
+        return make_makefile_outcome(
             request,
             identity,
             effective_goal,
@@ -469,7 +469,7 @@ async fn run_makefile_build_pipeline_inner(
             bound_goal_elf.is_some() && previous.as_deref() != Some(build_inputs.as_slice())
         }
         Err(source) => {
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -503,7 +503,7 @@ async fn run_makefile_build_pipeline_inner(
         if !fresh_project.has_clean_goal {
             let headline = pinara_core::tr!("engine.providers.make_clean_missing_goal").to_string();
             emit_sys_log(BuildStage::Preflight, headline.clone());
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -563,7 +563,7 @@ async fn run_makefile_build_pipeline_inner(
         total_dropped_chunks = dropped;
         match clean_res.status {
             ProcessExitStatus::Cancelled => {
-                return make_make_interrupted(
+                return make_makefile_outcome(
                     request,
                     identity,
                     effective_goal,
@@ -579,7 +579,7 @@ async fn run_makefile_build_pipeline_inner(
                 );
             }
             ProcessExitStatus::TimedOut => {
-                return make_make_interrupted(
+                return make_makefile_outcome(
                     request,
                     identity,
                     effective_goal,
@@ -601,7 +601,7 @@ async fn run_makefile_build_pipeline_inner(
                     err = msg
                 );
                 emit_sys_log(BuildStage::Preflight, headline.clone());
-                return make_make_failure(
+                return make_makefile_failure(
                     request,
                     identity,
                     effective_goal,
@@ -633,7 +633,7 @@ async fn run_makefile_build_pipeline_inner(
                     stage = BuildStage::Preflight.label()
                 );
                 emit_sys_log(BuildStage::Preflight, headline.clone());
-                return make_make_failure(
+                return make_makefile_failure(
                     request,
                     identity,
                     effective_goal,
@@ -661,14 +661,14 @@ async fn run_makefile_build_pipeline_inner(
                 )
                 .await;
                 let detail =
-                    first_make_error_detail(&diagnostics, &clean_res.stdout, &clean_res.stderr);
+                    first_diagnostic_or_tail(&diagnostics, &clean_res.stdout, &clean_res.stderr);
                 let headline = pinara_core::tr!(
                     "engine.providers.make_clean_failed_headline",
                     code = code,
                     detail = detail
                 );
                 emit_sys_log(BuildStage::Preflight, headline.clone());
-                return make_make_failure(
+                return make_makefile_failure(
                     request,
                     identity,
                     effective_goal,
@@ -723,7 +723,7 @@ async fn run_makefile_build_pipeline_inner(
     let pre_build_elf = match pre_build_elf {
         Ok(state) => state,
         Err(err) => {
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -813,7 +813,7 @@ async fn run_makefile_build_pipeline_inner(
 
     match proc_res.status {
         ProcessExitStatus::Cancelled => {
-            return make_make_interrupted(
+            return make_makefile_outcome(
                 request,
                 identity,
                 effective_goal,
@@ -829,7 +829,7 @@ async fn run_makefile_build_pipeline_inner(
             );
         }
         ProcessExitStatus::TimedOut => {
-            return make_make_interrupted(
+            return make_makefile_outcome(
                 request,
                 identity,
                 effective_goal,
@@ -850,7 +850,7 @@ async fn run_makefile_build_pipeline_inner(
                 stage = BuildStage::Build.label(),
                 err = msg
             );
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -881,7 +881,7 @@ async fn run_makefile_build_pipeline_inner(
                 "core.build.classify_terminated",
                 stage = BuildStage::Build.label()
             );
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -908,7 +908,7 @@ async fn run_makefile_build_pipeline_inner(
                 DiagnosticToolchainHint::Gnu,
             )
             .await;
-            let detail = first_make_error_detail(&diagnostics, &proc_res.stdout, &proc_res.stderr);
+            let detail = first_diagnostic_or_tail(&diagnostics, &proc_res.stdout, &proc_res.stderr);
             let has_link_err = diagnostics.items.iter().any(|d| {
                 d.phase == DiagnosticPhase::Link && d.severity == DiagnosticSeverity::Error
             });
@@ -918,7 +918,7 @@ async fn run_makefile_build_pipeline_inner(
                 detail = detail
             );
             emit_sys_log(BuildStage::Build, headline.clone());
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -998,7 +998,7 @@ async fn run_makefile_build_pipeline_inner(
             }
             Err(err_msg) => {
                 emit_sys_log(BuildStage::VerifyOutput, err_msg.clone());
-                return make_make_failure(
+                return make_makefile_failure(
                     request,
                     identity,
                     effective_goal,
@@ -1045,7 +1045,7 @@ async fn run_makefile_build_pipeline_inner(
                 .target_name
                 .clone()
                 .unwrap_or_else(|| effective_goal.clone());
-            let mut input = ArtifactCaptureInput {
+            let input = ArtifactCaptureInput {
                 artifact_id: format!("art-{finished_wall_ms}-{}", request.task_id.0),
                 workspace_root: clean_ws,
                 target_identity: Some(identity.clone()),
@@ -1072,43 +1072,22 @@ async fn run_makefile_build_pipeline_inner(
                 )),
                 flash_image: None,
             };
-            let deadline = started_mono.checked_add(request.build_timeout);
-            let captured = tokio::task::spawn_blocking(move || {
-                input.flash_image = crate::cmake::build::resolve_post_build_flash_image(
-                    pre_build_flash_img?,
-                    elf_updated_this_run,
-                    &cancel,
-                    deadline,
-                )?;
-                store.capture_with_budget_sync(input, &cancel, deadline)
-            })
+            match crate::cmake::build::capture_provider_artifact(
+                store,
+                input,
+                pre_build_flash_img,
+                elf_updated_this_run,
+                cancel,
+                started_mono.checked_add(request.build_timeout),
+                emit_sys_log,
+            )
             .await
-            .map_err(|e| e.to_string())
-            .and_then(|r| r.map_err(|e| e.to_string()));
-            match captured {
-                Ok(a) => {
-                    let warning = if a.supports_full_source_debug() {
-                        ""
-                    } else if a.debug_info.split_debug_reference {
-                        pinara_core::tr!("engine.cmake.snapshot_warn_split_dwarf")
-                    } else {
-                        pinara_core::tr!("engine.cmake.snapshot_warn_no_dwarf")
-                    };
-                    emit_sys_log(
-                        BuildStage::VerifyOutput,
-                        pinara_core::tr!(
-                            "engine.cmake.log_snapshot_created",
-                            sha256 = &a.elf_sha256,
-                            path = a.snapshot_elf_path.display(),
-                            warning = warning
-                        ),
-                    );
-                    artifact = Some(a);
-                }
+            {
+                Ok(a) => artifact = Some(a),
                 Err(err) => {
                     let err_msg = pinara_core::tr!("engine.cmake.snapshot_failed", err = err);
                     emit_sys_log(BuildStage::VerifyOutput, err_msg.clone());
-                    return make_make_failure(
+                    return make_makefile_failure(
                         request,
                         identity,
                         effective_goal,
@@ -1145,7 +1124,7 @@ async fn run_makefile_build_pipeline_inner(
         }
         .await;
         if let Err(source) = save_inputs {
-            return make_make_failure(
+            return make_makefile_failure(
                 request,
                 identity,
                 effective_goal,
@@ -1304,33 +1283,8 @@ fn verify_embedded_elf_sync(
     ))
 }
 
-fn first_make_error_detail(
-    diagnostics: &DiagnosticCollection,
-    stdout: &[u8],
-    stderr: &[u8],
-) -> String {
-    if let Some(err) = diagnostics
-        .items
-        .iter()
-        .find(|d| d.severity == DiagnosticSeverity::Error)
-    {
-        return err.message.clone();
-    }
-    let err_str = crate::platform::decode_process_output_mixed(stderr);
-    if let Some(line) = err_str.lines().rev().find(|l| !l.trim().is_empty()) {
-        return line.trim().to_string();
-    }
-    let out_str = crate::platform::decode_process_output_mixed(stdout);
-    out_str
-        .lines()
-        .rev()
-        .find(|l| !l.trim().is_empty())
-        .map(|l| l.trim().to_string())
-        .unwrap_or_default()
-}
-
 #[allow(clippy::too_many_arguments)]
-fn make_make_failure(
+fn make_makefile_failure(
     request: &MakefileBuildRequest,
     identity: BuildTargetIdentity,
     goal: String,
@@ -1345,52 +1299,23 @@ fn make_make_failure(
     diagnostics: DiagnosticCollection,
     dropped_log_chunks: u64,
 ) -> BuildRunOutcome {
-    let summary = BuildRunSummary {
-        task_id: request.task_id,
-        workspace_id: request.workspace_id,
-        workspace_epoch: request.workspace_epoch,
-        action: request.action,
-        target_identity: Some(identity),
-        preset_name: format!("Makefile ({goal})"),
-        target_name: request.project.target_name.clone().or(Some(goal)),
+    make_makefile_outcome(
+        request,
+        identity,
+        goal,
         build_dir,
-        parallel_jobs: request.parallel_jobs.max(1),
-        configured_this_run: false,
-        status: BuildStatus::Failed { kind, headline },
-        started_at_ms: started_wall_ms,
-        finished_at_ms: current_unix_ms(),
-        duration_ms: started_mono.elapsed().as_millis() as u64,
+        BuildStatus::Failed { kind, headline },
+        started_wall_ms,
+        started_mono,
         command_line_display,
-        exit_code,
-        verified_elf: None,
-        artifact: None,
-        source_modified_during_build: false,
-        stdout_truncated: build_result.as_ref().is_some_and(|r| r.stdout_truncated),
-        stderr_truncated: build_result.as_ref().is_some_and(|r| r.stderr_truncated),
-        job_cleanup_error: build_result
-            .as_ref()
-            .and_then(|r| r.job_cleanup_error.clone()),
-    };
-    BuildRunOutcome {
-        summary,
-        linker_overflows: build_result
-            .as_ref()
-            .map(|r| {
-                let output = format!("{}\n{}", r.stdout_lossy(), r.stderr_lossy());
-                pinara_core::extract_linker_overflows(&diagnostics, &output)
-            })
-            .unwrap_or_default(),
-        file_api: None,
-        toolchain_verification: None,
-        configure_result: None,
         build_result,
-        diagnostics,
         dropped_log_chunks,
-    }
+    )
+    .with_failure_details(exit_code, diagnostics)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn make_make_interrupted(
+fn make_makefile_outcome(
     request: &MakefileBuildRequest,
     identity: BuildTargetIdentity,
     goal: String,
@@ -1465,7 +1390,7 @@ mod tests {
             flash_config: None,
         };
         crate::cmake::build::assert_interrupted_outcomes(|status, result| {
-            make_make_interrupted(
+            make_makefile_outcome(
                 &request,
                 BuildTargetIdentity::for_makefile("Makefile", "all"),
                 "all".into(),

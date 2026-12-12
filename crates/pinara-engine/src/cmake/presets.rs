@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use pinara_core::{
     CmakeBuildPreset, CmakeCacheVariable, CmakeConfigurePreset, CmakePresetCatalog,
@@ -9,11 +8,8 @@ use pinara_core::{
     strip_windows_verbatim_prefix,
 };
 use serde_json::{Map, Value, json};
-use tokio::io::AsyncWriteExt as _;
 
-use crate::document_io::replace_file;
-
-static PRESET_TMP_COUNTER: AtomicU64 = AtomicU64::new(1);
+use crate::document_io::{create_dir_all, replace_file, stage_bytes};
 
 const MAX_SUPPORTED_PRESET_VERSION: u32 = 10;
 
@@ -1685,39 +1681,8 @@ pub async fn write_minimal_presets_atomic(
             path = dest.display()
         ))
     })?;
-    tokio::fs::create_dir_all(parent)
-        .await
-        .map_err(|source| PinaraError::FileIo {
-            path: parent.to_path_buf(),
-            source,
-        })?;
-
-    let seq = PRESET_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let tmp_path = parent.join(format!(
-        ".CMakePresets.json.pinara-tmp-{}-{seq}",
-        std::process::id()
-    ));
-
-    let write_res: Result<(), std::io::Error> = async {
-        let mut file = tokio::fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&tmp_path)
-            .await?;
-        file.write_all(preview.json_preview.as_bytes()).await?;
-        file.sync_all().await?;
-        drop(file);
-        Ok(())
-    }
-    .await;
-
-    if let Err(source) = write_res {
-        let _ = tokio::fs::remove_file(&tmp_path).await;
-        return Err(PinaraError::FileIo {
-            path: tmp_path,
-            source,
-        });
-    }
+    create_dir_all(parent).await?;
+    let tmp_path = stage_bytes(&dest, preview.json_preview.as_bytes()).await?;
 
     let replace_res = {
         let src = tmp_path.clone();

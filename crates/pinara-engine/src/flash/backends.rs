@@ -27,7 +27,7 @@ use super::openocd::{
     persist_flash_record, run_openocd_flash_pipeline_with_binding, tail_lines,
     verify_artifact_snapshot,
 };
-use crate::persistence::{ArtifactPin, ArtifactStore, FlashRecordStore, current_unix_ms};
+use crate::persistence::{ArtifactStore, FlashRecordStore, current_unix_ms};
 use crate::process::{CancelToken, ProcessRunner};
 
 static PYOCD_READBACK_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -165,9 +165,8 @@ pub async fn run_routed_flash_pipeline(
                 )
                 .await;
             };
-            run_external_cli_flash_pipeline(
+            run_cube_programmer_flash_pipeline(
                 &request,
-                DeviceBackendKind::CubeProgrammerCli,
                 route.support_tier,
                 exe,
                 device_locks,
@@ -213,104 +212,53 @@ pub async fn run_routed_flash_pipeline(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-async fn run_external_cli_flash_pipeline(
+async fn verify_cli_artifact(
     request: &RoutedFlashRequest,
     backend: DeviceBackendKind,
-    support_tier: SupportTier,
-    executable: PathBuf,
-    device_locks: &DeviceLockRegistry,
-    artifact_store: Option<&ArtifactStore>,
-    record_store: Option<&FlashRecordStore>,
-    cancel: CancelToken,
-    event_tx: Option<mpsc::Sender<FlashEvent>>,
-    log_tx: Option<mpsc::Sender<FlashLogBatch>>,
-) -> FlashRunOutcome {
-    let started_at_ms = current_unix_ms();
-    let started = Instant::now();
-    let record_id = next_flash_record_id(started_at_ms, request.task_id);
-
-    let _pin: Option<ArtifactPin> = artifact_store.map(|s| s.pin_artifact(&request.artifact));
-
-    emit_stage(&event_tx, FlashStage::VerifyingArtifact).await;
+    cancel: &CancelToken,
+    event_tx: &Option<mpsc::Sender<FlashEvent>>,
+) -> Result<(), (FlashStatus, FlashFailureKind, String)> {
+    emit_stage(event_tx, FlashStage::VerifyingArtifact).await;
     if cancel.is_cancelled() {
-        return early_backend_failure(
-            request,
-            backend,
-            support_tier,
-            started_at_ms,
-            started.elapsed(),
+        return Err((
             FlashStatus::Cancelled,
             FlashFailureKind::Cancelled,
             pinara_core::tr!("engine.flash.cancelled_before_start").to_string(),
-            executable,
-            Vec::new(),
-            record_store,
-            &event_tx,
-        )
-        .await;
+        ));
     }
-
     if request.artifact.source_state.modified_during_build
         && !request.options.allow_modified_during_build
     {
-        return early_backend_failure(
-            request,
-            backend,
-            support_tier,
-            started_at_ms,
-            started.elapsed(),
+        return Err((
             FlashStatus::Failed,
             FlashFailureKind::ArtifactIntegrityMismatch,
             pinara_core::tr!("engine.flash.artifact_modified_during_build").to_string(),
-            executable,
-            Vec::new(),
-            record_store,
-            &event_tx,
-        )
-        .await;
+        ));
     }
-
-    if let Err(msg) = verify_artifact_snapshot(&request.artifact).await {
-        return early_backend_failure(
-            request,
-            backend,
-            support_tier,
-            started_at_ms,
-            started.elapsed(),
-            FlashStatus::Failed,
-            FlashFailureKind::ArtifactIntegrityMismatch,
-            msg,
-            executable,
-            Vec::new(),
-            record_store,
-            &event_tx,
-        )
-        .await;
-    }
-
-    let program_image = request.artifact.program_image_ref();
-    if let Err(seg_err) =
-        validate_artifact_for_write_backend(&request.chip, backend, &request.artifact)
-    {
-        return early_backend_failure(
-            request,
-            backend,
-            support_tier,
-            started_at_ms,
-            started.elapsed(),
+    verify_artifact_snapshot(&request.artifact)
+        .await
+        .map_err(|msg| {
+            (
+                FlashStatus::Failed,
+                FlashFailureKind::ArtifactIntegrityMismatch,
+                msg,
+            )
+        })?;
+    validate_artifact_for_write_backend(&request.chip, backend, &request.artifact).map_err(|msg| {
+        (
             FlashStatus::Failed,
             FlashFailureKind::FlashAlgorithmOrTargetMismatch,
-            seg_err,
-            executable,
-            Vec::new(),
-            record_store,
-            &event_tx,
+            msg,
         )
-        .await;
-    }
+    })
+}
 
-    emit_stage(&event_tx, FlashStage::AcquiringDevice).await;
+async fn acquire_flash_device(
+    request: &RoutedFlashRequest,
+    device_locks: &DeviceLockRegistry,
+    event_tx: &Option<mpsc::Sender<FlashEvent>>,
+) -> Result<DeviceLease, (FlashFailureKind, String)> {
+    emit_stage(event_tx, FlashStage::AcquiringDevice).await;
     let op_label = pinara_core::tr!(
         "engine.flash.op_flash_label",
         target = request
@@ -320,26 +268,20 @@ async fn run_external_cli_flash_pipeline(
             .unwrap_or(&request.artifact.artifact_id),
         profile = request.chip.chip_id
     );
-    let _lease = match device_locks.try_acquire(
-        &request.probe_selector,
-        request.task_id,
-        request.workspace_id,
-        DeviceOperationKind::Flash,
-        op_label,
-    ) {
-        Ok(lease) => lease,
-        Err(PinaraError::DeviceBusy {
-            probe_label,
-            active_task_id,
-            active_operation,
-        }) => {
-            return early_backend_failure(
-                request,
-                backend,
-                support_tier,
-                started_at_ms,
-                started.elapsed(),
-                FlashStatus::Failed,
+    device_locks
+        .try_acquire(
+            &request.probe_selector,
+            request.task_id,
+            request.workspace_id,
+            DeviceOperationKind::Flash,
+            op_label,
+        )
+        .map_err(|err| match err {
+            PinaraError::DeviceBusy {
+                probe_label,
+                active_task_id,
+                active_operation,
+            } => (
                 FlashFailureKind::ProbeBusy,
                 pinara_core::tr!(
                     "engine.flash.probe_busy_flash",
@@ -347,14 +289,53 @@ async fn run_external_cli_flash_pipeline(
                     task_id = active_task_id,
                     operation = active_operation
                 ),
-                executable,
-                Vec::new(),
-                record_store,
-                &event_tx,
-            )
-            .await;
-        }
-        Err(err) => {
+            ),
+            err => (FlashFailureKind::Unknown, err.to_string()),
+        })
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_cube_programmer_flash_pipeline(
+    request: &RoutedFlashRequest,
+    support_tier: SupportTier,
+    executable: PathBuf,
+    device_locks: &DeviceLockRegistry,
+    artifact_store: Option<&ArtifactStore>,
+    record_store: Option<&FlashRecordStore>,
+    cancel: CancelToken,
+    event_tx: Option<mpsc::Sender<FlashEvent>>,
+    log_tx: Option<mpsc::Sender<FlashLogBatch>>,
+) -> FlashRunOutcome {
+    let backend = DeviceBackendKind::CubeProgrammerCli;
+    let started_at_ms = current_unix_ms();
+    let started = Instant::now();
+    let record_id = next_flash_record_id(started_at_ms, request.task_id);
+
+    let _pin = artifact_store.map(|s| s.pin_artifact(&request.artifact));
+
+    if let Err((status, kind, msg)) =
+        verify_cli_artifact(request, backend, &cancel, &event_tx).await
+    {
+        return early_backend_failure(
+            request,
+            backend,
+            support_tier,
+            started_at_ms,
+            started.elapsed(),
+            status,
+            kind,
+            msg,
+            executable,
+            Vec::new(),
+            record_store,
+            &event_tx,
+        )
+        .await;
+    }
+    let program_image = request.artifact.program_image_ref();
+    let _lease = match acquire_flash_device(request, device_locks, &event_tx).await {
+        Ok(lease) => lease,
+        Err((kind, msg)) => {
             return early_backend_failure(
                 request,
                 backend,
@@ -362,8 +343,8 @@ async fn run_external_cli_flash_pipeline(
                 started_at_ms,
                 started.elapsed(),
                 FlashStatus::Failed,
-                FlashFailureKind::Unknown,
-                err.to_string(),
+                kind,
+                msg,
                 executable,
                 Vec::new(),
                 record_store,
@@ -374,8 +355,7 @@ async fn run_external_cli_flash_pipeline(
     };
 
     let mut resolved_chip = request.chip.clone();
-    if backend == DeviceBackendKind::CubeProgrammerCli
-        && let Some(loader) = &resolved_chip.external_loader
+    if let Some(loader) = &resolved_chip.external_loader
         && !loader.is_file()
         && let Some(file_name) = loader.file_name()
         && let Some(bin_dir) = executable.parent()
@@ -386,17 +366,12 @@ async fn run_external_cli_flash_pipeline(
         }
     }
 
-    let args = match backend {
-        DeviceBackendKind::CubeProgrammerCli => build_cube_programmer_flash_plan(
-            &resolved_chip,
-            &request.probe_selector,
-            &program_image,
-            &request.options,
-        ),
-        DeviceBackendKind::PyOcdPack => unreachable!("handled by run_pyocd_flash_pipeline"),
-        DeviceBackendKind::OpenOcd => unreachable!("handled by OpenOcd branch"),
-    };
-    let args = match args {
+    let args = match build_cube_programmer_flash_plan(
+        &resolved_chip,
+        &request.probe_selector,
+        &program_image,
+        &request.options,
+    ) {
         Ok(a) => a,
         Err(err) => {
             return early_backend_failure(
@@ -468,12 +443,7 @@ async fn run_external_cli_flash_pipeline(
         voltage_v,
         device_id,
         flash_kib,
-    ) = evaluate_external_cli_flash_result(
-        backend,
-        &proc_result.status,
-        &combined,
-        &request.options,
-    );
+    ) = evaluate_cube_programmer_flash_result(&proc_result.status, &combined, &request.options);
 
     emit_stage(&event_tx, FlashStage::RecordingResult).await;
     let profile = request
@@ -556,8 +526,7 @@ async fn run_external_cli_flash_pipeline(
 }
 
 #[allow(clippy::type_complexity)]
-fn evaluate_external_cli_flash_result(
-    backend: DeviceBackendKind,
+fn evaluate_cube_programmer_flash_result(
     exit_status: &ProcessExitStatus,
     combined: &str,
     options: &FlashOptions,
@@ -573,7 +542,7 @@ fn evaluate_external_cli_flash_result(
     Option<String>,
     Option<u32>,
 ) {
-    let backend_name = backend.label();
+    let backend_name = DeviceBackendKind::CubeProgrammerCli.label();
     let skip_or_not = |enabled: bool| {
         if enabled {
             FlashStepOutcome::NotAttempted
@@ -655,11 +624,7 @@ fn evaluate_external_cli_flash_result(
         }
         ProcessExitStatus::Exited(0) => {}
         ProcessExitStatus::Exited(code) => {
-            let kind = match backend {
-                DeviceBackendKind::CubeProgrammerCli => classify_cube_programmer_failure(combined),
-                DeviceBackendKind::PyOcdPack => classify_pyocd_failure(combined),
-                DeviceBackendKind::OpenOcd => FlashFailureKind::Unknown,
-            };
+            let kind = classify_cube_programmer_failure(combined);
             return (
                 FlashStatus::Failed,
                 Some(kind),
@@ -680,83 +645,73 @@ fn evaluate_external_cli_flash_result(
         }
     }
 
-    match backend {
-        DeviceBackendKind::CubeProgrammerCli => {
-            let parsed = parse_cube_programmer_output(combined);
-            if !parsed.download_complete {
-                return (
-                    FlashStatus::Failed,
-                    Some(FlashFailureKind::ProgramWriteFailed),
-                    Some(
-                        pinara_core::tr!("engine.flash.cube_missing_download_confirmed")
-                            .to_string(),
-                    ),
-                    FlashStepOutcome::Failed,
-                    skip_or_not(options.verify),
-                    skip_or_not(options.reset_and_run),
-                    parsed.probe_firmware,
-                    parsed.target_voltage_v,
-                    parsed.device_id,
-                    parsed.flash_size_kib,
-                );
-            }
-            if options.verify && !parsed.verified_ok {
-                return (
-                    FlashStatus::Failed,
-                    Some(FlashFailureKind::VerifyFailed),
-                    Some(
-                        pinara_core::tr!("engine.flash.cube_missing_verify_confirmed").to_string(),
-                    ),
-                    FlashStepOutcome::Succeeded,
-                    FlashStepOutcome::Failed,
-                    skip_or_not(options.reset_and_run),
-                    parsed.probe_firmware,
-                    parsed.target_voltage_v,
-                    parsed.device_id,
-                    parsed.flash_size_kib,
-                );
-            }
-            if options.reset_and_run && !parsed.reset_triggered {
-                return (
-                    FlashStatus::Failed,
-                    Some(FlashFailureKind::ResetFailed),
-                    Some(pinara_core::tr!("engine.flash.cube_missing_reset_confirmed").to_string()),
-                    FlashStepOutcome::Succeeded,
-                    if options.verify {
-                        FlashStepOutcome::Succeeded
-                    } else {
-                        FlashStepOutcome::Skipped
-                    },
-                    FlashStepOutcome::Failed,
-                    parsed.probe_firmware,
-                    parsed.target_voltage_v,
-                    parsed.device_id,
-                    parsed.flash_size_kib,
-                );
-            }
-            (
-                FlashStatus::Succeeded,
-                None,
-                None,
-                FlashStepOutcome::Succeeded,
-                if options.verify {
-                    FlashStepOutcome::Succeeded
-                } else {
-                    FlashStepOutcome::Skipped
-                },
-                if options.reset_and_run {
-                    FlashStepOutcome::Succeeded
-                } else {
-                    FlashStepOutcome::Skipped
-                },
-                parsed.probe_firmware,
-                parsed.target_voltage_v,
-                parsed.device_id,
-                parsed.flash_size_kib,
-            )
-        }
-        DeviceBackendKind::PyOcdPack | DeviceBackendKind::OpenOcd => unreachable!(),
+    let parsed = parse_cube_programmer_output(combined);
+    if !parsed.download_complete {
+        return (
+            FlashStatus::Failed,
+            Some(FlashFailureKind::ProgramWriteFailed),
+            Some(pinara_core::tr!("engine.flash.cube_missing_download_confirmed").to_string()),
+            FlashStepOutcome::Failed,
+            skip_or_not(options.verify),
+            skip_or_not(options.reset_and_run),
+            parsed.probe_firmware,
+            parsed.target_voltage_v,
+            parsed.device_id,
+            parsed.flash_size_kib,
+        );
     }
+    if options.verify && !parsed.verified_ok {
+        return (
+            FlashStatus::Failed,
+            Some(FlashFailureKind::VerifyFailed),
+            Some(pinara_core::tr!("engine.flash.cube_missing_verify_confirmed").to_string()),
+            FlashStepOutcome::Succeeded,
+            FlashStepOutcome::Failed,
+            skip_or_not(options.reset_and_run),
+            parsed.probe_firmware,
+            parsed.target_voltage_v,
+            parsed.device_id,
+            parsed.flash_size_kib,
+        );
+    }
+    if options.reset_and_run && !parsed.reset_triggered {
+        return (
+            FlashStatus::Failed,
+            Some(FlashFailureKind::ResetFailed),
+            Some(pinara_core::tr!("engine.flash.cube_missing_reset_confirmed").to_string()),
+            FlashStepOutcome::Succeeded,
+            if options.verify {
+                FlashStepOutcome::Succeeded
+            } else {
+                FlashStepOutcome::Skipped
+            },
+            FlashStepOutcome::Failed,
+            parsed.probe_firmware,
+            parsed.target_voltage_v,
+            parsed.device_id,
+            parsed.flash_size_kib,
+        );
+    }
+    (
+        FlashStatus::Succeeded,
+        None,
+        None,
+        FlashStepOutcome::Succeeded,
+        if options.verify {
+            FlashStepOutcome::Succeeded
+        } else {
+            FlashStepOutcome::Skipped
+        },
+        if options.reset_and_run {
+            FlashStepOutcome::Succeeded
+        } else {
+            FlashStepOutcome::Skipped
+        },
+        parsed.probe_firmware,
+        parsed.target_voltage_v,
+        parsed.device_id,
+        parsed.flash_size_kib,
+    )
 }
 
 /// Queries `pyocd json --probes --no-config` and resolves the single exact probe UID matching `selector`
@@ -869,27 +824,8 @@ async fn run_pyocd_flash_pipeline(
 
     let _pin = artifact_store.map(|s| s.pin_artifact(&request.artifact));
 
-    emit_stage(&event_tx, FlashStage::VerifyingArtifact).await;
-    if cancel.is_cancelled() {
-        return early_backend_failure(
-            request,
-            backend,
-            support_tier,
-            started_at_ms,
-            started.elapsed(),
-            FlashStatus::Cancelled,
-            FlashFailureKind::Cancelled,
-            pinara_core::tr!("engine.flash.cancelled_before_start").to_string(),
-            executable,
-            Vec::new(),
-            record_store,
-            &event_tx,
-        )
-        .await;
-    }
-
-    if request.artifact.source_state.modified_during_build
-        && !request.options.allow_modified_during_build
+    if let Err((status, kind, msg)) =
+        verify_cli_artifact(request, backend, &cancel, &event_tx).await
     {
         return early_backend_failure(
             request,
@@ -897,26 +833,8 @@ async fn run_pyocd_flash_pipeline(
             support_tier,
             started_at_ms,
             started.elapsed(),
-            FlashStatus::Failed,
-            FlashFailureKind::ArtifactIntegrityMismatch,
-            pinara_core::tr!("engine.flash.artifact_modified_during_build").to_string(),
-            executable,
-            Vec::new(),
-            record_store,
-            &event_tx,
-        )
-        .await;
-    }
-
-    if let Err(msg) = verify_artifact_snapshot(&request.artifact).await {
-        return early_backend_failure(
-            request,
-            backend,
-            support_tier,
-            started_at_ms,
-            started.elapsed(),
-            FlashStatus::Failed,
-            FlashFailureKind::ArtifactIntegrityMismatch,
+            status,
+            kind,
             msg,
             executable,
             Vec::new(),
@@ -925,27 +843,6 @@ async fn run_pyocd_flash_pipeline(
         )
         .await;
     }
-
-    if let Err(seg_err) =
-        validate_artifact_for_write_backend(&request.chip, backend, &request.artifact)
-    {
-        return early_backend_failure(
-            request,
-            backend,
-            support_tier,
-            started_at_ms,
-            started.elapsed(),
-            FlashStatus::Failed,
-            FlashFailureKind::FlashAlgorithmOrTargetMismatch,
-            seg_err,
-            executable,
-            Vec::new(),
-            record_store,
-            &event_tx,
-        )
-        .await;
-    }
-
     let program_image = request.artifact.program_image_ref();
     let expected_segments = match tokio::fs::read(program_image.path).await {
         Ok(bytes) => match extract_program_image_segments_from_bytes(
@@ -991,29 +888,9 @@ async fn run_pyocd_flash_pipeline(
         }
     };
 
-    emit_stage(&event_tx, FlashStage::AcquiringDevice).await;
-    let op_label = pinara_core::tr!(
-        "engine.flash.op_flash_label",
-        target = request
-            .artifact
-            .target_name
-            .as_deref()
-            .unwrap_or(&request.artifact.artifact_id),
-        profile = request.chip.chip_id
-    );
-    let _lease = match device_locks.try_acquire(
-        &request.probe_selector,
-        request.task_id,
-        request.workspace_id,
-        DeviceOperationKind::Flash,
-        op_label,
-    ) {
+    let _lease = match acquire_flash_device(request, device_locks, &event_tx).await {
         Ok(lease) => lease,
-        Err(PinaraError::DeviceBusy {
-            probe_label,
-            active_task_id,
-            active_operation,
-        }) => {
+        Err((kind, msg)) => {
             return early_backend_failure(
                 request,
                 backend,
@@ -1021,30 +898,8 @@ async fn run_pyocd_flash_pipeline(
                 started_at_ms,
                 started.elapsed(),
                 FlashStatus::Failed,
-                FlashFailureKind::ProbeBusy,
-                pinara_core::tr!(
-                    "engine.flash.probe_busy_flash",
-                    probe = probe_label,
-                    task_id = active_task_id,
-                    operation = active_operation
-                ),
-                executable,
-                Vec::new(),
-                record_store,
-                &event_tx,
-            )
-            .await;
-        }
-        Err(err) => {
-            return early_backend_failure(
-                request,
-                backend,
-                support_tier,
-                started_at_ms,
-                started.elapsed(),
-                FlashStatus::Failed,
-                FlashFailureKind::Unknown,
-                err.to_string(),
+                kind,
+                msg,
                 executable,
                 Vec::new(),
                 record_store,

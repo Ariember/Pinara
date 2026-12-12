@@ -754,31 +754,55 @@ sys.exit(1)
     let loader_file = root.join("W25Q64_F1.stldr");
     std::fs::write(&loader_file, b"dummy").unwrap();
     f103_ext.external_loader = Some(loader_file.clone());
-    let out_cube = run_routed_flash_pipeline(
-        RoutedFlashRequest {
-            task_id: TaskId(2),
-            workspace_id: WorkspaceId(1),
-            workspace_epoch: WorkspaceEpoch(1),
-            workspace_root: root.clone(),
-            artifact: artifact.clone(),
-            chip: f103_ext,
-            probe_selector: stlink,
-            backend_preference: DeviceBackendPreference::Auto,
-            openocd_executable: Some(openocd_fail),
-            openocd_scripts_dir: Some(scripts_dir),
-            cube_programmer_executable: Some(cube_ok),
-            pyocd_executable: Some(pyocd_ok.clone()),
-            extra_search_dirs: vec![],
-            options: FlashOptions::default(),
-        },
-        &locks,
-        Some(&artifact_store),
-        Some(&record_store),
-        CancelToken::new(),
-        None,
-        None,
-    )
-    .await;
+    let cube_request = RoutedFlashRequest {
+        task_id: TaskId(2),
+        workspace_id: WorkspaceId(1),
+        workspace_epoch: WorkspaceEpoch(1),
+        workspace_root: root.clone(),
+        artifact: artifact.clone(),
+        chip: f103_ext,
+        probe_selector: stlink,
+        backend_preference: DeviceBackendPreference::Auto,
+        openocd_executable: Some(openocd_fail),
+        openocd_scripts_dir: Some(scripts_dir),
+        cube_programmer_executable: Some(cube_ok),
+        pyocd_executable: Some(pyocd_ok.clone()),
+        extra_search_dirs: vec![],
+        options: FlashOptions::default(),
+    };
+    let run_cube = |cancel| {
+        run_routed_flash_pipeline(
+            cube_request.clone(),
+            &locks,
+            Some(&artifact_store),
+            Some(&record_store),
+            cancel,
+            None,
+            None,
+        )
+    };
+
+    let lease = locks
+        .try_acquire(
+            &cube_request.probe_selector,
+            TaskId(42),
+            WorkspaceId(1),
+            DeviceOperationKind::Flash,
+            "busy probe",
+        )
+        .unwrap();
+    let cancelled = CancelToken::new();
+    cancelled.cancel();
+    let out = run_cube(cancelled).await;
+    assert_eq!(out.record.status, FlashStatus::Cancelled);
+    assert!(out.process_result.is_none());
+
+    let busy = run_cube(CancelToken::new()).await;
+    assert_eq!(busy.record.failure_kind, Some(FlashFailureKind::ProbeBusy));
+    assert!(busy.process_result.is_none());
+    drop(lease);
+
+    let out_cube = run_cube(CancelToken::new()).await;
     assert!(
         out_cube.record.is_verified_success(),
         "{:?}",

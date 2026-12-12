@@ -146,6 +146,96 @@ pub struct BuildRunOutcome {
     pub dropped_log_chunks: u64,
 }
 
+impl BuildRunOutcome {
+    pub(crate) fn with_failure_details(
+        mut self,
+        exit_code: Option<i32>,
+        diagnostics: DiagnosticCollection,
+    ) -> Self {
+        self.summary.exit_code = exit_code;
+        if let Some(result) = &self.build_result {
+            let output = format!("{}\n{}", result.stdout_lossy(), result.stderr_lossy());
+            self.linker_overflows = extract_linker_overflows(&diagnostics, &output);
+        }
+        self.diagnostics = diagnostics;
+        self
+    }
+}
+
+pub(crate) fn first_diagnostic_or_tail(
+    diagnostics: &DiagnosticCollection,
+    stdout: &[u8],
+    stderr: &[u8],
+) -> String {
+    if let Some(err) = diagnostics
+        .items
+        .iter()
+        .find(|d| d.severity == pinara_core::DiagnosticSeverity::Error)
+    {
+        return err.message.clone();
+    }
+    let err_str = crate::platform::decode_process_output_mixed(stderr);
+    if let Some(line) = err_str.lines().rev().find(|l| !l.trim().is_empty()) {
+        return line.trim().to_string();
+    }
+    let out_str = crate::platform::decode_process_output_mixed(stdout);
+    out_str
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .map(|l| l.trim().to_string())
+        .unwrap_or_default()
+}
+
+pub(crate) async fn capture_provider_artifact(
+    store: ArtifactStore,
+    mut input: ArtifactCaptureInput,
+    pre_build_flash_img: Result<Option<PreBuildFlashImageCheck>, PinaraError>,
+    elf_updated_this_run: bool,
+    cancel: CancelToken,
+    deadline: Option<Instant>,
+    emit_sys_log: impl Fn(BuildStage, String),
+) -> Result<pinara_core::BuildArtifact, String> {
+    let a = tokio::task::spawn_blocking(move || {
+        input.flash_image = resolve_post_build_flash_image(
+            pre_build_flash_img?,
+            elf_updated_this_run,
+            &cancel,
+            deadline,
+        )?;
+        store.capture_with_budget_sync(input, &cancel, deadline)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    let warning = if a.supports_full_source_debug() {
+        ""
+    } else if a.debug_info.split_debug_reference {
+        pinara_core::tr!("engine.cmake.snapshot_warn_split_dwarf")
+    } else {
+        pinara_core::tr!("engine.cmake.snapshot_warn_no_dwarf")
+    };
+    emit_sys_log(
+        BuildStage::VerifyOutput,
+        pinara_core::tr!(
+            "engine.cmake.log_snapshot_created",
+            sha256 = &a.elf_sha256,
+            path = a.snapshot_elf_path.display(),
+            warning = warning
+        ),
+    );
+    Ok(a)
+}
+
+fn verification_interruption(err: &PinaraError) -> Option<BuildStatus> {
+    let stage = BuildStage::VerifyOutput;
+    match err {
+        PinaraError::Cancelled(_) => Some(BuildStatus::Cancelled { stage }),
+        PinaraError::TimedOut(_) => Some(BuildStatus::TimedOut { stage }),
+        _ => None,
+    }
+}
+
 /// Parses CMake configure/build/link output into structured diagnostics and resolves relative/absolute
 /// paths on a background blocking thread (zero UI-thread filesystem I/O).
 ///
@@ -1855,43 +1945,23 @@ async fn run_cmake_build_pipeline_inner(
         .and_then(|r| r)
         {
             Ok(img) => img,
-            Err(PinaraError::Cancelled(_)) => {
-                return make_interrupted_outcome(
-                    &request,
-                    build_dir,
-                    parallel_jobs,
-                    configured_this_run,
-                    BuildStatus::Cancelled {
-                        stage: BuildStage::VerifyOutput,
-                    },
-                    started_wall_ms,
-                    started_mono,
-                    command_line_display,
-                    file_api_snapshot,
-                    configure_result,
-                    Some(build_res),
-                    total_dropped_chunks,
-                );
-            }
-            Err(PinaraError::TimedOut(_)) => {
-                return make_interrupted_outcome(
-                    &request,
-                    build_dir,
-                    parallel_jobs,
-                    configured_this_run,
-                    BuildStatus::TimedOut {
-                        stage: BuildStage::VerifyOutput,
-                    },
-                    started_wall_ms,
-                    started_mono,
-                    command_line_display,
-                    file_api_snapshot,
-                    configure_result,
-                    Some(build_res),
-                    total_dropped_chunks,
-                );
-            }
             Err(err) => {
+                if let Some(status) = verification_interruption(&err) {
+                    return make_interrupted_outcome(
+                        &request,
+                        build_dir,
+                        parallel_jobs,
+                        configured_this_run,
+                        status,
+                        started_wall_ms,
+                        started_mono,
+                        command_line_display,
+                        file_api_snapshot,
+                        configure_result,
+                        Some(build_res),
+                        total_dropped_chunks,
+                    );
+                }
                 let err_msg = match err {
                     PinaraError::InvalidState(msg) => msg,
                     other => other.to_string(),
@@ -2063,43 +2133,23 @@ async fn run_cmake_build_pipeline_inner(
                 }
                 artifact = Some(a);
             }
-            Err(PinaraError::Cancelled(_)) => {
-                return make_interrupted_outcome(
-                    &request,
-                    build_dir,
-                    parallel_jobs,
-                    configured_this_run,
-                    BuildStatus::Cancelled {
-                        stage: BuildStage::VerifyOutput,
-                    },
-                    started_wall_ms,
-                    started_mono,
-                    command_line_display,
-                    file_api_snapshot,
-                    configure_result,
-                    Some(build_res),
-                    total_dropped_chunks,
-                );
-            }
-            Err(PinaraError::TimedOut(_)) => {
-                return make_interrupted_outcome(
-                    &request,
-                    build_dir,
-                    parallel_jobs,
-                    configured_this_run,
-                    BuildStatus::TimedOut {
-                        stage: BuildStage::VerifyOutput,
-                    },
-                    started_wall_ms,
-                    started_mono,
-                    command_line_display,
-                    file_api_snapshot,
-                    configure_result,
-                    Some(build_res),
-                    total_dropped_chunks,
-                );
-            }
             Err(err) => {
+                if let Some(status) = verification_interruption(&err) {
+                    return make_interrupted_outcome(
+                        &request,
+                        build_dir,
+                        parallel_jobs,
+                        configured_this_run,
+                        status,
+                        started_wall_ms,
+                        started_mono,
+                        command_line_display,
+                        file_api_snapshot,
+                        configure_result,
+                        Some(build_res),
+                        total_dropped_chunks,
+                    );
+                }
                 let err_msg = pinara_core::tr!("engine.cmake.snapshot_failed", err = err);
                 emit_sys_log(
                     BuildStage::VerifyOutput,
@@ -2678,6 +2728,74 @@ fn make_failure_outcome(
             ProcessExitStatus::Exited(c) => Some(c),
             _ => None,
         });
+    make_cmake_outcome(
+        request,
+        build_dir,
+        parallel_jobs,
+        configured_this_run,
+        BuildStatus::Failed { kind, headline },
+        started_wall_ms,
+        started_mono,
+        command_line_display,
+        file_api,
+        configure_result,
+        build_result,
+        target_name_override,
+        exit_code,
+        dropped_log_chunks,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn make_interrupted_outcome(
+    request: &CmakeBuildRequest,
+    build_dir: PathBuf,
+    parallel_jobs: usize,
+    configured_this_run: bool,
+    status: BuildStatus,
+    started_wall_ms: u64,
+    started_mono: Instant,
+    command_line_display: String,
+    file_api: Option<CmakeFileApiSnapshot>,
+    configure_result: Option<ProcessResult>,
+    build_result: Option<ProcessResult>,
+    dropped_log_chunks: u64,
+) -> BuildRunOutcome {
+    make_cmake_outcome(
+        request,
+        build_dir,
+        parallel_jobs,
+        configured_this_run,
+        status,
+        started_wall_ms,
+        started_mono,
+        command_line_display,
+        file_api,
+        configure_result,
+        build_result,
+        None,
+        None,
+        dropped_log_chunks,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn make_cmake_outcome(
+    request: &CmakeBuildRequest,
+    build_dir: PathBuf,
+    parallel_jobs: usize,
+    configured_this_run: bool,
+    status: BuildStatus,
+    started_wall_ms: u64,
+    started_mono: Instant,
+    command_line_display: String,
+    file_api: Option<CmakeFileApiSnapshot>,
+    configure_result: Option<ProcessResult>,
+    build_result: Option<ProcessResult>,
+    target_name_override: Option<String>,
+    exit_code: Option<i32>,
+    dropped_log_chunks: u64,
+) -> BuildRunOutcome {
     let effective_target = target_name_override.or_else(|| request.target_name.clone());
     let target_identity = Some(match &request.frontend {
         super::BuildFrontend::EspIdf(_) => {
@@ -2698,84 +2816,12 @@ fn make_failure_outcome(
         build_dir,
         parallel_jobs,
         configured_this_run,
-        status: BuildStatus::Failed { kind, headline },
-        started_at_ms: started_wall_ms,
-        finished_at_ms: current_unix_ms(),
-        duration_ms: started_mono.elapsed().as_millis() as u64,
-        command_line_display,
-        exit_code,
-        verified_elf: None,
-        artifact: None,
-        source_modified_during_build: false,
-        stdout_truncated: configure_result
-            .as_ref()
-            .is_some_and(|r| r.stdout_truncated)
-            || build_result.as_ref().is_some_and(|r| r.stdout_truncated),
-        stderr_truncated: configure_result
-            .as_ref()
-            .is_some_and(|r| r.stderr_truncated)
-            || build_result.as_ref().is_some_and(|r| r.stderr_truncated),
-        job_cleanup_error: build_result
-            .as_ref()
-            .and_then(|r| r.job_cleanup_error.clone())
-            .or_else(|| {
-                configure_result
-                    .as_ref()
-                    .and_then(|r| r.job_cleanup_error.clone())
-            }),
-    };
-    BuildRunOutcome {
-        summary,
-        file_api,
-        toolchain_verification: None,
-        configure_result,
-        build_result,
-        diagnostics: DiagnosticCollection::default(),
-        linker_overflows: Vec::new(),
-        dropped_log_chunks,
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn make_interrupted_outcome(
-    request: &CmakeBuildRequest,
-    build_dir: PathBuf,
-    parallel_jobs: usize,
-    configured_this_run: bool,
-    status: BuildStatus,
-    started_wall_ms: u64,
-    started_mono: Instant,
-    command_line_display: String,
-    file_api: Option<CmakeFileApiSnapshot>,
-    configure_result: Option<ProcessResult>,
-    build_result: Option<ProcessResult>,
-    dropped_log_chunks: u64,
-) -> BuildRunOutcome {
-    let target_identity = Some(match &request.frontend {
-        super::BuildFrontend::EspIdf(_) => {
-            BuildTargetIdentity::for_esp_idf(&request.preset.name, request.target_name.as_deref())
-        }
-        super::BuildFrontend::Cmake(_) | super::BuildFrontend::CmakeManaged { .. } => {
-            BuildTargetIdentity::for_cmake(&request.preset.name, request.target_name.as_deref())
-        }
-    });
-    let summary = BuildRunSummary {
-        task_id: request.task_id,
-        workspace_id: request.workspace_id,
-        workspace_epoch: request.workspace_epoch,
-        action: request.action,
-        target_identity,
-        preset_name: request.preset.name.clone(),
-        target_name: request.target_name.clone(),
-        build_dir,
-        parallel_jobs,
-        configured_this_run,
         status,
         started_at_ms: started_wall_ms,
         finished_at_ms: current_unix_ms(),
         duration_ms: started_mono.elapsed().as_millis() as u64,
         command_line_display,
-        exit_code: None,
+        exit_code,
         verified_elf: None,
         artifact: None,
         source_modified_during_build: false,
