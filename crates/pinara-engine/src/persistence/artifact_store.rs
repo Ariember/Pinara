@@ -481,27 +481,58 @@ impl ArtifactStore {
         cancel: Option<&CancelToken>,
         deadline: Option<Instant>,
     ) -> Result<Vec<BuildArtifact>, PinaraError> {
+        self.scan_records_sync(cancel, deadline, false)
+    }
+
+    fn scan_records_sync(
+        &self,
+        cancel: Option<&CancelToken>,
+        deadline: Option<Instant>,
+        strict: bool,
+    ) -> Result<Vec<BuildArtifact>, PinaraError> {
         check_capture_budget(cancel, deadline)?;
-        let Ok(entries) = std::fs::read_dir(self.records_dir()) else {
-            return Ok(Vec::new());
+        let dir = self.records_dir();
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(_) if !strict => return Ok(Vec::new()),
+            Err(source) => return Err(PinaraError::FileIo { path: dir, source }),
         };
         let mut records = Vec::new();
-        for entry in entries.flatten() {
+        for entry in entries {
             check_capture_budget(cancel, deadline)?;
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(source) if strict => {
+                    return Err(PinaraError::FileIo { path: dir, source });
+                }
+                Err(_) => continue,
+            };
             let path = entry.path();
             if path.extension().is_none_or(|x| x != "json") {
                 continue;
             }
-            let Ok(bytes) =
-                read_file_bounded_sync(&path, MAX_ARTIFACT_RECORD_BYTES, cancel, deadline)
-            else {
-                check_capture_budget(cancel, deadline)?;
-                continue;
-            };
-            if let Ok(rec) = serde_json::from_slice::<BuildArtifact>(&bytes)
-                && rec.schema_version == BUILD_ARTIFACT_SCHEMA_VERSION
-            {
-                records.push(rec);
+            let bytes =
+                match read_file_bounded_sync(&path, MAX_ARTIFACT_RECORD_BYTES, cancel, deadline) {
+                    Ok(bytes) => bytes,
+                    Err(err) if strict => return Err(err),
+                    Err(_) => {
+                        check_capture_budget(cancel, deadline)?;
+                        continue;
+                    }
+                };
+            match serde_json::from_slice::<BuildArtifact>(&bytes) {
+                Ok(rec) if rec.schema_version == BUILD_ARTIFACT_SCHEMA_VERSION => records.push(rec),
+                result if strict => {
+                    let message = match result {
+                        Err(err) => err.to_string(),
+                        Ok(_) => "unsupported artifact record schema".to_string(),
+                    };
+                    return Err(PinaraError::FileIo {
+                        path,
+                        source: std::io::Error::new(std::io::ErrorKind::InvalidData, message),
+                    });
+                }
+                _ => {}
             }
         }
         records.sort_by(|a, b| {
@@ -556,10 +587,10 @@ impl ArtifactStore {
     }
 
     /// Keeps the newest `max_records` records plus any pinned ones, then deletes snapshot files
-    /// no kept record or pin references.
+    /// no kept record or pin references. An incomplete record scan prevents all deletion.
     pub fn prune_sync(&self) -> Result<(), PinaraError> {
         let pinned = self.pinned_hashes();
-        let records = self.list_records_sync();
+        let records = self.scan_records_sync(None, None, true)?;
         let mut referenced = pinned.clone();
         for (idx, record) in records.iter().enumerate() {
             let record_is_pinned = pinned.contains(&record.elf_sha256)
@@ -949,6 +980,109 @@ mod tests {
         assert!(junk.is_file());
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn prune_preserves_snapshots_when_record_is_locked() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let root = unique_dir("locked-record");
+        std::fs::create_dir_all(&root).unwrap();
+        let elf = root.join("app.elf");
+        let store = ArtifactStore::new(root.join("cache")).with_max_records(2);
+        std::fs::write(&elf, b"\x7fELF-locked").unwrap();
+        let mut capture = input("locked", &elf, 10);
+        let image = root.join("app.bin");
+        std::fs::write(&image, [1, 2, 3, 4]).unwrap();
+        capture.flash_image = Some(ProgramImageInput {
+            format: FlashImageFormat::RawBin,
+            original_image_path: image,
+            base_address: Some(0x0800_0000),
+            updated_this_run: true,
+        });
+        let locked = store.capture_sync(capture).unwrap();
+        let record_path = store.records_dir().join("locked.json");
+        let handle = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&record_path)
+            .unwrap();
+
+        // A good build still succeeds while retention cannot read an older, unpinned record.
+        std::fs::write(&elf, b"\x7fELF-new").unwrap();
+        let newer = store.capture_sync(input("newer", &elf, 20)).unwrap();
+        assert_eq!(store.list_records_sync().len(), 1);
+        assert!(store.prune_sync().is_err());
+        assert!(record_path.is_file());
+        store.verify_snapshot_sync(&locked).unwrap();
+        store.verify_snapshot_sync(&newer).unwrap();
+
+        drop(handle);
+        assert_eq!(store.list_records_sync().len(), 2);
+        store.prune_sync().unwrap();
+        store.verify_snapshot_sync(&locked).unwrap();
+        // Once readable, normal retention can remove the old record and both bound snapshots.
+        store.with_max_records(1).prune_sync().unwrap();
+        assert!(!record_path.exists());
+        assert!(!locked.snapshot_elf_path.exists());
+        assert!(!locked.program_image.unwrap().snapshot_image_path.exists());
+        assert!(newer.snapshot_elf_path.is_file());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn prune_preserves_snapshots_when_records_directory_cannot_be_scanned() {
+        let root = unique_dir("unreadable-records");
+        std::fs::create_dir_all(&root).unwrap();
+        let elf = root.join("app.elf");
+        std::fs::write(&elf, b"\x7fELF-directory").unwrap();
+        let store = ArtifactStore::new(root.join("cache"));
+        let artifact = store.capture_sync(input("a1", &elf, 10)).unwrap();
+        let records = store.records_dir();
+        let backup = root.join("records-backup");
+        std::fs::rename(&records, &backup).unwrap();
+        assert!(store.prune_sync().is_err());
+        store.verify_snapshot_sync(&artifact).unwrap();
+        std::fs::write(&records, b"not a directory").unwrap();
+        assert!(store.prune_sync().is_err());
+        store.verify_snapshot_sync(&artifact).unwrap();
+        std::fs::remove_file(&records).unwrap();
+        std::fs::rename(backup, records).unwrap();
+        store.prune_sync().unwrap();
+        store.verify_snapshot_sync(&artifact).unwrap();
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn prune_preserves_records_and_snapshots_when_record_data_is_invalid() {
+        let root = unique_dir("invalid-record");
+        std::fs::create_dir_all(&root).unwrap();
+        let elf = root.join("app.elf");
+        let store = ArtifactStore::new(root.join("cache")).with_max_records(2);
+        std::fs::write(&elf, b"\x7fELF-old").unwrap();
+        let old = store.capture_sync(input("old", &elf, 10)).unwrap();
+        std::fs::write(&elf, b"\x7fELF-new").unwrap();
+        let new = store.capture_sync(input("new", &elf, 20)).unwrap();
+        let store = store.with_max_records(1);
+        let path = store.records_dir().join("new.json");
+        let original = std::fs::read(&path).unwrap();
+        let mut foreign = new.clone();
+        foreign.schema_version = BUILD_ARTIFACT_SCHEMA_VERSION + 1;
+        for invalid in [b"{".to_vec(), serde_json::to_vec(&foreign).unwrap()] {
+            std::fs::write(&path, invalid).unwrap();
+            assert_eq!(store.list_records_sync().len(), 1);
+            assert!(store.prune_sync().is_err());
+            assert!(store.records_dir().join("old.json").is_file());
+            assert!(path.is_file());
+            store.verify_snapshot_sync(&old).unwrap();
+            store.verify_snapshot_sync(&new).unwrap();
+        }
+        std::fs::write(path, original).unwrap();
+        store.prune_sync().unwrap();
+        assert!(!old.snapshot_elf_path.exists());
+        store.verify_snapshot_sync(&new).unwrap();
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

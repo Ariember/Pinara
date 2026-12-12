@@ -388,12 +388,14 @@ async fn run_makefile_build_pipeline_inner(
     };
 
     if cancel.is_cancelled() {
-        return make_make_cancelled(
+        return make_make_interrupted(
             request,
             identity,
             effective_goal,
             build_dir_abs,
-            BuildStage::Preflight,
+            BuildStatus::Cancelled {
+                stage: BuildStage::Preflight,
+            },
             started_wall_ms,
             started_mono,
             String::new(),
@@ -555,17 +557,20 @@ async fn run_makefile_build_pipeline_inner(
             request.log_batch_interval,
             cancel.clone(),
             log_tx.clone(),
+            total_dropped_chunks,
         )
         .await;
-        total_dropped_chunks = total_dropped_chunks.saturating_add(dropped);
+        total_dropped_chunks = dropped;
         match clean_res.status {
             ProcessExitStatus::Cancelled => {
-                return make_make_cancelled(
+                return make_make_interrupted(
                     request,
                     identity,
                     effective_goal,
                     build_dir_abs,
-                    BuildStage::Preflight,
+                    BuildStatus::Cancelled {
+                        stage: BuildStage::Preflight,
+                    },
                     started_wall_ms,
                     started_mono,
                     clean_cmd_display,
@@ -574,12 +579,14 @@ async fn run_makefile_build_pipeline_inner(
                 );
             }
             ProcessExitStatus::TimedOut => {
-                return make_make_timed_out(
+                return make_make_interrupted(
                     request,
                     identity,
                     effective_goal,
                     build_dir_abs,
-                    BuildStage::Preflight,
+                    BuildStatus::TimedOut {
+                        stage: BuildStage::Preflight,
+                    },
                     started_wall_ms,
                     started_mono,
                     clean_cmd_display,
@@ -799,18 +806,21 @@ async fn run_makefile_build_pipeline_inner(
         request.log_batch_interval,
         cancel.clone(),
         log_tx.clone(),
+        total_dropped_chunks,
     )
     .await;
-    total_dropped_chunks = total_dropped_chunks.saturating_add(dropped);
+    total_dropped_chunks = dropped;
 
     match proc_res.status {
         ProcessExitStatus::Cancelled => {
-            return make_make_cancelled(
+            return make_make_interrupted(
                 request,
                 identity,
                 effective_goal,
                 build_dir_abs,
-                BuildStage::Build,
+                BuildStatus::Cancelled {
+                    stage: BuildStage::Build,
+                },
                 started_wall_ms,
                 started_mono,
                 cmd_display,
@@ -819,12 +829,14 @@ async fn run_makefile_build_pipeline_inner(
             );
         }
         ProcessExitStatus::TimedOut => {
-            return make_make_timed_out(
+            return make_make_interrupted(
                 request,
                 identity,
                 effective_goal,
                 build_dir_abs,
-                BuildStage::Build,
+                BuildStatus::TimedOut {
+                    stage: BuildStage::Build,
+                },
                 started_wall_ms,
                 started_mono,
                 cmd_display,
@@ -1378,12 +1390,12 @@ fn make_make_failure(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn make_make_cancelled(
+fn make_make_interrupted(
     request: &MakefileBuildRequest,
     identity: BuildTargetIdentity,
     goal: String,
     build_dir: PathBuf,
-    stage: BuildStage,
+    status: BuildStatus,
     started_wall_ms: u64,
     started_mono: Instant,
     command_line_display: String,
@@ -1401,7 +1413,7 @@ fn make_make_cancelled(
         build_dir,
         parallel_jobs: request.parallel_jobs.max(1),
         configured_this_run: false,
-        status: BuildStatus::Cancelled { stage },
+        status,
         started_at_ms: started_wall_ms,
         finished_at_ms: current_unix_ms(),
         duration_ms: started_mono.elapsed().as_millis() as u64,
@@ -1428,53 +1440,43 @@ fn make_make_cancelled(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn make_make_timed_out(
-    request: &MakefileBuildRequest,
-    identity: BuildTargetIdentity,
-    goal: String,
-    build_dir: PathBuf,
-    stage: BuildStage,
-    started_wall_ms: u64,
-    started_mono: Instant,
-    command_line_display: String,
-    build_result: Option<ProcessResult>,
-    dropped_log_chunks: u64,
-) -> BuildRunOutcome {
-    let summary = BuildRunSummary {
-        task_id: request.task_id,
-        workspace_id: request.workspace_id,
-        workspace_epoch: request.workspace_epoch,
-        action: request.action,
-        target_identity: Some(identity),
-        preset_name: format!("Makefile ({goal})"),
-        target_name: request.project.target_name.clone().or(Some(goal)),
-        build_dir,
-        parallel_jobs: request.parallel_jobs.max(1),
-        configured_this_run: false,
-        status: BuildStatus::TimedOut { stage },
-        started_at_ms: started_wall_ms,
-        finished_at_ms: current_unix_ms(),
-        duration_ms: started_mono.elapsed().as_millis() as u64,
-        command_line_display,
-        exit_code: None,
-        verified_elf: None,
-        artifact: None,
-        source_modified_during_build: false,
-        stdout_truncated: build_result.as_ref().is_some_and(|r| r.stdout_truncated),
-        stderr_truncated: build_result.as_ref().is_some_and(|r| r.stderr_truncated),
-        job_cleanup_error: build_result
-            .as_ref()
-            .and_then(|r| r.job_cleanup_error.clone()),
-    };
-    BuildRunOutcome {
-        summary,
-        linker_overflows: Vec::new(),
-        file_api: None,
-        toolchain_verification: None,
-        configure_result: None,
-        build_result,
-        diagnostics: DiagnosticCollection::default(),
-        dropped_log_chunks,
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interrupted_outcomes_preserve_log_and_cleanup_fields() {
+        let request = MakefileBuildRequest {
+            task_id: TaskId(1),
+            workspace_id: WorkspaceId(1),
+            workspace_epoch: WorkspaceEpoch(1),
+            trust_state: WorkspaceTrustState::Trusted,
+            action: BuildActionKind::Build,
+            workspace_root: ".".into(),
+            project: pinara_core::parse_makefile_str("TARGET = demo\n", "Makefile").unwrap(),
+            goal: "all".into(),
+            toolchains: Default::default(),
+            make_variables: Default::default(),
+            parallel_jobs: 2,
+            build_timeout: Duration::from_secs(1),
+            log_batch_interval: Duration::from_millis(50),
+            artifact_store: None,
+            memory_layout: Default::default(),
+            flash_config: None,
+        };
+        crate::cmake::build::assert_interrupted_outcomes(|status, result| {
+            make_make_interrupted(
+                &request,
+                BuildTargetIdentity::for_makefile("Makefile", "all"),
+                "all".into(),
+                "build".into(),
+                status,
+                0,
+                Instant::now(),
+                "tool".into(),
+                Some(result),
+                2,
+            )
+        });
     }
 }

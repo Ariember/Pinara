@@ -876,9 +876,11 @@ fn evaluate_openocd_flash_result(
     FlashStepOutcome,
     FlashStepOutcome,
 ) {
-    let program_outcome = if parsed.programming_finished {
+    let program_outcome = if parsed.programming_failed {
+        FlashStepOutcome::Failed
+    } else if parsed.programming_finished {
         FlashStepOutcome::Succeeded
-    } else if parsed.programming_started || parsed.programming_failed {
+    } else if parsed.programming_started {
         FlashStepOutcome::Failed
     } else {
         FlashStepOutcome::NotAttempted
@@ -886,9 +888,11 @@ fn evaluate_openocd_flash_result(
 
     let verify_outcome = if !options.verify {
         FlashStepOutcome::Skipped
+    } else if parsed.verify_failed {
+        FlashStepOutcome::Failed
     } else if parsed.verified_ok {
         FlashStepOutcome::Succeeded
-    } else if parsed.verify_started || parsed.verify_failed {
+    } else if parsed.verify_started {
         FlashStepOutcome::Failed
     } else {
         FlashStepOutcome::NotAttempted
@@ -944,6 +948,27 @@ fn evaluate_openocd_flash_result(
             reset_outcome,
         ),
         ProcessExitStatus::Exited(0) => {
+            // Explicit failures take precedence even when success/progress markers were emitted.
+            let explicit_failure = if parsed.programming_failed {
+                Some(FlashFailureKind::ProgramWriteFailed)
+            } else if parsed.verify_failed {
+                Some(FlashFailureKind::VerifyFailed)
+            } else if parsed.reset_failed {
+                Some(FlashFailureKind::ResetFailed)
+            } else {
+                None
+            };
+            if let Some(kind) = explicit_failure {
+                let message = kind.label().to_string();
+                return (
+                    FlashStatus::Failed,
+                    Some(kind),
+                    Some(message),
+                    program_outcome,
+                    verify_outcome,
+                    reset_outcome,
+                );
+            }
             if !parsed.programming_finished {
                 return (
                     FlashStatus::Failed,

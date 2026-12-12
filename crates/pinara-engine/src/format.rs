@@ -401,73 +401,61 @@ async fn run_formatter_process(
         job
     };
 
-    let mut stdin = child.stdin.take();
-    let stdout = child.stdout.take();
-    let stderr = child.stderr.take();
-
-    let input_bytes = text.as_bytes().to_vec();
-    let write_task = tokio::spawn(async move {
-        if let Some(mut s) = stdin.take() {
-            let _ = s.write_all(&input_bytes).await;
-            let _ = s.shutdown().await;
-        }
-    });
-    let stdout_task = tokio::spawn(async move {
-        let mut buf = Vec::new();
-        if let Some(out) = stdout {
-            let mut limited = out.take((MAX_FORMATTER_STDOUT_BYTES + 1) as u64);
-            let _ = limited.read_to_end(&mut buf).await;
-        }
-        buf
-    });
-    let stderr_task = tokio::spawn(async move {
-        let mut buf = Vec::new();
-        if let Some(err) = stderr {
-            let mut limited = err.take(MAX_FORMATTER_STDERR_BYTES as u64);
-            let _ = limited.read_to_end(&mut buf).await;
-        }
-        buf
-    });
-
-    let status_res = tokio::select! {
-        res = child.wait() => Ok(res),
-        _ = cancel.cancelled() => {
-            #[cfg(windows)]
-            let _ = job.terminate();
-            let _ = child.kill().await;
-            Err(PinaraError::Cancelled(pinara_core::tr!("engine.tools.format_cancelled").to_string()))
-        }
-        _ = tokio::time::sleep(timeout) => {
-            #[cfg(windows)]
-            let _ = job.terminate();
-            let _ = child.kill().await;
-            Err(PinaraError::FormatFailed(pinara_core::tr!(
-                "engine.tools.format_timeout",
-                name = resolved.display_name,
-                secs = timeout.as_secs()
-            )))
-        }
+    let stdin = child.stdin.take().expect("piped formatter stdin");
+    let stdout = child.stdout.take().expect("piped formatter stdout");
+    let stderr = child.stderr.take().expect("piped formatter stderr");
+    let io_error = |source| PinaraError::FileIo {
+        path: exe.clone(),
+        source,
     };
 
-    let status = match status_res {
-        Ok(Ok(s)) => s,
-        Ok(Err(err)) => {
-            return Err(PinaraError::FileIo {
-                path: exe,
-                source: err,
-            });
-        }
-        Err(err) => {
-            let _ = write_task.await;
-            let _ = stdout_task.await;
-            let _ = stderr_task.await;
-            return Err(err);
+    // Keep pipe operations in this future so cancellation drops them too.
+    // Detached reader tasks could outlive the deadline while a descendant holds a pipe.
+    let result = {
+        // Killing descendants before EOF could make a partial, nonblank result look complete.
+        // Keep the job until the pipes close naturally or the shared deadline expires.
+        let exchange = async {
+            tokio::try_join!(
+                child.wait(),
+                write_formatter_input(stdin, text.as_bytes()),
+                read_formatter_output(stdout, MAX_FORMATTER_STDOUT_BYTES),
+                read_formatter_output(stderr, MAX_FORMATTER_STDERR_BYTES),
+            )
+            .map_err(|source| {
+                if source.kind() == std::io::ErrorKind::FileTooLarge {
+                    PinaraError::FormatFailed(pinara_core::tr!(
+                        "engine.tools.format_output_limit",
+                        name = resolved.display_name
+                    ))
+                } else {
+                    io_error(source)
+                }
+            })
+        };
+        tokio::select! {
+            result = exchange => result,
+            _ = cancel.cancelled() => {
+                Err(PinaraError::Cancelled(
+                    pinara_core::tr!("engine.tools.format_cancelled").to_string(),
+                ))
+            }
+            _ = tokio::time::sleep(timeout) => {
+                Err(PinaraError::FormatFailed(pinara_core::tr!(
+                    "engine.tools.format_timeout",
+                    name = resolved.display_name,
+                    secs = timeout.as_secs()
+                )))
+            }
         }
     };
-
-    let _ = write_task.await;
-    let out_bytes = stdout_task.await.unwrap_or_default();
-    let err_bytes = stderr_task.await.unwrap_or_default();
+    #[cfg(windows)]
+    drop(job);
+    if result.is_err() {
+        // kill_on_drop also covers callers dropping the formatter future.
+        // Do not extend the deadline by waiting on process or pipe cleanup.
+        let _ = child.start_kill();
+    }
+    let (status, (), out_bytes, err_bytes) = result?;
 
     if !status.success() {
         let stderr_msg = String::from_utf8_lossy(&err_bytes).trim().to_string();
@@ -486,13 +474,6 @@ async fn run_formatter_process(
         )));
     }
 
-    if out_bytes.len() > MAX_FORMATTER_STDOUT_BYTES {
-        return Err(PinaraError::FormatFailed(pinara_core::tr!(
-            "engine.tools.format_output_limit",
-            name = resolved.display_name
-        )));
-    }
-
     let raw_out = String::from_utf8(out_bytes).map_err(|_| {
         PinaraError::FormatFailed(pinara_core::tr!(
             "engine.tools.format_non_utf8",
@@ -500,6 +481,12 @@ async fn run_formatter_process(
         ))
     })?;
     let normalized = raw_out.replace("\r\n", "\n");
+    if !text.trim().is_empty() && normalized.trim().is_empty() {
+        return Err(PinaraError::FormatFailed(pinara_core::tr!(
+            "engine.tools.format_blank_output",
+            name = resolved.display_name
+        )));
+    }
     let changed = normalized != text;
 
     Ok(FormatOutcome {
@@ -509,9 +496,186 @@ async fn run_formatter_process(
     })
 }
 
+async fn write_formatter_input(
+    mut stdin: impl tokio::io::AsyncWrite + Unpin,
+    input: &[u8],
+) -> std::io::Result<()> {
+    stdin.write_all(input).await?;
+    stdin.shutdown().await
+}
+
+async fn read_formatter_output(
+    output: impl tokio::io::AsyncRead + Unpin,
+    limit: usize,
+) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    output
+        .take((limit + 1) as u64)
+        .read_to_end(&mut bytes)
+        .await?;
+    if bytes.len() > limit {
+        return Err(std::io::ErrorKind::FileTooLarge.into());
+    }
+    Ok(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fixture(mode: &str) -> ResolvedFormatCommand {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/format");
+        #[cfg(windows)]
+        let (program, args) = (
+            "powershell.exe",
+            vec![
+                "-NoProfile".into(),
+                "-NonInteractive".into(),
+                "-ExecutionPolicy".into(),
+                "Bypass".into(),
+                "-File".into(),
+                root.join("formatter.ps1").to_string_lossy().into_owned(),
+                mode.into(),
+            ],
+        );
+        #[cfg(not(windows))]
+        let (program, args) = (
+            "/bin/sh",
+            vec![
+                root.join("formatter.sh").to_string_lossy().into_owned(),
+                mode.into(),
+            ],
+        );
+        ResolvedFormatCommand {
+            display_name: "test formatter".into(),
+            program: program.into(),
+            args,
+        }
+    }
+
+    #[tokio::test]
+    async fn formatter_rejects_silent_and_blank_output() {
+        for mode in ["silent", "blank"] {
+            let error = run_formatter_process(
+                &fixture(mode),
+                "unsaved source\n",
+                &std::env::temp_dir(),
+                Duration::from_secs(3),
+                CancelToken::new(),
+            )
+            .await
+            .unwrap_err();
+            assert!(matches!(error, PinaraError::FormatFailed(_)), "{error}");
+            let expected = pinara_core::tr!(
+                "engine.tools.format_blank_output",
+                name = fixture(mode).display_name
+            );
+            assert!(error.to_string().contains(&expected), "{error}");
+        }
+    }
+
+    #[tokio::test]
+    async fn formatter_accepts_blank_input_and_transforms_nonblank_input() {
+        let empty = run_formatter_process(
+            &fixture("silent"),
+            " \n",
+            &std::env::temp_dir(),
+            Duration::from_secs(3),
+            CancelToken::new(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(empty.formatted_text, "");
+        let formatted = run_formatter_process(
+            &fixture("uppercase"),
+            "source\n",
+            &std::env::temp_dir(),
+            Duration::from_secs(3),
+            CancelToken::new(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(formatted.formatted_text, "SOURCE\n");
+        assert!(formatted.changed);
+    }
+
+    #[tokio::test]
+    async fn formatter_rejects_incomplete_stdin() {
+        let error = run_formatter_process(
+            &fixture("no-read"),
+            &"x".repeat(4 * 1024 * 1024),
+            &std::env::temp_dir(),
+            Duration::from_secs(3),
+            CancelToken::new(),
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(error, PinaraError::FileIo { .. }), "{error}");
+    }
+
+    #[tokio::test]
+    async fn formatter_deadline_includes_inherited_output_pipes() {
+        for mode in ["sleep", "inherited-pipe"] {
+            let result = tokio::time::timeout(
+                Duration::from_secs(5),
+                run_formatter_process(
+                    &fixture(mode),
+                    "source",
+                    &std::env::temp_dir(),
+                    Duration::from_secs(2),
+                    CancelToken::new(),
+                ),
+            )
+            .await
+            .expect("formatter must finish even when a descendant holds its pipes");
+            assert!(result.is_err(), "{mode} must not return incomplete output");
+        }
+    }
+
+    #[tokio::test]
+    async fn formatter_cancellation_includes_pipe_cleanup() {
+        let cancel = CancelToken::new();
+        let cancel_later = cancel.clone();
+        let command = fixture("sleep");
+        let dir = std::env::temp_dir();
+        let operation = async {
+            tokio::join!(
+                run_formatter_process(&command, "source", &dir, Duration::from_secs(30), cancel,),
+                async {
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                    cancel_later.cancel();
+                }
+            )
+            .0
+        };
+        let error = tokio::time::timeout(Duration::from_secs(3), operation)
+            .await
+            .expect("cancellation must not wait for pipe EOF")
+            .unwrap_err();
+        assert!(matches!(error, PinaraError::Cancelled(_)));
+    }
+
+    #[tokio::test]
+    async fn formatter_pipe_errors_and_output_limit_are_propagated() {
+        let (writer, reader) = tokio::io::duplex(8);
+        drop(reader);
+        assert!(write_formatter_input(writer, b"source").await.is_err());
+        assert!(read_formatter_output(&b"too long"[..], 3).await.is_err());
+        assert_eq!(read_formatter_output(&b"ok"[..], 2).await.unwrap(), b"ok");
+
+        struct FailedReader;
+        impl tokio::io::AsyncRead for FailedReader {
+            fn poll_read(
+                self: std::pin::Pin<&mut Self>,
+                _cx: &mut std::task::Context<'_>,
+                _buf: &mut tokio::io::ReadBuf<'_>,
+            ) -> std::task::Poll<std::io::Result<()>> {
+                std::task::Poll::Ready(Err(std::io::Error::other("fixture read error")))
+            }
+        }
+        let error = read_formatter_output(FailedReader, 32).await.unwrap_err();
+        assert_eq!(error.to_string(), "fixture read error");
+    }
 
     #[tokio::test]
     async fn formats_rust_source_with_local_rustfmt_when_installed() {

@@ -38,6 +38,10 @@ en = "{name} formatting failed: {detail}"
 zh = "{name} 输出超过上限，已放弃应用"
 en = "{name} output exceeded the size limit and was not applied"
 
+[format_blank_output]
+zh = "{name} 为非空文本返回了空白内容，已保留原文"
+en = "{name} returned blank output for nonblank input. The original text was kept."
+
 [format_non_utf8]
 zh = "{name} 输出包含非 UTF-8 字节，已放弃应用"
 en = "{name} output contains non-UTF-8 bytes and was not applied"

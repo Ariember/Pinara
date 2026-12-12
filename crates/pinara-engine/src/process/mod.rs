@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use pinara_core::{
@@ -84,6 +84,18 @@ impl ProcessRunner {
         cancel: CancelToken,
         chunk_tx: Option<mpsc::Sender<ProcessOutputChunk>>,
         input: Option<Vec<u8>>,
+    ) -> ProcessResult {
+        self.run_with_output_counter(request, cancel, chunk_tx, input, Arc::default())
+            .await
+    }
+
+    pub(crate) async fn run_with_output_counter(
+        &self,
+        request: ProcessRequest,
+        cancel: CancelToken,
+        chunk_tx: Option<mpsc::Sender<ProcessOutputChunk>>,
+        input: Option<Vec<u8>>,
+        dropped: Arc<AtomicU64>,
     ) -> ProcessResult {
         let started = Instant::now();
         let executable_display = request.executable.to_string_lossy().into_owned();
@@ -221,19 +233,21 @@ impl ProcessRunner {
         let stdout_pipe = child.stdout.take();
         let stderr_pipe = child.stderr.take();
 
-        let stdout_task = tokio::spawn(drain_pipe(
+        let stdout_task = tokio::spawn(drain_pipe_counted(
             stdout_pipe,
             request.task_id,
             OutputStream::Stdout,
             request.output_limits.max_stdout_bytes,
             chunk_tx.clone(),
+            dropped.clone(),
         ));
-        let stderr_task = tokio::spawn(drain_pipe(
+        let stderr_task = tokio::spawn(drain_pipe_counted(
             stderr_pipe,
             request.task_id,
             OutputStream::Stderr,
             request.output_limits.max_stderr_bytes,
             chunk_tx,
+            dropped,
         ));
 
         let stdin = child.stdin.take();
@@ -397,6 +411,17 @@ pub(crate) async fn drain_pipe<R: AsyncRead + Unpin>(
     limit: usize,
     chunk_tx: Option<mpsc::Sender<ProcessOutputChunk>>,
 ) -> (Vec<u8>, bool) {
+    drain_pipe_counted(pipe, task_id, stream, limit, chunk_tx, Arc::default()).await
+}
+
+pub(crate) async fn drain_pipe_counted<R: AsyncRead + Unpin>(
+    pipe: Option<R>,
+    task_id: TaskId,
+    stream: OutputStream,
+    limit: usize,
+    chunk_tx: Option<mpsc::Sender<ProcessOutputChunk>>,
+    dropped: Arc<AtomicU64>,
+) -> (Vec<u8>, bool) {
     let Some(mut reader) = pipe else {
         return (Vec::new(), false);
     };
@@ -404,6 +429,7 @@ pub(crate) async fn drain_pipe<R: AsyncRead + Unpin>(
     let mut collected = Vec::new();
     let mut truncated = false;
     let mut buf = [0u8; 4096];
+    let mut pending = Vec::new();
 
     loop {
         match reader.read(&mut buf).await {
@@ -422,14 +448,8 @@ pub(crate) async fn drain_pipe<R: AsyncRead + Unpin>(
                 }
 
                 if let Some(tx) = &chunk_tx {
-                    let chunk = ProcessOutputChunk {
-                        task_id,
-                        stream,
-                        bytes: slice.to_vec(),
-                        text_lossy: crate::platform::decode_process_output_mixed(slice),
-                    };
-                    // Never block child pipe draining if UI consumer lags.
-                    let _ = tx.try_send(chunk);
+                    pending.extend_from_slice(slice);
+                    emit_output(&mut pending, false, tx, task_id, stream, &dropped);
                 }
             }
             Err(_) => {
@@ -439,7 +459,58 @@ pub(crate) async fn drain_pipe<R: AsyncRead + Unpin>(
         }
     }
 
+    if let Some(tx) = &chunk_tx {
+        emit_output(&mut pending, true, tx, task_id, stream, &dropped);
+    }
     (collected, truncated)
+}
+
+/// Keep partial lines across pipe reads. Long lines advance in bounded segments.
+pub(crate) fn output_segment_len(bytes: &[u8], final_flush: bool) -> usize {
+    if final_flush {
+        return bytes.len();
+    }
+    if let Some(nl) = bytes.iter().rposition(|&b| b == b'\n') {
+        return nl + 1;
+    }
+    if bytes.len() < 64 * 1024 {
+        return 0;
+    }
+    match std::str::from_utf8(bytes) {
+        Ok(_) => bytes.len(),
+        Err(error) if error.error_len().is_none() => error.valid_up_to(),
+        Err(_) => bytes
+            .iter()
+            .rposition(u8::is_ascii)
+            .map_or(bytes.len() & !1, |i| i + 1),
+    }
+}
+
+fn emit_output(
+    pending: &mut Vec<u8>,
+    final_flush: bool,
+    tx: &mpsc::Sender<ProcessOutputChunk>,
+    task_id: TaskId,
+    stream: OutputStream,
+    dropped: &AtomicU64,
+) {
+    let len = output_segment_len(pending, final_flush);
+    if len == 0 {
+        return;
+    }
+    let bytes: Vec<_> = pending.drain(..len).collect();
+    let text_lossy = crate::platform::decode_process_output_mixed(&bytes);
+    if tx
+        .try_send(ProcessOutputChunk {
+            task_id,
+            stream,
+            bytes,
+            text_lossy,
+        })
+        .is_err()
+    {
+        dropped.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 #[cfg(test)]
@@ -448,6 +519,47 @@ mod tests {
     use pinara_core::OutputLimits;
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn streamed_chinese_filename_survives_every_split() {
+        let text = "src/中文目录/main.c: error\n";
+        for split in 0..=text.len() {
+            let (tx, mut rx) = mpsc::channel(4);
+            let dropped = AtomicU64::new(0);
+            let mut pending = text.as_bytes()[..split].to_vec();
+            emit_output(
+                &mut pending,
+                false,
+                &tx,
+                TaskId(1),
+                OutputStream::Stdout,
+                &dropped,
+            );
+            pending.extend_from_slice(&text.as_bytes()[split..]);
+            emit_output(
+                &mut pending,
+                true,
+                &tx,
+                TaskId(1),
+                OutputStream::Stdout,
+                &dropped,
+            );
+            let mut actual = String::new();
+            while let Ok(chunk) = rx.try_recv() {
+                actual.push_str(&chunk.text_lossy);
+            }
+            assert_eq!(actual, text, "split {split}");
+            assert_eq!(dropped.load(Ordering::Relaxed), 0);
+        }
+    }
+
+    #[test]
+    fn long_output_keeps_incomplete_utf8_bytes() {
+        let mut pending = vec![b'x'; 64 * 1024 - 1];
+        pending.extend_from_slice(&"中".as_bytes()[..1]);
+        assert_eq!(output_segment_len(&pending, false), 64 * 1024 - 1);
+        assert_eq!(output_segment_len(b"unterminated", true), 12);
+    }
 
     #[tokio::test]
     async fn pipe_drain_marks_only_incomplete_output_and_reads_to_eof() {

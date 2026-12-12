@@ -1516,7 +1516,7 @@ fn render_commit_file_row(
 
             if is_untracked {
                 let v_ig = view_ctx.clone();
-                let ig_rel = ctx_rel.clone();
+                let ig_rel = pinara_engine::git::git_ignore_exact_path(&ctx_rel);
                 let ig_parent = ctx_parent.clone();
                 let ig_ext = ctx_name.rsplit_once('.').map(|(_, e)| format!("*.{e}"));
                 menu = menu
@@ -1565,7 +1565,8 @@ fn render_commit_file_row(
                             }
                             if let Some(ref dir) = ig_parent {
                                 let v_d = v_ig.clone();
-                                let p_d = format!("{dir}/");
+                                let p_d =
+                                    pinara_engine::git::git_ignore_exact_path(&format!("{dir}/"));
                                 sub = sub.item(
                                     PopupMenuItem::new(tr!("git.panel.ignore_parent_dir"))
                                         .on_click(move |_, window, cx| {
@@ -1585,7 +1586,7 @@ fn render_commit_file_row(
                     )
                     .submenu(tr!("git.panel.add_to_git_exclude"), window, cx, {
                         let v_ex = view_ctx.clone();
-                        let ex_rel = ctx_rel.clone();
+                        let ex_rel = pinara_engine::git::git_ignore_exact_path(&ctx_rel);
                         move |sub, _, _| {
                             let v_a = v_ex.clone();
                             let p_a = ex_rel.clone();

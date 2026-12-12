@@ -937,6 +937,7 @@ impl PinaraWorkbench {
             return;
         };
         let lbl = pattern.clone();
+        let configured_git = self.settings_ui.config.git_path.clone();
         self.run_git_mutation_logged(
             format!(
                 "ignore {lbl} -> {}",
@@ -950,8 +951,9 @@ impl PinaraWorkbench {
             tr!("git.panel.done_ignore", pattern = lbl.as_str()),
             window,
             cx,
-            move |_cancel| async move {
-                git_append_ignore_pattern(repo_root, pattern, local_exclude).await
+            move |cancel| async move {
+                git_append_ignore_pattern(repo_root, pattern, local_exclude, configured_git, cancel)
+                    .await
             },
         );
     }

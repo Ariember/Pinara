@@ -346,6 +346,85 @@ async fn f01_flash_pipeline_rejects_unverified_exit_zero_and_cancels_hanging_pro
     assert!(!unverified.record.is_verified_success());
     assert!(locks.active_leases().is_empty());
 
+    // Explicit failures must stop the workflow even with all success markers and exit code zero.
+    for (marker, failure_kind, failed_step) in [
+        (
+            "Programming Failed",
+            FlashFailureKind::ProgramWriteFailed,
+            0,
+        ),
+        ("Verify Failed", FlashFailureKind::VerifyFailed, 1),
+        ("Reset Failed", FlashFailureKind::ResetFailed, 2),
+    ] {
+        let shim = root.join("fake_openocd_explicit_failure.cmd");
+        std::fs::write(
+            &shim,
+            format!(
+                "@echo off\r\necho ** Programming Started ** 1>&2\r\necho ** Programming Finished ** 1>&2\r\necho ** Verify Started ** 1>&2\r\necho ** Verified OK ** 1>&2\r\necho ** Resetting Target ** 1>&2\r\necho ** {marker} ** 1>&2\r\nexit /b 0\r\n"
+            ),
+        )
+        .unwrap();
+        let record_store = FlashRecordStore::new(root.join(format!("records-{failed_step}")));
+        let (event_tx, mut event_rx) = mpsc::channel(64);
+        let outcome = run_openocd_flash_pipeline(
+            FlashRequest {
+                task_id: TaskId(303 + failed_step as u64),
+                workspace_id: WorkspaceId(1),
+                workspace_epoch: WorkspaceEpoch(1),
+                workspace_root: root.clone(),
+                artifact: artifact.clone(),
+                openocd_executable: shim,
+                extra_search_dirs: vec![scripts_dir.clone()],
+                profile: profile.clone(),
+                probe_selector: ProbeSelector::any(ProbeKind::StLink),
+                options: FlashOptions {
+                    verify: true,
+                    reset_and_run: true,
+                    ..FlashOptions::default()
+                },
+            },
+            &locks,
+            Some(&artifact_store),
+            Some(&record_store),
+            CancelToken::new(),
+            Some(event_tx),
+            None,
+        )
+        .await;
+        assert!(matches!(
+            outcome.process_result.as_ref().unwrap().status,
+            pinara_core::ProcessExitStatus::Exited(0)
+        ));
+        assert_eq!(outcome.record.status, FlashStatus::Failed, "{marker}");
+        assert_eq!(outcome.record.failure_kind, Some(failure_kind));
+        let mut expected = [FlashStepOutcome::Succeeded; 3];
+        expected[failed_step] = FlashStepOutcome::Failed;
+        assert_eq!(
+            [
+                outcome.record.program_outcome,
+                outcome.record.verify_outcome,
+                outcome.record.reset_outcome,
+            ],
+            expected
+        );
+        assert!(!outcome.record.is_verified_success());
+        assert!(outcome.record.failure_message.is_some());
+        let records = record_store.list_all_sync().unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].status, FlashStatus::Failed);
+        assert!(!records[0].is_verified_success());
+        let mut finished = false;
+        while let Ok(event) = event_rx.try_recv() {
+            if let FlashEvent::Finished(result) = event {
+                assert_eq!(result.record.status, FlashStatus::Failed);
+                assert!(!result.record.is_verified_success());
+                finished = true;
+            }
+        }
+        assert!(finished);
+        assert!(locks.active_leases().is_empty());
+    }
+
     // Shim 2: Long-running process cancelled mid-flight -> must kill process tree & release device lock.
     let hanging_shim = root.join("fake_openocd_hang.cmd");
     std::fs::write(

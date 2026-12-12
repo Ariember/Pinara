@@ -1348,6 +1348,7 @@ pub struct BoundedLogBuffer {
     dropped_lines: u64,
     dropped_bytes: u64,
     channel_dropped_chunks: u64,
+    build_dropped_chunks: u64,
     pending_stdout: String,
     pending_stderr: String,
 }
@@ -1375,6 +1376,7 @@ impl BoundedLogBuffer {
             dropped_lines: 0,
             dropped_bytes: 0,
             channel_dropped_chunks: 0,
+            build_dropped_chunks: 0,
             pending_stdout: String::new(),
             pending_stderr: String::new(),
         }
@@ -1440,6 +1442,19 @@ impl BoundedLogBuffer {
         })
     }
 
+    /// The output pane keeps earlier runs until the user clears it.
+    pub fn begin_build(&mut self) {
+        self.build_dropped_chunks = 0;
+    }
+
+    /// Batches and the final event can arrive out of order on separate channels.
+    pub fn reconcile_channel_dropped(&mut self, total: u64) {
+        if total > self.build_dropped_chunks {
+            self.record_channel_dropped(total - self.build_dropped_chunks);
+            self.build_dropped_chunks = total;
+        }
+    }
+
     pub fn record_channel_dropped(&mut self, dropped_chunks: u64) {
         self.channel_dropped_chunks = self.channel_dropped_chunks.saturating_add(dropped_chunks);
     }
@@ -1452,6 +1467,7 @@ impl BoundedLogBuffer {
         self.dropped_lines = 0;
         self.dropped_bytes = 0;
         self.channel_dropped_chunks = 0;
+        self.build_dropped_chunks = 0;
         self.pending_stdout.clear();
         self.pending_stderr.clear();
     }
@@ -1628,6 +1644,22 @@ fn nth_char_byte_idx(s: &str, max_chars: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cumulative_channel_loss_reconciliation_is_idempotent() {
+        let mut buffer = BoundedLogBuffer::default();
+        for count in [1, 2, 2, 0, 1] {
+            buffer.reconcile_channel_dropped(count);
+        }
+        assert_eq!(buffer.channel_dropped_chunks(), 2);
+        buffer.begin_build();
+        buffer.reconcile_channel_dropped(1);
+        buffer.reconcile_channel_dropped(1);
+        assert_eq!(buffer.channel_dropped_chunks(), 3);
+        buffer.clear();
+        buffer.reconcile_channel_dropped(1);
+        assert_eq!(buffer.channel_dropped_chunks(), 1);
+    }
 
     #[test]
     fn build_severity_ignores_zero_summaries_paths_and_flags_but_keeps_diagnostics() {

@@ -226,11 +226,13 @@ async fn run_keil_uv4_pipeline_inner(
     };
 
     if cancel.is_cancelled() {
-        return make_keil_cancelled(
+        return make_keil_interrupted(
             request,
             identity,
             output_dir_abs,
-            BuildStage::Preflight,
+            BuildStatus::Cancelled {
+                stage: BuildStage::Preflight,
+            },
             started_wall_ms,
             started_mono,
             String::new(),
@@ -418,11 +420,13 @@ async fn run_keil_uv4_pipeline_inner(
     // Determine exact outcome from ProcessExitStatus & UV4 exit code table
     let (exit_code_opt, verdict_opt) = match &proc_res.status {
         ProcessExitStatus::Cancelled => {
-            return make_keil_cancelled(
+            return make_keil_interrupted(
                 request,
                 identity,
                 output_dir_abs,
-                BuildStage::Build,
+                BuildStatus::Cancelled {
+                    stage: BuildStage::Build,
+                },
                 started_wall_ms,
                 started_mono,
                 cmd_display,
@@ -431,11 +435,13 @@ async fn run_keil_uv4_pipeline_inner(
             );
         }
         ProcessExitStatus::TimedOut => {
-            return make_keil_timed_out(
+            return make_keil_interrupted(
                 request,
                 identity,
                 output_dir_abs,
-                BuildStage::Build,
+                BuildStatus::TimedOut {
+                    stage: BuildStage::Build,
+                },
                 started_wall_ms,
                 started_mono,
                 cmd_display,
@@ -485,7 +491,7 @@ async fn run_keil_uv4_pipeline_inner(
 
     // Post-run compiler family, same-family release version, and selected folder verification (§3.2.1 #2 & P2-5)
     if let Some(observed_line) = detect_uv4_invoked_compiler_line(&decoded_log)
-        && let Some(banner) = parse_uv4_compiler_banner(decoded_log_or_line(&observed_line))
+        && let Some(banner) = parse_uv4_compiler_banner(&observed_line)
     {
         let mut drift_expectations: Vec<String> = Vec::new();
         let family_mismatch = banner
@@ -1177,10 +1183,6 @@ pub(crate) async fn extract_keil_or_make_diagnostics(
     .unwrap_or_default()
 }
 
-fn decoded_log_or_line(line: &str) -> &str {
-    line
-}
-
 async fn stream_uv4_log_file(
     log_path: PathBuf,
     interval: Duration,
@@ -1204,7 +1206,14 @@ async fn stream_uv4_log_file(
         }
     }
 
-    drain_new_log_lines(&log_path, &mut offset, true, &log_tx, &mut dropped_chunks);
+    loop {
+        let previous = offset;
+        drain_new_log_lines(&log_path, &mut offset, true, &log_tx, &mut dropped_chunks);
+        if offset == previous {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
     let all_bytes = std::fs::read(&log_path).unwrap_or_default();
     (all_bytes, dropped_chunks)
 }
@@ -1238,13 +1247,11 @@ fn drain_new_log_lines(
     }
     buf.truncate(n);
 
-    let consume_len = if final_flush {
-        buf.len()
-    } else if let Some(last_nl) = buf.iter().rposition(|&b| b == b'\n') {
-        last_nl + 1
-    } else {
+    let consume_len =
+        crate::process::output_segment_len(&buf, final_flush && *offset + n as u64 >= meta.len());
+    if consume_len == 0 {
         return;
-    };
+    }
 
     *offset += consume_len as u64;
     let decoded = crate::platform::decode_process_output_mixed(&buf[..consume_len]);
@@ -1262,7 +1269,7 @@ fn drain_new_log_lines(
     if log_tx
         .try_send(BuildLogBatch {
             chunks,
-            dropped_chunks: 0,
+            dropped_chunks: *dropped_chunks,
         })
         .is_err()
     {
@@ -1330,11 +1337,11 @@ pub(crate) fn make_keil_failure(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn make_keil_cancelled(
+pub(crate) fn make_keil_interrupted(
     request: &KeilBuildRequest,
     identity: BuildTargetIdentity,
     build_dir: PathBuf,
-    stage: BuildStage,
+    status: BuildStatus,
     started_wall_ms: u64,
     started_mono: Instant,
     command_line_display: String,
@@ -1352,57 +1359,7 @@ pub(crate) fn make_keil_cancelled(
         build_dir,
         parallel_jobs: request.parallel_jobs,
         configured_this_run: false,
-        status: BuildStatus::Cancelled { stage },
-        started_at_ms: started_wall_ms,
-        finished_at_ms: current_unix_ms(),
-        duration_ms: started_mono.elapsed().as_millis() as u64,
-        command_line_display,
-        exit_code: None,
-        verified_elf: None,
-        artifact: None,
-        source_modified_during_build: false,
-        stdout_truncated: build_result.as_ref().is_some_and(|r| r.stdout_truncated),
-        stderr_truncated: build_result.as_ref().is_some_and(|r| r.stderr_truncated),
-        job_cleanup_error: build_result
-            .as_ref()
-            .and_then(|r| r.job_cleanup_error.clone()),
-    };
-    BuildRunOutcome {
-        summary,
-        linker_overflows: Vec::new(),
-        file_api: None,
-        toolchain_verification: None,
-        configure_result: None,
-        build_result,
-        diagnostics: DiagnosticCollection::default(),
-        dropped_log_chunks,
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn make_keil_timed_out(
-    request: &KeilBuildRequest,
-    identity: BuildTargetIdentity,
-    build_dir: PathBuf,
-    stage: BuildStage,
-    started_wall_ms: u64,
-    started_mono: Instant,
-    command_line_display: String,
-    build_result: Option<ProcessResult>,
-    dropped_log_chunks: u64,
-) -> BuildRunOutcome {
-    let summary = BuildRunSummary {
-        task_id: request.task_id,
-        workspace_id: request.workspace_id,
-        workspace_epoch: request.workspace_epoch,
-        action: request.action,
-        target_identity: Some(identity),
-        preset_name: format!("Keil ({})", request.target.compiler.badge_label()),
-        target_name: Some(request.target.target_name.clone()),
-        build_dir,
-        parallel_jobs: request.parallel_jobs,
-        configured_this_run: false,
-        status: BuildStatus::TimedOut { stage },
+        status,
         started_at_ms: started_wall_ms,
         finished_at_ms: current_unix_ms(),
         duration_ms: started_mono.elapsed().as_millis() as u64,
@@ -1432,6 +1389,80 @@ pub(crate) fn make_keil_timed_out(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interrupted_outcomes_preserve_log_and_cleanup_fields() {
+        use pinara_core::{
+            BuildActionKind, KeilBuildBackendMode, TaskId, WorkspaceEpoch, WorkspaceId,
+            WorkspaceTrustState,
+        };
+        let project = pinara_core::parse_uvprojx_str(
+            r#"<Project><Targets><Target><TargetName>demo</TargetName><ToolsetName>ARM-ADS</ToolsetName><TargetOption><TargetCommonOption><OutputName>demo</OutputName><CreateExecutable>1</CreateExecutable></TargetCommonOption></TargetOption></Target></Targets></Project>"#,
+            "demo.uvprojx",
+        ).unwrap();
+        let request = KeilBuildRequest {
+            task_id: TaskId(1),
+            workspace_id: WorkspaceId(1),
+            workspace_epoch: WorkspaceEpoch(1),
+            trust_state: WorkspaceTrustState::Trusted,
+            action: BuildActionKind::Build,
+            backend_mode: KeilBuildBackendMode::Uv4,
+            workspace_root: ".".into(),
+            target: project.targets[0].clone(),
+            project,
+            toolchains: Default::default(),
+            parallel_jobs: 2,
+            build_timeout: Duration::from_secs(1),
+            log_batch_interval: Duration::from_millis(50),
+            artifact_store: None,
+            memory_layout: Default::default(),
+            flash_config: None,
+        };
+        crate::cmake::build::assert_interrupted_outcomes(|status, result| {
+            make_keil_interrupted(
+                &request,
+                BuildTargetIdentity::for_keil("demo.uvprojx", "demo"),
+                "build".into(),
+                status,
+                0,
+                Instant::now(),
+                "tool".into(),
+                Some(result),
+                2,
+            )
+        });
+    }
+
+    #[tokio::test]
+    async fn uv4_final_burst_drains_to_end_including_long_line() {
+        let path = std::env::temp_dir().join(format!(
+            "pinara-uv4-tail-{}-{}.log",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+        ));
+        let mut bytes = vec![b'x'; 400 * 1024];
+        bytes[256 * 1024 - 1..256 * 1024 + 2].copy_from_slice("中".as_bytes());
+        bytes.extend_from_slice("中文 FINAL MARKER".as_bytes());
+        std::fs::write(&path, &bytes).unwrap();
+        let (tx, mut rx) = mpsc::channel(16);
+        let (stop_tx, stop_rx) = oneshot::channel();
+        stop_tx.send(()).unwrap();
+        let (stored, dropped) =
+            stream_uv4_log_file(path.clone(), Duration::from_millis(50), stop_rx, tx).await;
+        let mut live = String::new();
+        while let Some(batch) = rx.recv().await {
+            for chunk in batch.chunks {
+                live.push_str(&chunk.text_lossy);
+            }
+        }
+        assert_eq!(stored, bytes);
+        assert_eq!(live, String::from_utf8(bytes).unwrap());
+        assert_eq!(dropped, 0);
+        std::fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn maps_all_uv4_exit_codes_treating_one_as_warning_success() {

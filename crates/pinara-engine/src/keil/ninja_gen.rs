@@ -3,18 +3,18 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
 use pinara_core::{
-    BuildFailureKind, BuildLogStream, BuildStage, BuildTargetIdentity, DiagnosticCollection,
-    DiagnosticSeverity, DiagnosticToolchainHint, FilePathKey, KeilCompilerKind, KeilCoreKind,
-    KeilCpuSummary, KeilFileType, KeilFpuKind, KeilOutputKind, KeilResolvedSourceFile, PinaraError,
-    ProcessExitStatus, ProcessRequest, ProviderToolchainPaths, UvprojxProject, UvprojxTarget,
-    strip_windows_verbatim_prefix, tokenize_command_flags,
+    BuildFailureKind, BuildLogStream, BuildStage, BuildStatus, BuildTargetIdentity,
+    DiagnosticCollection, DiagnosticSeverity, DiagnosticToolchainHint, FilePathKey,
+    KeilCompilerKind, KeilCoreKind, KeilCpuSummary, KeilFileType, KeilFpuKind, KeilOutputKind,
+    KeilResolvedSourceFile, PinaraError, ProcessExitStatus, ProcessRequest, ProviderToolchainPaths,
+    UvprojxProject, UvprojxTarget, strip_windows_verbatim_prefix, tokenize_command_flags,
 };
 use tokio::sync::mpsc;
 
 use super::KeilBuildRequest;
 use super::uv4_runner::{
-    extract_keil_or_make_diagnostics, finalize_keil_artifact_and_summary, make_keil_cancelled,
-    make_keil_failure, make_keil_timed_out, refresh_keil_request_from_disk, run_keil_uv4_pipeline,
+    extract_keil_or_make_diagnostics, finalize_keil_artifact_and_summary, make_keil_failure,
+    make_keil_interrupted, refresh_keil_request_from_disk, run_keil_uv4_pipeline,
 };
 use crate::cmake::build::run_process_with_batched_logs;
 use crate::cmake::{
@@ -837,11 +837,13 @@ async fn run_admitted_keil_ninja_inner(
     };
 
     if cancel.is_cancelled() {
-        return make_keil_cancelled(
+        return make_keil_interrupted(
             request,
             identity,
             plan.ninja_dir,
-            BuildStage::Preflight,
+            BuildStatus::Cancelled {
+                stage: BuildStage::Preflight,
+            },
             started_wall_ms,
             started_mono,
             String::new(),
@@ -953,6 +955,7 @@ async fn run_admitted_keil_ninja_inner(
         request.log_batch_interval,
         cancel.clone(),
         log_tx.clone(),
+        0,
     )
     .await;
 
@@ -963,11 +966,13 @@ async fn run_admitted_keil_ninja_inner(
 
     match proc_res.status {
         ProcessExitStatus::Cancelled => {
-            return make_keil_cancelled(
+            return make_keil_interrupted(
                 request,
                 identity,
                 plan.ninja_dir,
-                BuildStage::Build,
+                BuildStatus::Cancelled {
+                    stage: BuildStage::Build,
+                },
                 started_wall_ms,
                 started_mono,
                 cmd_display,
@@ -976,11 +981,13 @@ async fn run_admitted_keil_ninja_inner(
             );
         }
         ProcessExitStatus::TimedOut => {
-            return make_keil_timed_out(
+            return make_keil_interrupted(
                 request,
                 identity,
                 plan.ninja_dir,
-                BuildStage::Build,
+                BuildStatus::TimedOut {
+                    stage: BuildStage::Build,
+                },
                 started_wall_ms,
                 started_mono,
                 cmd_display,

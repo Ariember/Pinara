@@ -348,6 +348,58 @@ fn remote_error_detail(out: &GitCmdOutput, url: &str) -> String {
     git_err_detail(out).replace(url, "[remote]")
 }
 
+fn remote_operation_error_detail(out: &GitCmdOutput) -> String {
+    pinara_core::tr!(
+        "engine.git.exit_code",
+        code = format!("{:?}", out.exit_code)
+    )
+}
+
+async fn include_rename_sources(
+    git: &Path,
+    repo: &Path,
+    paths: &mut Vec<String>,
+    cancel: &CancelToken,
+) -> Result<(), PinaraError> {
+    let out = run_git_raw(
+        git,
+        repo,
+        &["status", "--porcelain=v2", "-z", "--untracked-files=no"],
+        DEFAULT_GIT_LOCAL_TIMEOUT,
+        cancel,
+    )
+    .await?;
+    let mut selected: HashSet<String> = paths.iter().cloned().collect();
+    for entry in parse_git_status_porcelain_v2_z(out.checked_stdout()?).entries {
+        if selected.contains(&entry.rel_path)
+            && (entry.index_status == Some(pinara_core::GitChangeKind::Renamed)
+                || entry.worktree_status == Some(pinara_core::GitChangeKind::Renamed))
+            && let Some(old) = entry.orig_path
+            && !selected.contains(&old)
+        {
+            // A newly created file at the source belongs to a separate change.
+            match tokio::fs::symlink_metadata(repo.join(&old)).await {
+                Ok(_) => {
+                    return Err(PinaraError::GitFailed(pinara_core::tr!(
+                        "engine.git.rename_source_occupied",
+                        path = old
+                    )));
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(source) => {
+                    return Err(PinaraError::FileIo {
+                        path: repo.join(&old),
+                        source,
+                    });
+                }
+            }
+            selected.insert(old.clone());
+            paths.push(old);
+        }
+    }
+    Ok(())
+}
+
 fn detect_git_operation(git_dir: &Path) -> Option<GitOperationKind> {
     let rebase_merge = git_dir.join("rebase-merge");
     if rebase_merge.is_dir() {
@@ -913,7 +965,9 @@ pub async fn git_discard_paths(
         }
     }
     if !tracked.is_empty() {
+        let selected_count = tracked.len();
         let git_exe = require_git(configured_git.as_deref())?;
+        include_rename_sources(&git_exe, &repo_root, &mut tracked, &cancel).await?;
         let mut additions = vec![
             "--literal-pathspecs",
             "diff",
@@ -971,7 +1025,7 @@ pub async fn git_discard_paths(
                 )));
             }
         }
-        count += tracked.len();
+        count += selected_count;
     }
     Ok(count)
 }
@@ -1001,7 +1055,7 @@ pub async fn git_commit(
 
 pub async fn git_commit_ex(
     repo_root: PathBuf,
-    opts: GitCommitOptions,
+    mut opts: GitCommitOptions,
     configured_git: Option<String>,
     cancel: CancelToken,
 ) -> Result<String, PinaraError> {
@@ -1016,16 +1070,43 @@ pub async fn git_commit_ex(
     let mut args: Vec<&str> = Vec::new();
     let path_refs: Vec<&str>;
 
-    if let Some(ref paths) = opts.selected_paths {
+    if let Some(ref mut paths) = opts.selected_paths {
         if paths.is_empty() && !opts.amend {
             return Err(PinaraError::GitFailed(
                 pinara_core::tr!("engine.git.commit_paths_empty").to_string(),
             ));
         }
         if !paths.is_empty() {
+            include_rename_sources(&git_exe, &repo_root, paths, &cancel).await?;
+            // Staged deletions have no index entry and must not be added again.
+            let mut list_args = vec![
+                "--literal-pathspecs",
+                "ls-files",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+                "-z",
+                "--",
+            ];
+            list_args.extend(paths.iter().map(String::as_str));
+            let listed = run_git_raw(
+                &git_exe,
+                &repo_root,
+                &list_args,
+                DEFAULT_GIT_LOCAL_TIMEOUT,
+                &cancel,
+            )
+            .await?;
+            let listed = listed.checked_stdout()?;
+            let indexed: HashSet<&[u8]> = listed.split(|&b| b == 0).collect();
+            let stage_paths = paths
+                .iter()
+                .filter(|path| repo_root.join(path).exists() || indexed.contains(path.as_bytes()))
+                .cloned()
+                .collect();
             git_stage_paths(
                 repo_root.clone(),
-                paths.clone(),
+                stage_paths,
                 configured_git.clone(),
                 cancel.clone(),
             )
@@ -1033,9 +1114,7 @@ pub async fn git_commit_ex(
         }
         args.push("--literal-pathspecs");
         args.push("commit");
-        if !paths.is_empty() {
-            args.push("--only");
-        }
+        args.push("--only");
         if opts.amend {
             args.push("--amend");
         }
@@ -1838,9 +1917,26 @@ pub async fn git_append_ignore_pattern(
     repo_root: PathBuf,
     pattern: String,
     local_exclude: bool,
+    configured_git: Option<String>,
+    cancel: CancelToken,
 ) -> Result<String, PinaraError> {
+    if pattern.is_empty() || pattern.contains(['\r', '\n', '\0']) {
+        return Err(PinaraError::GitFailed(
+            pinara_core::tr!("engine.git.invalid_ignore_pattern").into(),
+        ));
+    }
     let target = if local_exclude {
-        repo_root.join(".git").join("info").join("exclude")
+        let git = require_git(configured_git.as_deref())?;
+        let out = run_git_raw(
+            &git,
+            &repo_root,
+            &["rev-parse", "--git-path", "info/exclude"],
+            DEFAULT_GIT_LOCAL_TIMEOUT,
+            &cancel,
+        )
+        .await?;
+        let path = String::from_utf8_lossy(out.checked_stdout()?);
+        repo_root.join(path.trim_end_matches(['\r', '\n']))
     } else {
         repo_root.join(".gitignore")
     };
@@ -1852,27 +1948,59 @@ pub async fn git_append_ignore_pattern(
                 source,
             })?;
     }
-    let mut existing = tokio::fs::read_to_string(&target).await.unwrap_or_default();
-    if !existing.is_empty() && !existing.ends_with('\n') {
-        existing.push('\n');
+    let existing = match tokio::fs::read(&target).await {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(source) => {
+            return Err(PinaraError::FileIo {
+                path: target,
+                source,
+            });
+        }
+    };
+    let mut addition = Vec::new();
+    if !existing.is_empty() && !existing.ends_with(b"\n") {
+        addition.push(b'\n');
     }
-    existing.push_str(pattern.trim());
-    existing.push('\n');
-    tokio::fs::write(&target, existing)
+    addition.extend_from_slice(pattern.as_bytes());
+    addition.push(b'\n');
+    use tokio::io::AsyncWriteExt;
+    let mut file = tokio::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&target)
         .await
         .map_err(|source| PinaraError::FileIo {
-            path: target,
+            path: target.clone(),
             source,
         })?;
+    file.write_all(&addition)
+        .await
+        .map_err(|source| PinaraError::FileIo {
+            path: target.clone(),
+            source,
+        })?;
+    file.flush().await.map_err(|source| PinaraError::FileIo {
+        path: target.clone(),
+        source,
+    })?;
     Ok(pinara_core::tr!(
         "engine.git.ignore_added",
-        pattern = pattern.trim(),
-        target = if local_exclude {
-            ".git/info/exclude"
-        } else {
-            ".gitignore"
-        }
+        pattern = pattern,
+        target = target.display()
     ))
+}
+
+/// Anchors a repository-relative path and escapes Git ignore metacharacters.
+pub fn git_ignore_exact_path(path: &str) -> String {
+    let mut pattern = String::from("/");
+    for ch in path.chars() {
+        if matches!(ch, '\\' | '*' | '?' | '[' | ']' | '!' | '#' | ' ') {
+            pattern.push('\\');
+        }
+        pattern.push(ch);
+    }
+    pattern
 }
 
 // ---------------------------------------------------------------------------
@@ -2007,7 +2135,7 @@ pub async fn git_fetch(
     if out.exit_code != Some(0) {
         return Err(PinaraError::GitFailed(pinara_core::tr!(
             "engine.git.fetch_failed",
-            detail = git_err_detail(&out)
+            detail = remote_operation_error_detail(&out)
         )));
     }
     Ok(pinara_core::tr!("engine.git.fetch_done").to_string())
@@ -2044,7 +2172,7 @@ pub async fn git_pull_with_mode(
     if out.exit_code != Some(0) {
         return Err(PinaraError::GitFailed(pinara_core::tr!(
             "engine.git.pull_failed",
-            detail = git_err_detail(&out)
+            detail = remote_operation_error_detail(&out)
         )));
     }
     let summary = String::from_utf8_lossy(&out.stdout)
@@ -2073,7 +2201,7 @@ pub async fn git_push(
     if out.exit_code != Some(0) {
         return Err(PinaraError::GitFailed(pinara_core::tr!(
             "engine.git.push_failed",
-            detail = git_err_detail(&out)
+            detail = remote_operation_error_detail(&out)
         )));
     }
     Ok(pinara_core::tr!("engine.git.push_done").to_string())
@@ -2098,7 +2226,7 @@ pub async fn git_publish_branch(
     if out.exit_code != Some(0) {
         return Err(PinaraError::GitFailed(pinara_core::tr!(
             "engine.git.publish_branch_failed",
-            detail = git_err_detail(&out)
+            detail = remote_operation_error_detail(&out)
         )));
     }
     Ok(pinara_core::tr!(
@@ -2518,6 +2646,324 @@ pub async fn git_selection_history(
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    async fn audit_git(git: &Path, repo: &Path, args: &[&str]) -> Vec<u8> {
+        let out = run_git_raw(
+            git,
+            repo,
+            args,
+            DEFAULT_GIT_LOCAL_TIMEOUT,
+            &CancelToken::new(),
+        )
+        .await
+        .unwrap();
+        out.checked_stdout().unwrap().to_vec()
+    }
+
+    async fn audit_commit(repo: &Path, paths: Vec<String>, amend: bool) {
+        git_commit_ex(
+            repo.to_owned(),
+            GitCommitOptions {
+                message: "audit regression".into(),
+                amend,
+                sign_off: false,
+                no_verify: false,
+                selected_paths: Some(paths),
+                stage_all_if_none_staged: false,
+            },
+            None,
+            CancelToken::new(),
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn audit_selected_amend_deletion_and_rename_preserve_unselected_index() {
+        for case in ["amend", "delete", "rename"] {
+            let (git, repo) = init_test_repo(case).await;
+            std::fs::write(repo.join("old.c"), "original\n").unwrap();
+            audit_commit(&repo, vec!["old.c".into()], false).await;
+            std::fs::write(repo.join("extra.c"), "extra\n").unwrap();
+            audit_git(&git, &repo, &["add", "extra.c"]).await;
+            let paths = match case {
+                "amend" => vec![],
+                "delete" => {
+                    audit_git(&git, &repo, &["rm", "old.c"]).await;
+                    vec!["old.c".into()]
+                }
+                _ => {
+                    audit_git(&git, &repo, &["mv", "old.c", "new.c"]).await;
+                    vec!["new.c".into()]
+                }
+            };
+            audit_commit(&repo, paths, case == "amend").await;
+            let tree = audit_git(&git, &repo, &["ls-tree", "--name-only", "HEAD"]).await;
+            assert_eq!(
+                tree,
+                match case {
+                    "amend" => b"old.c\n".as_slice(),
+                    "rename" => b"new.c\n",
+                    _ => b"",
+                }
+            );
+            assert_eq!(
+                audit_git(&git, &repo, &["diff", "--cached", "--name-only"]).await,
+                b"extra.c\n"
+            );
+            std::fs::remove_dir_all(repo).unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn audit_rename_rollback_restores_source_and_preserves_destination_edits() {
+        let (git, repo) = init_test_repo("rename_rollback").await;
+        std::fs::write(repo.join("old.c"), "original\n").unwrap();
+        audit_commit(&repo, vec!["old.c".into()], false).await;
+        audit_git(&git, &repo, &["mv", "old.c", "new.c"]).await;
+        std::fs::write(repo.join("new.c"), "later edits\n").unwrap();
+        assert_eq!(
+            git_discard_paths(
+                repo.clone(),
+                vec![("new.c".into(), false)],
+                None,
+                CancelToken::new()
+            )
+            .await
+            .unwrap(),
+            1
+        );
+        assert_eq!(std::fs::read(repo.join("old.c")).unwrap(), b"original\n");
+        assert_eq!(std::fs::read(repo.join("new.c")).unwrap(), b"later edits\n");
+        assert!(
+            audit_git(&git, &repo, &["diff", "--cached", "--name-only"])
+                .await
+                .is_empty()
+        );
+        assert_eq!(
+            audit_git(&git, &repo, &["ls-files", "--others", "--exclude-standard"]).await,
+            b"new.c\n"
+        );
+        std::fs::remove_dir_all(repo).unwrap();
+    }
+
+    #[tokio::test]
+    async fn audit_ignore_preserves_bytes_and_rejects_read_errors() {
+        let (_, repo) = init_test_repo("ignore_bytes").await;
+        let target = repo.join(".gitignore");
+        std::fs::write(&target, b"# legacy \xff\xfe\nexisting").unwrap();
+        git_append_ignore_pattern(repo.clone(), "/new".into(), false, None, CancelToken::new())
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read(&target).unwrap(),
+            b"# legacy \xff\xfe\nexisting\n/new\n"
+        );
+        std::fs::remove_file(&target).unwrap();
+        std::fs::create_dir(&target).unwrap();
+        assert!(
+            git_append_ignore_pattern(repo.clone(), "/new".into(), false, None, CancelToken::new())
+                .await
+                .is_err()
+        );
+        assert!(target.is_dir());
+        std::fs::remove_dir_all(repo).unwrap();
+    }
+
+    #[tokio::test]
+    async fn audit_rename_recreated_source_blocks_commit_and_rollback_without_changes() {
+        let (git, repo) = init_test_repo("rename_occupied").await;
+        std::fs::write(repo.join("old.c"), "original\n").unwrap();
+        audit_commit(&repo, vec!["old.c".into()], false).await;
+        audit_git(&git, &repo, &["mv", "old.c", "new.c"]).await;
+        std::fs::write(repo.join("old.c"), "new unrelated source\n").unwrap();
+        std::fs::write(repo.join("new.c"), "destination edits\n").unwrap();
+        let head = audit_git(&git, &repo, &["rev-parse", "HEAD"]).await;
+        let status = audit_git(&git, &repo, &["status", "--porcelain=v2", "-z"]).await;
+        let index = audit_git(&git, &repo, &["ls-files", "--stage", "-z"]).await;
+        let committed = git_commit_ex(
+            repo.clone(),
+            GitCommitOptions {
+                message: "must refuse".into(),
+                amend: false,
+                sign_off: false,
+                no_verify: false,
+                selected_paths: Some(vec!["new.c".into()]),
+                stage_all_if_none_staged: false,
+            },
+            None,
+            CancelToken::new(),
+        )
+        .await;
+        assert!(committed.is_err());
+        assert!(
+            git_discard_paths(
+                repo.clone(),
+                vec![("new.c".into(), false)],
+                None,
+                CancelToken::new()
+            )
+            .await
+            .is_err()
+        );
+        assert_eq!(audit_git(&git, &repo, &["rev-parse", "HEAD"]).await, head);
+        assert_eq!(
+            audit_git(&git, &repo, &["status", "--porcelain=v2", "-z"]).await,
+            status
+        );
+        assert_eq!(
+            audit_git(&git, &repo, &["ls-files", "--stage", "-z"]).await,
+            index
+        );
+        assert_eq!(
+            std::fs::read(repo.join("old.c")).unwrap(),
+            b"new unrelated source\n"
+        );
+        assert_eq!(
+            std::fs::read(repo.join("new.c")).unwrap(),
+            b"destination edits\n"
+        );
+        std::fs::remove_dir_all(repo).unwrap();
+    }
+
+    #[test]
+    fn audit_status_stdout_truncation_is_rejected_before_parsing() {
+        let out = GitCmdOutput {
+            exit_code: Some(0),
+            stdout: b"2 R. incomplete".to_vec(),
+            stderr: Vec::new(),
+            stdout_truncated: true,
+            stderr_truncated: false,
+        };
+        assert!(out.checked_stdout().is_err());
+    }
+
+    #[tokio::test]
+    async fn audit_ignore_exact_paths_and_extension_patterns() {
+        let (git, repo) = init_test_repo("ignore_literal").await;
+        for path in ["config.h", "x[1].log", "space ", "dir[1]/"] {
+            git_append_ignore_pattern(
+                repo.clone(),
+                git_ignore_exact_path(path),
+                false,
+                None,
+                CancelToken::new(),
+            )
+            .await
+            .unwrap();
+        }
+        git_append_ignore_pattern(
+            repo.clone(),
+            "*.tmp".into(),
+            false,
+            None,
+            CancelToken::new(),
+        )
+        .await
+        .unwrap();
+        let ignored = audit_git(
+            &git,
+            &repo,
+            &[
+                "check-ignore",
+                "--",
+                "config.h",
+                "sub/config.h",
+                "x[1].log",
+                "x1.log",
+                "space ",
+                "dir[1]/a",
+                "dir1/a",
+                "sub/a.tmp",
+            ],
+        )
+        .await;
+        assert_eq!(
+            ignored,
+            b"config.h\nx[1].log\nspace \ndir[1]/a\nsub/a.tmp\n"
+        );
+        std::fs::remove_dir_all(repo).unwrap();
+    }
+
+    #[tokio::test]
+    async fn audit_local_ignore_uses_configured_git_and_shared_worktree_exclude() {
+        let (git, repo) = init_test_repo("ignore_worktree").await;
+        std::fs::write(repo.join("old.c"), "original\n").unwrap();
+        audit_commit(&repo, vec!["old.c".into()], false).await;
+        audit_git(&git, &repo, &["worktree", "add", "--detach", "linked"]).await;
+        let linked = repo.join("linked");
+        assert!(linked.join(".git").is_file());
+        git_append_ignore_pattern(
+            linked.clone(),
+            "/private.log".into(),
+            true,
+            Some(git.to_string_lossy().into_owned()),
+            CancelToken::new(),
+        )
+        .await
+        .unwrap();
+        for root in [&repo, &linked] {
+            assert_eq!(
+                audit_git(&git, root, &["check-ignore", "private.log"]).await,
+                b"private.log\n"
+            );
+        }
+        assert!(
+            git_append_ignore_pattern(
+                linked,
+                "/other".into(),
+                true,
+                Some(repo.join("missing-git").to_string_lossy().into_owned()),
+                CancelToken::new()
+            )
+            .await
+            .is_err()
+        );
+        std::fs::remove_dir_all(repo).unwrap();
+    }
+
+    #[tokio::test]
+    async fn audit_remote_failures_do_not_expose_private_output() {
+        let (git, repo) = init_test_repo("remote_private").await;
+        std::fs::write(repo.join("main.c"), "original\n").unwrap();
+        audit_commit(&repo, vec!["main.c".into()], false).await;
+        // A local URL fails immediately without contacting a remote service.
+        let secret = "made-up-private-token";
+        let url = repo.join(secret).to_string_lossy().into_owned();
+        audit_git(&git, &repo, &["remote", "add", "origin", &url]).await;
+        for result in [
+            git_fetch(repo.clone(), None, CancelToken::new()).await,
+            git_pull(repo.clone(), None, CancelToken::new()).await,
+            git_push(repo.clone(), None, CancelToken::new()).await,
+            git_publish_branch(
+                repo.clone(),
+                "origin".into(),
+                "main".into(),
+                None,
+                CancelToken::new(),
+            )
+            .await,
+        ] {
+            let notice = result.unwrap_err().to_string();
+            assert!(!notice.contains(secret));
+            let log = pinara_core::tr!(
+                "git.panel.log_error_line",
+                cmd = "remote operation",
+                msg = notice.as_str()
+            );
+            assert!(!log.contains(secret));
+            assert!(!log.contains(&url));
+        }
+        let output = GitCmdOutput {
+            exit_code: Some(128),
+            stdout: b"https://user:made-up-private-token@example.invalid/repo".to_vec(),
+            stderr: b"token made-up-private-token".to_vec(),
+            stdout_truncated: false,
+            stderr_truncated: false,
+        };
+        assert!(!remote_operation_error_detail(&output).contains(secret));
+        std::fs::remove_dir_all(repo).unwrap();
+    }
 
     fn unique_temp_repo(label: &str) -> PathBuf {
         let nanos = SystemTime::now()

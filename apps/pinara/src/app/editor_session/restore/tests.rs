@@ -66,8 +66,9 @@ fn late_restore_rejects_user_input_selection_other_open_and_workspace_switch(
             assert!(!wb.accept_editor_session_open(&pending, cx));
 
             stage(wb, &pending, cx);
+            let requested = directory.0.join("user-request.c");
             wb.pending_opens
-                .insert(FilePathKey::from_path(&directory.0.join("user-request.c")));
+                .insert(FilePathKey::from_path(&requested), requested);
             assert!(!wb.accept_editor_session_open(&pending, cx));
             wb.pending_opens.clear();
 

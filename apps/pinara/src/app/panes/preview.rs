@@ -29,7 +29,7 @@ impl PinaraWorkbench {
         let resumed = self.panes.stale_previews.remove(&key);
         if self.settings_ui.config.preview_tabs
             && self.tab_strip.find_by_path(&path).is_none()
-            && (resumed.is_some() || !self.pending_opens.contains(&key))
+            && (resumed.is_some() || !self.pending_opens.contains_key(&key))
         {
             let pane = self.panes.model.focused;
             let replacing = self.panes.model.group(pane).and_then(|group| {
@@ -67,7 +67,7 @@ impl PinaraWorkbench {
 
     fn cancel_pending_pane_preview(&mut self) {
         if let Some(pending) = self.panes.pending_preview.take()
-            && self.pending_opens.contains(&pending.key)
+            && self.pending_opens.contains_key(&pending.key)
         {
             self.panes
                 .stale_previews

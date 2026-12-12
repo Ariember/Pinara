@@ -671,8 +671,8 @@ zh = "加入 .gitignore"
 en = "Add to .gitignore"
 
 [add_to_git_exclude]
-zh = "加入 .git/info/exclude"
-en = "Add to .git/info/exclude"
+zh = "加入本地排除（所有工作树共享）"
+en = "Add to local excludes (shared by worktrees)"
 
 [ignore_this_file]
 zh = "此文件"

@@ -120,6 +120,7 @@ pub struct BuildLogChunk {
 #[derive(Debug, Clone)]
 pub struct BuildLogBatch {
     pub chunks: Vec<BuildLogChunk>,
+    /// Cumulative channel losses for this build, including earlier stages.
     pub dropped_chunks: u64,
 }
 
@@ -913,12 +914,14 @@ async fn run_cmake_build_pipeline_inner(
     }
 
     if cancel.is_cancelled() {
-        let outcome = make_cancelled_outcome(
+        let outcome = make_interrupted_outcome(
             &request,
             build_dir,
             parallel_jobs,
             false,
-            BuildStage::Preflight,
+            BuildStatus::Cancelled {
+                stage: BuildStage::Preflight,
+            },
             started_wall_ms,
             started_mono,
             String::new(),
@@ -1141,9 +1144,10 @@ async fn run_cmake_build_pipeline_inner(
             request.log_batch_interval,
             cancel.clone(),
             log_tx.clone(),
+            total_dropped_chunks,
         )
         .await;
-        total_dropped_chunks = total_dropped_chunks.saturating_add(dropped);
+        total_dropped_chunks = dropped;
         configured_this_run = true;
 
         if !proc_res.is_success() {
@@ -1160,12 +1164,14 @@ async fn run_cmake_build_pipeline_inner(
                 pinara_core::tr!("engine.cmake.log_finished", message = headline),
             );
             let outcome = match proc_res.status {
-                ProcessExitStatus::Cancelled => make_cancelled_outcome(
+                ProcessExitStatus::Cancelled => make_interrupted_outcome(
                     &request,
                     build_dir,
                     parallel_jobs,
                     configured_this_run,
-                    BuildStage::Configure,
+                    BuildStatus::Cancelled {
+                        stage: BuildStage::Configure,
+                    },
                     started_wall_ms,
                     started_mono,
                     command_line_display,
@@ -1174,12 +1180,14 @@ async fn run_cmake_build_pipeline_inner(
                     None,
                     total_dropped_chunks,
                 ),
-                ProcessExitStatus::TimedOut => make_timeout_outcome(
+                ProcessExitStatus::TimedOut => make_interrupted_outcome(
                     &request,
                     build_dir,
                     parallel_jobs,
                     configured_this_run,
-                    BuildStage::Configure,
+                    BuildStatus::TimedOut {
+                        stage: BuildStage::Configure,
+                    },
                     started_wall_ms,
                     started_mono,
                     command_line_display,
@@ -1459,12 +1467,14 @@ async fn run_cmake_build_pipeline_inner(
     }
 
     if cancel.is_cancelled() {
-        let outcome = make_cancelled_outcome(
+        let outcome = make_interrupted_outcome(
             &request,
             build_dir,
             parallel_jobs,
             configured_this_run,
-            BuildStage::Build,
+            BuildStatus::Cancelled {
+                stage: BuildStage::Build,
+            },
             started_wall_ms,
             started_mono,
             command_line_display,
@@ -1625,9 +1635,10 @@ async fn run_cmake_build_pipeline_inner(
         request.log_batch_interval,
         cancel.clone(),
         log_tx.clone(),
+        total_dropped_chunks,
     )
     .await;
-    total_dropped_chunks = total_dropped_chunks.saturating_add(build_dropped);
+    total_dropped_chunks = build_dropped;
 
     if !build_res.is_success() {
         let stdout_lossy = build_res.stdout_lossy();
@@ -1644,12 +1655,14 @@ async fn run_cmake_build_pipeline_inner(
         );
 
         let outcome = match build_res.status {
-            ProcessExitStatus::Cancelled => make_cancelled_outcome(
+            ProcessExitStatus::Cancelled => make_interrupted_outcome(
                 &request,
                 build_dir,
                 parallel_jobs,
                 configured_this_run,
-                BuildStage::Build,
+                BuildStatus::Cancelled {
+                    stage: BuildStage::Build,
+                },
                 started_wall_ms,
                 started_mono,
                 command_line_display,
@@ -1658,12 +1671,14 @@ async fn run_cmake_build_pipeline_inner(
                 Some(build_res),
                 total_dropped_chunks,
             ),
-            ProcessExitStatus::TimedOut => make_timeout_outcome(
+            ProcessExitStatus::TimedOut => make_interrupted_outcome(
                 &request,
                 build_dir,
                 parallel_jobs,
                 configured_this_run,
-                BuildStage::Build,
+                BuildStatus::TimedOut {
+                    stage: BuildStage::Build,
+                },
                 started_wall_ms,
                 started_mono,
                 command_line_display,
@@ -1696,12 +1711,14 @@ async fn run_cmake_build_pipeline_inner(
     // (Incremental builds where ELF mtime did not change remain valid successes!)
     emit_phase(BuildStage::VerifyOutput);
     if cancel.is_cancelled() {
-        return make_cancelled_outcome(
+        return make_interrupted_outcome(
             &request,
             build_dir,
             parallel_jobs,
             configured_this_run,
-            BuildStage::VerifyOutput,
+            BuildStatus::Cancelled {
+                stage: BuildStage::VerifyOutput,
+            },
             started_wall_ms,
             started_mono,
             command_line_display,
@@ -1712,12 +1729,14 @@ async fn run_cmake_build_pipeline_inner(
         );
     }
     if build_phase_deadline.is_some_and(|dl| Instant::now() >= dl) {
-        return make_timeout_outcome(
+        return make_interrupted_outcome(
             &request,
             build_dir,
             parallel_jobs,
             configured_this_run,
-            BuildStage::VerifyOutput,
+            BuildStatus::TimedOut {
+                stage: BuildStage::VerifyOutput,
+            },
             started_wall_ms,
             started_mono,
             command_line_display,
@@ -1837,12 +1856,14 @@ async fn run_cmake_build_pipeline_inner(
         {
             Ok(img) => img,
             Err(PinaraError::Cancelled(_)) => {
-                return make_cancelled_outcome(
+                return make_interrupted_outcome(
                     &request,
                     build_dir,
                     parallel_jobs,
                     configured_this_run,
-                    BuildStage::VerifyOutput,
+                    BuildStatus::Cancelled {
+                        stage: BuildStage::VerifyOutput,
+                    },
                     started_wall_ms,
                     started_mono,
                     command_line_display,
@@ -1853,12 +1874,14 @@ async fn run_cmake_build_pipeline_inner(
                 );
             }
             Err(PinaraError::TimedOut(_)) => {
-                return make_timeout_outcome(
+                return make_interrupted_outcome(
                     &request,
                     build_dir,
                     parallel_jobs,
                     configured_this_run,
-                    BuildStage::VerifyOutput,
+                    BuildStatus::TimedOut {
+                        stage: BuildStage::VerifyOutput,
+                    },
                     started_wall_ms,
                     started_mono,
                     command_line_display,
@@ -2041,12 +2064,14 @@ async fn run_cmake_build_pipeline_inner(
                 artifact = Some(a);
             }
             Err(PinaraError::Cancelled(_)) => {
-                return make_cancelled_outcome(
+                return make_interrupted_outcome(
                     &request,
                     build_dir,
                     parallel_jobs,
                     configured_this_run,
-                    BuildStage::VerifyOutput,
+                    BuildStatus::Cancelled {
+                        stage: BuildStage::VerifyOutput,
+                    },
                     started_wall_ms,
                     started_mono,
                     command_line_display,
@@ -2057,12 +2082,14 @@ async fn run_cmake_build_pipeline_inner(
                 );
             }
             Err(PinaraError::TimedOut(_)) => {
-                return make_timeout_outcome(
+                return make_interrupted_outcome(
                     &request,
                     build_dir,
                     parallel_jobs,
                     configured_this_run,
-                    BuildStage::VerifyOutput,
+                    BuildStatus::TimedOut {
+                        stage: BuildStage::VerifyOutput,
+                    },
                     started_wall_ms,
                     started_mono,
                     command_line_display,
@@ -2313,83 +2340,61 @@ pub(crate) async fn run_process_with_batched_logs(
     batch_interval: Duration,
     cancel: CancelToken,
     log_tx: mpsc::Sender<BuildLogBatch>,
+    dropped_before: u64,
 ) -> (ProcessResult, u64) {
+    use std::sync::atomic::{AtomicU64, Ordering};
     let (raw_tx, mut raw_rx) = mpsc::channel::<ProcessOutputChunk>(256);
+    let dropped = Arc::new(AtomicU64::new(dropped_before));
+    let batch_dropped = dropped.clone();
     let interval = batch_interval.max(Duration::from_millis(10));
-
     let batcher_handle = tokio::spawn(async move {
-        let mut pending: Vec<BuildLogChunk> = Vec::with_capacity(DEFAULT_LOG_BATCH_MAX_CHUNKS);
-        let mut pending_dropped: u64 = 0;
-        let mut total_dropped: u64 = 0;
+        let mut pending = Vec::with_capacity(DEFAULT_LOG_BATCH_MAX_CHUNKS);
         let mut ticker = tokio::time::interval(interval);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-        // Consume initial immediate tick
         ticker.tick().await;
-
         loop {
             tokio::select! {
                 maybe_chunk = raw_rx.recv() => {
-                    match maybe_chunk {
-                        Some(chunk) => {
-                            pending.push(BuildLogChunk {
-                                stage,
-                                stream: BuildLogStream::from(chunk.stream),
-                                text_lossy: chunk.text_lossy,
-                                timestamp_ms: current_unix_ms(),
-                            });
-                            if pending.len() >= DEFAULT_LOG_BATCH_MAX_CHUNKS {
-                                flush_batch(&log_tx, &mut pending, &mut pending_dropped, &mut total_dropped);
-                            }
-                        }
-                        None => break,
+                    let Some(chunk) = maybe_chunk else { break };
+                    pending.push(BuildLogChunk {
+                        stage,
+                        stream: BuildLogStream::from(chunk.stream),
+                        text_lossy: chunk.text_lossy,
+                        timestamp_ms: current_unix_ms(),
+                    });
+                    if pending.len() >= DEFAULT_LOG_BATCH_MAX_CHUNKS {
+                        flush_batch(&log_tx, &mut pending, &batch_dropped);
                     }
                 }
                 _ = ticker.tick() => {
-                    if !pending.is_empty() || pending_dropped > 0 {
-                        flush_batch(&log_tx, &mut pending, &mut pending_dropped, &mut total_dropped);
+                    if !pending.is_empty() {
+                        flush_batch(&log_tx, &mut pending, &batch_dropped);
                     }
                 }
             }
         }
-
-        if !pending.is_empty() || pending_dropped > 0 {
-            flush_batch(
-                &log_tx,
-                &mut pending,
-                &mut pending_dropped,
-                &mut total_dropped,
-            );
-        }
-        total_dropped
+        flush_batch(&log_tx, &mut pending, &batch_dropped);
     });
-
-    let runner = ProcessRunner::new();
-    let result = runner.run(proc_req, cancel, Some(raw_tx)).await;
-    let dropped = batcher_handle.await.unwrap_or(0);
-    (result, dropped)
+    let result = ProcessRunner::new()
+        .run_with_output_counter(proc_req, cancel, Some(raw_tx), None, dropped.clone())
+        .await;
+    batcher_handle.await.expect("build log batcher panicked");
+    (result, dropped.load(Ordering::Relaxed))
 }
 
 fn flush_batch(
     log_tx: &mpsc::Sender<BuildLogBatch>,
     pending: &mut Vec<BuildLogChunk>,
-    pending_dropped: &mut u64,
-    total_dropped: &mut u64,
+    dropped: &std::sync::atomic::AtomicU64,
 ) {
+    use std::sync::atomic::Ordering;
     let count = pending.len() as u64;
-    let chunks = std::mem::take(pending);
-    let dropped_to_report = *pending_dropped;
     let batch = BuildLogBatch {
-        chunks,
-        dropped_chunks: dropped_to_report,
+        chunks: std::mem::take(pending),
+        dropped_chunks: dropped.load(Ordering::Relaxed),
     };
-    match log_tx.try_send(batch) {
-        Ok(()) => {
-            *pending_dropped = 0;
-        }
-        Err(_) => {
-            *pending_dropped = pending_dropped.saturating_add(count);
-            *total_dropped = total_dropped.saturating_add(count);
-        }
+    if log_tx.try_send(batch).is_err() {
+        dropped.fetch_add(count, Ordering::Relaxed);
     }
 }
 
@@ -2732,12 +2737,12 @@ fn make_failure_outcome(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn make_cancelled_outcome(
+fn make_interrupted_outcome(
     request: &CmakeBuildRequest,
     build_dir: PathBuf,
     parallel_jobs: usize,
     configured_this_run: bool,
-    stage: BuildStage,
+    status: BuildStatus,
     started_wall_ms: u64,
     started_mono: Instant,
     command_line_display: String,
@@ -2765,79 +2770,7 @@ fn make_cancelled_outcome(
         build_dir,
         parallel_jobs,
         configured_this_run,
-        status: BuildStatus::Cancelled { stage },
-        started_at_ms: started_wall_ms,
-        finished_at_ms: current_unix_ms(),
-        duration_ms: started_mono.elapsed().as_millis() as u64,
-        command_line_display,
-        exit_code: None,
-        verified_elf: None,
-        artifact: None,
-        source_modified_during_build: false,
-        stdout_truncated: configure_result
-            .as_ref()
-            .is_some_and(|r| r.stdout_truncated)
-            || build_result.as_ref().is_some_and(|r| r.stdout_truncated),
-        stderr_truncated: configure_result
-            .as_ref()
-            .is_some_and(|r| r.stderr_truncated)
-            || build_result.as_ref().is_some_and(|r| r.stderr_truncated),
-        job_cleanup_error: build_result
-            .as_ref()
-            .and_then(|r| r.job_cleanup_error.clone())
-            .or_else(|| {
-                configure_result
-                    .as_ref()
-                    .and_then(|r| r.job_cleanup_error.clone())
-            }),
-    };
-    BuildRunOutcome {
-        summary,
-        file_api,
-        toolchain_verification: None,
-        configure_result,
-        build_result,
-        diagnostics: DiagnosticCollection::default(),
-        linker_overflows: Vec::new(),
-        dropped_log_chunks,
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn make_timeout_outcome(
-    request: &CmakeBuildRequest,
-    build_dir: PathBuf,
-    parallel_jobs: usize,
-    configured_this_run: bool,
-    stage: BuildStage,
-    started_wall_ms: u64,
-    started_mono: Instant,
-    command_line_display: String,
-    file_api: Option<CmakeFileApiSnapshot>,
-    configure_result: Option<ProcessResult>,
-    build_result: Option<ProcessResult>,
-    dropped_log_chunks: u64,
-) -> BuildRunOutcome {
-    let target_identity = Some(match &request.frontend {
-        super::BuildFrontend::EspIdf(_) => {
-            BuildTargetIdentity::for_esp_idf(&request.preset.name, request.target_name.as_deref())
-        }
-        super::BuildFrontend::Cmake(_) | super::BuildFrontend::CmakeManaged { .. } => {
-            BuildTargetIdentity::for_cmake(&request.preset.name, request.target_name.as_deref())
-        }
-    });
-    let summary = BuildRunSummary {
-        task_id: request.task_id,
-        workspace_id: request.workspace_id,
-        workspace_epoch: request.workspace_epoch,
-        action: request.action,
-        target_identity,
-        preset_name: request.preset.name.clone(),
-        target_name: request.target_name.clone(),
-        build_dir,
-        parallel_jobs,
-        configured_this_run,
-        status: BuildStatus::TimedOut { stage },
+        status,
         started_at_ms: started_wall_ms,
         finished_at_ms: current_unix_ms(),
         duration_ms: started_mono.elapsed().as_millis() as u64,
@@ -2876,12 +2809,160 @@ fn make_timeout_outcome(
 }
 
 #[cfg(test)]
+pub(crate) fn assert_interrupted_outcomes(
+    build: impl Fn(BuildStatus, ProcessResult) -> BuildRunOutcome,
+) {
+    let stage = BuildStage::Build;
+    for (status, exit) in [
+        (
+            BuildStatus::Cancelled { stage },
+            ProcessExitStatus::Cancelled,
+        ),
+        (BuildStatus::TimedOut { stage }, ProcessExitStatus::TimedOut),
+    ] {
+        let result = ProcessResult {
+            task_id: TaskId(1),
+            workspace_id: WorkspaceId(1),
+            workspace_epoch: WorkspaceEpoch(1),
+            executable: "tool".into(),
+            args: vec![],
+            working_directory: PathBuf::from("build"),
+            status: exit,
+            stdout: b"output".to_vec(),
+            stderr: vec![],
+            stdout_truncated: true,
+            stderr_truncated: true,
+            duration_ms: 1,
+            pid: None,
+            job_cleanup_error: Some("cleanup failure".into()),
+        };
+        let outcome = build(status.clone(), result);
+        assert_eq!(outcome.summary.status, status);
+        assert_eq!(outcome.dropped_log_chunks, 2);
+        assert!(outcome.summary.stdout_truncated && outcome.summary.stderr_truncated);
+        assert_eq!(
+            outcome.summary.job_cleanup_error.as_deref(),
+            Some("cleanup failure")
+        );
+        assert_eq!(outcome.build_result.unwrap().stdout, b"output");
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::cmake::inspect_cmake_workspace_readonly;
     use crate::tools::{ToolDiscoveryOptions, probe_toolchains};
     use pinara_core::{BoundedLogBuffer, LogBufferLimits, ToolKind, UserToolsConfig};
     use std::time::UNIX_EPOCH;
+
+    #[test]
+    fn interrupted_outcomes_preserve_log_and_cleanup_fields() {
+        let preset = CmakeConfigurePreset {
+            name: "test".into(),
+            display_name: None,
+            description: None,
+            hidden: false,
+            origin: pinara_core::CmakePresetOrigin::ProjectPresets,
+            source_file: "CMakePresets.json".into(),
+            inherits_chain: vec![],
+            generator: None,
+            binary_dir_raw: None,
+            binary_dir: None,
+            toolchain_file_raw: None,
+            toolchain_file: None,
+            cache_variables: Default::default(),
+            environment: Default::default(),
+            condition_status: pinara_core::CmakePresetConditionStatus::AlwaysEnabled,
+            issues: vec![],
+        };
+        let request = CmakeBuildRequest::new(
+            TaskId(1),
+            WorkspaceId(1),
+            WorkspaceEpoch(1),
+            BuildActionKind::Build,
+            PathBuf::from("cmake"),
+            PathBuf::from("."),
+            preset,
+        );
+        crate::cmake::build::assert_interrupted_outcomes(|status, result| {
+            make_interrupted_outcome(
+                &request,
+                "build".into(),
+                4,
+                true,
+                status,
+                0,
+                Instant::now(),
+                "tool".into(),
+                None,
+                None,
+                Some(result),
+                2,
+            )
+        });
+    }
+
+    #[tokio::test]
+    async fn build_log_cumulative_count_survives_stage_transition() {
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        let (tx, mut rx) = mpsc::channel(4);
+        let request = ProcessRequest::new(TaskId(1), PathBuf::from("unused"), PathBuf::from("."));
+        let (result, total) = run_process_with_batched_logs(
+            request,
+            BuildStage::Build,
+            Duration::from_millis(50),
+            cancel,
+            tx,
+            7,
+        )
+        .await;
+        assert!(matches!(result.status, ProcessExitStatus::Cancelled));
+        assert_eq!(total, 7);
+        assert_eq!(rx.recv().await.unwrap().dropped_chunks, 7);
+    }
+
+    #[tokio::test]
+    async fn build_log_counts_each_queue_loss_once() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let dropped = Arc::new(AtomicU64::new(0));
+        let (raw_tx, mut raw_rx) = mpsc::channel(1);
+        for line in [b"first\n".as_slice(), b"second\n".as_slice()] {
+            crate::process::drain_pipe_counted(
+                Some(line),
+                TaskId(1),
+                pinara_core::OutputStream::Stdout,
+                1024,
+                Some(raw_tx.clone()),
+                dropped.clone(),
+            )
+            .await;
+        }
+        assert_eq!(dropped.load(Ordering::Relaxed), 1);
+        let (tx, mut rx) = mpsc::channel(1);
+        tx.try_send(BuildLogBatch {
+            chunks: vec![],
+            dropped_chunks: 0,
+        })
+        .unwrap();
+        let mut pending = vec![BuildLogChunk {
+            stage: BuildStage::Build,
+            stream: BuildLogStream::Stdout,
+            text_lossy: raw_rx.try_recv().unwrap().text_lossy,
+            timestamp_ms: 0,
+        }];
+        flush_batch(&tx, &mut pending, &dropped);
+        assert_eq!(dropped.load(Ordering::Relaxed), 2);
+        rx.try_recv().unwrap();
+        flush_batch(&tx, &mut pending, &dropped);
+        let batch = rx.try_recv().unwrap();
+        assert_eq!(batch.dropped_chunks, 2);
+        let mut buffer = BoundedLogBuffer::default();
+        buffer.reconcile_channel_dropped(batch.dropped_chunks);
+        buffer.reconcile_channel_dropped(dropped.load(Ordering::Relaxed));
+        assert_eq!(buffer.channel_dropped_chunks(), 2);
+    }
 
     fn unique_b02_dir(tag: &str) -> PathBuf {
         let nanos = SystemTime::now()

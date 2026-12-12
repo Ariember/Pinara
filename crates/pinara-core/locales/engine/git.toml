@@ -274,6 +274,14 @@ en = "Removed remote '{name}'"
 zh = "已将「{pattern}」加入 {target}"
 en = "Added '{pattern}' to {target}"
 
+[invalid_ignore_pattern]
+zh = "忽略规则不能为空或包含换行符、空字符"
+en = "Ignore patterns must be nonempty and cannot contain line breaks or NUL"
+
+[rename_source_occupied]
+zh = "重命名前的路径「{path}」已被新文件占用，请先处理该文件"
+en = "The rename source '{path}' is occupied by a new file. Resolve that file first"
+
 [fetch_failed]
 zh = "获取远程更新失败：{detail}"
 en = "Failed to fetch remote updates: {detail}"

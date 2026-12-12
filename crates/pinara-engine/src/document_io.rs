@@ -86,30 +86,6 @@ pub async fn save_document_atomic(
 ) -> Result<SaveResult, PinaraError> {
     let encoded = encode_document_bytes(editor_text, encoding, line_ending)?;
 
-    if let Some(expected) = expected_fingerprint {
-        match tokio::fs::read(path).await {
-            Ok(current_bytes) => {
-                let current_fp = DiskFingerprint::from_bytes(&current_bytes);
-                if &current_fp != expected {
-                    return Err(PinaraError::ExternalFileModified {
-                        path: path.to_path_buf(),
-                    });
-                }
-            }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                return Err(PinaraError::ExternalFileModified {
-                    path: path.to_path_buf(),
-                });
-            }
-            Err(source) => {
-                return Err(PinaraError::FileIo {
-                    path: path.to_path_buf(),
-                    source,
-                });
-            }
-        }
-    }
-
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -124,13 +100,18 @@ pub async fn save_document_atomic(
         std::process::id()
     ));
 
+    let mut tmp_file = tokio::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&tmp_path)
+        .await
+        .map_err(|source| PinaraError::FileIo {
+            path: tmp_path.clone(),
+            source,
+        })?;
     let write_res: Result<(), std::io::Error> = async {
-        let mut tmp_file = tokio::fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&tmp_path)
-            .await?;
         tmp_file.write_all(&encoded).await?;
+        tmp_file.flush().await?;
         tmp_file.sync_all().await?;
         drop(tmp_file);
         Ok(())
@@ -145,21 +126,21 @@ pub async fn save_document_atomic(
         });
     }
 
-    let replace_res = {
-        let src = tmp_path.clone();
-        let dest = path.to_path_buf();
-        tokio::task::spawn_blocking(move || replace_file(&src, &dest))
-            .await
-            .map_err(|err| std::io::Error::other(err.to_string()))
-            .and_then(|inner| inner)
-    };
-
-    if let Err(source) = replace_res {
+    let src = tmp_path.clone();
+    let dest = path.to_path_buf();
+    let expected = expected_fingerprint.cloned();
+    let replace_res = tokio::task::spawn_blocking(move || {
+        replace_staged_document(&src, &dest, expected.as_ref())
+    })
+    .await
+    .map_err(|err| PinaraError::FileIo {
+        path: path.to_path_buf(),
+        source: std::io::Error::other(err),
+    })
+    .and_then(|result| result);
+    if let Err(err) = replace_res {
         let _ = tokio::fs::remove_file(&tmp_path).await;
-        return Err(PinaraError::FileIo {
-            path: path.to_path_buf(),
-            source,
-        });
+        return Err(err);
     }
 
     let normalized_path = crate::workspace::normalize_existing_path(path).await;
@@ -169,6 +150,32 @@ pub async fn save_document_atomic(
         fingerprint: DiskFingerprint::from_bytes(&encoded),
         disk_metadata,
     })
+}
+
+// Check after the temporary file is synced, without yielding between the check and replace.
+// External writers can still race the final OS call.
+fn replace_staged_document(
+    staged: &Path,
+    path: &Path,
+    expected: Option<&DiskFingerprint>,
+) -> Result<(), PinaraError> {
+    let io_error = |source| PinaraError::FileIo {
+        path: path.to_owned(),
+        source,
+    };
+    if let Some(expected) = expected {
+        let matches = match std::fs::read(path) {
+            Ok(bytes) => DiskFingerprint::from_bytes(&bytes) == *expected,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => false,
+            Err(err) => return Err(io_error(err)),
+        };
+        if !matches {
+            return Err(PinaraError::ExternalFileModified {
+                path: path.to_owned(),
+            });
+        }
+    }
+    replace_file(staged, path).map_err(io_error)
 }
 
 /// Backward-compatible wrapper returning only the new `DiskFingerprint`.
@@ -190,6 +197,33 @@ pub async fn save_utf8_document_atomic(
     .map(|res| res.fingerprint)
 }
 
+/// Resolve the destination before reserving it in the tab strip. New files inherit
+/// the canonical directory, including when reached through a junction.
+pub async fn resolve_save_target(path: &Path) -> Result<PathBuf, PinaraError> {
+    let io_error = |source| PinaraError::FileIo {
+        path: path.to_owned(),
+        source,
+    };
+    let resolved = match tokio::fs::canonicalize(path).await {
+        Ok(path) => path,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            let Some(name) = path.file_name() else {
+                return Err(io_error(err));
+            };
+            let parent = path
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
+            tokio::fs::canonicalize(parent)
+                .await
+                .map_err(io_error)?
+                .join(name)
+        }
+        Err(err) => return Err(io_error(err)),
+    };
+    Ok(pinara_core::strip_windows_verbatim_prefix(&resolved))
+}
+
 /// Atomically saves a document to `target_path` (Save As), preserving strict lossless encoding
 /// and line-ending checks.
 ///
@@ -204,11 +238,7 @@ pub async fn save_document_as_atomic(
     line_ending: LineEnding,
 ) -> Result<SaveResult, PinaraError> {
     let norm_current = crate::workspace::normalize_existing_path(current_path).await;
-    let norm_target = if tokio::fs::try_exists(target_path).await.unwrap_or(false) {
-        crate::workspace::normalize_existing_path(target_path).await
-    } else {
-        target_path.to_path_buf()
-    };
+    let norm_target = resolve_save_target(target_path).await?;
 
     let same_file = FilePathKey::from_path(&norm_current) == FilePathKey::from_path(&norm_target);
     let expected = if same_file {
@@ -252,6 +282,23 @@ mod tests {
             .filter_map(Result::ok)
             .filter(|e| e.file_name().to_string_lossy().contains(".pinara-tmp-"))
             .count()
+    }
+
+    #[test]
+    fn external_edit_after_staging_prevents_replacement() {
+        let dir = unique_test_dir("late-edit");
+        let file = dir.join("main.c");
+        let staged = dir.join("staged");
+        std::fs::write(&file, "old").unwrap();
+        let expected = DiskFingerprint::from_bytes(b"old");
+        std::fs::write(&staged, "editor").unwrap();
+        std::fs::write(&file, "external").unwrap();
+        assert!(matches!(
+            replace_staged_document(&staged, &file, Some(&expected)),
+            Err(PinaraError::ExternalFileModified { .. })
+        ));
+        assert_eq!(std::fs::read(&file).unwrap(), b"external");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test]

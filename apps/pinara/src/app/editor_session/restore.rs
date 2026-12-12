@@ -36,7 +36,7 @@ pub(super) struct PendingOpen {
 
 impl PinaraWorkbench {
     pub(super) fn editor_session_guard(&self, cx: &App) -> Guard {
-        let mut pending = self.pending_opens.iter().cloned().collect::<Vec<_>>();
+        let mut pending = self.pending_opens.keys().cloned().collect::<Vec<_>>();
         pending.sort();
         Guard {
             active: self.tab_strip.active_id(),
@@ -72,7 +72,7 @@ impl PinaraWorkbench {
                 pending.accepted
                     && !self
                         .pending_opens
-                        .contains(&FilePathKey::from_path(&pending.tab.path))
+                        .contains_key(&FilePathKey::from_path(&pending.tab.path))
             })
         {
             // A completed load without a matching tab failed in the ordinary document-open path.

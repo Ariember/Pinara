@@ -83,7 +83,7 @@ use pinara_engine::{
         preview_minimal_presets, resolve_presets_and_build_dir_for_toolchain,
         suggest_minimal_preset_spec, write_minimal_presets_atomic,
     },
-    document_io::{load_document, save_document_as_atomic, save_document_atomic},
+    document_io::{load_document, resolve_save_target, save_document_atomic},
     format::{
         DEFAULT_MANUAL_FORMAT_TIMEOUT, DEFAULT_SAVE_FORMAT_TIMEOUT, format_document_text,
         format_selection_text, probe_all_formatters_async,
@@ -343,7 +343,8 @@ pub struct PinaraWorkbench {
     pub(crate) tabs: HashMap<DocumentId, OpenTab>,
     tab_scroll_handle: ScrollHandle,
     panes: panes::EditorPanes,
-    pending_opens: HashSet<FilePathKey>,
+    pending_opens: HashMap<FilePathKey, PathBuf>,
+    save_as_targets: HashSet<FilePathKey>,
     pending_close: Option<PendingCloseAction>,
     document_banner: Option<DocumentBanner>,
     last_closed_path: Option<PathBuf>,
@@ -684,7 +685,8 @@ impl PinaraWorkbench {
             tabs: HashMap::new(),
             tab_scroll_handle: ScrollHandle::new(),
             panes: panes::EditorPanes::default(),
-            pending_opens: HashSet::new(),
+            pending_opens: HashMap::new(),
+            save_as_targets: HashSet::new(),
             pending_close: None,
             document_banner: None,
             last_closed_path: None,
@@ -1922,7 +1924,11 @@ impl PinaraWorkbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.tree_path_is_mutating(&path) {
+        if self.tree_path_is_mutating(&path)
+            || self
+                .save_as_targets
+                .contains(&FilePathKey::from_path(&path))
+        {
             self.complete_pane_preview(&path, None, window, cx);
             if self
                 .build_panel
@@ -1949,12 +1955,12 @@ impl PinaraWorkbench {
                 return;
             }
             let raw_key = FilePathKey::from_path(&path);
-            if self.pending_opens.contains(&raw_key) {
+            if self.pending_opens.contains_key(&raw_key) {
                 // An explicit navigation may re-request a superseded tree preview.
                 self.discard_stale_pane_preview(&path);
                 return;
             }
-            self.pending_opens.insert(raw_key);
+            self.pending_opens.insert(raw_key, path.clone());
         }
 
         let doc_id = reload_target.unwrap_or_else(|| {
@@ -2115,6 +2121,14 @@ impl PinaraWorkbench {
                             return;
                         }
 
+                        if this.save_as_targets.contains(&loaded.meta.path_key) {
+                            this.complete_pane_preview(&original_path, None, window, cx);
+                            this.status_notice =
+                                pinara_core::tr!("workbench.interaction.status_wait_for_file_ops")
+                                    .to_string();
+                            cx.notify();
+                            return;
+                        }
                         // Canonicalized path deduplication (handles relative vs absolute / Windows casing)
                         if let Some(existing_id) = this.tab_strip.find_by_path(&path_ref) {
                             this.complete_pane_preview(&original_path, None, window, cx);
@@ -2853,9 +2867,140 @@ impl PinaraWorkbench {
         SaveStart::Started
     }
 
+    fn save_as_target_available(&mut self, doc_id: DocumentId, path: &Path) -> bool {
+        let key = FilePathKey::from_path(path);
+        if self.tree_path_is_mutating(path)
+            || self.tabs.get(&doc_id).is_some_and(|tab| {
+                !tab.meta.is_untitled && self.tree_path_is_mutating(&tab.meta.path)
+            })
+        {
+            self.status_notice =
+                pinara_core::tr!("workbench.interaction.status_save_as_blocked_path_mutating")
+                    .to_string();
+        } else if let Some(conflict_id) = self.tab_strip.find_by_path(path)
+            && conflict_id != doc_id
+        {
+            let err = PinaraError::PathAlreadyOpenInAnotherTab {
+                path: path.to_owned(),
+                existing_doc_id: conflict_id.0,
+            };
+            self.status_notice =
+                pinara_core::tr!("workbench.interaction.status_save_as_failed", err = &err);
+            self.push_log(pinara_core::tr!(
+                "workbench.interaction.log_error_message",
+                msg = &err
+            ));
+        } else if self.pending_opens.contains_key(&key) || self.save_as_targets.contains(&key) {
+            self.status_notice =
+                pinara_core::tr!("workbench.interaction.status_wait_for_file_ops").to_string();
+        } else {
+            return true;
+        }
+        false
+    }
+
     /// Saves `doc_id` atomically to `options.target_path` (Save As), preserving stable `DocumentId`
     /// and undo history while updating tab path, disambiguation, and syntax highlighting.
-    pub fn save_document_as(
+    fn save_document_as(
+        &mut self,
+        doc_id: DocumentId,
+        options: SaveAsOptions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> SaveStart {
+        if !self.save_as_target_available(doc_id, &options.target_path)
+            || !self.tabs.contains_key(&doc_id)
+            || self.tabs[&doc_id].is_saving
+        {
+            self.cancel_save_as_close(options.close_after_save);
+            cx.notify();
+            return SaveStart::Blocked;
+        }
+        let tab = self.tabs.get_mut(&doc_id).unwrap();
+        tab.is_saving = true;
+        tab.pending_reload = None;
+        let path = options.target_path.clone();
+        let pending = self.pending_opens.clone();
+        let resolve = self.runtime.handle().spawn(async move {
+            let target = resolve_save_target(&path).await?;
+            let key = FilePathKey::from_path(&target);
+            for (raw, path) in pending {
+                if FilePathKey::from_path(
+                    &pinara_engine::workspace::normalize_existing_path(&path).await,
+                ) == key
+                {
+                    return Ok::<_, PinaraError>((target, Some(raw)));
+                }
+            }
+            Ok((target, None))
+        });
+        let io_id = self.alloc_io_task_id();
+        let task = cx.spawn_in(window, async move |this, window| {
+            let resolved = resolve.await;
+            let _ = this.update_in(window, |this, window, cx| {
+                this.io_tasks.remove(&io_id);
+                let Some(tab) = this.tabs.get_mut(&doc_id) else {
+                    return;
+                };
+                tab.is_saving = false;
+                match resolved {
+                    Ok(Ok((target, pending))) => {
+                        if tab.editor.is_composing(cx) {
+                            this.status_notice = pinara_core::tr!(
+                                "workbench.interaction.status_save_as_blocked_ime"
+                            )
+                            .to_string();
+                        } else if pending.is_some_and(|key| this.pending_opens.contains_key(&key)) {
+                            this.status_notice =
+                                pinara_core::tr!("workbench.interaction.status_wait_for_file_ops")
+                                    .to_string();
+                        } else if this.save_as_target_available(doc_id, &target) {
+                            this.write_resolved_save_as(
+                                doc_id,
+                                SaveAsOptions {
+                                    target_path: target,
+                                    ..options
+                                },
+                                window,
+                                cx,
+                            );
+                            return;
+                        }
+                    }
+                    Ok(Err(err)) => {
+                        this.status_notice = pinara_core::tr!(
+                            "workbench.interaction.status_save_as_failed",
+                            err = &err
+                        );
+                        this.push_log(pinara_core::tr!(
+                            "workbench.interaction.log_save_as_failed",
+                            err = &err
+                        ));
+                    }
+                    Err(_) => {
+                        this.status_notice =
+                            pinara_core::tr!("workbench.workflow.err_save_channel_closed")
+                                .to_string();
+                    }
+                }
+                this.cancel_save_as_close(options.close_after_save);
+                this.on_document_save_settled_for_build(doc_id, true, window, cx);
+                cx.notify();
+            });
+        });
+        self.io_tasks.insert(io_id, task);
+        cx.notify();
+        SaveStart::Started
+    }
+
+    fn cancel_save_as_close(&mut self, close_after_save: bool) {
+        if close_after_save || self.pending_window_close_after_saves {
+            self.pending_window_close_after_saves = false;
+            self.pending_save_as_queue.clear();
+        }
+    }
+
+    fn write_resolved_save_as(
         &mut self,
         doc_id: DocumentId,
         options: SaveAsOptions,
@@ -2868,54 +3013,17 @@ impl PinaraWorkbench {
             line_ending: target_line_ending,
             close_after_save,
         } = options;
-        if self.tree_path_is_mutating(&target_path)
-            || self.tabs.get(&doc_id).is_some_and(|tab| {
-                !tab.meta.is_untitled && self.tree_path_is_mutating(&tab.meta.path)
-            })
-        {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_save_as_blocked_path_mutating")
-                    .to_string();
-            cx.notify();
-            return;
-        }
-        if let Some(conflict_id) = self.tab_strip.find_by_path(&target_path)
-            && conflict_id != doc_id
-        {
-            let err = PinaraError::PathAlreadyOpenInAnotherTab {
-                path: target_path,
-                existing_doc_id: conflict_id.0,
-            };
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_save_as_failed", err = &err);
-            self.push_log(pinara_core::tr!(
-                "workbench.interaction.log_error_message",
-                msg = &err
-            ));
-            cx.notify();
-            return;
-        }
-
-        let Some(tab) = self.tabs.get_mut(&doc_id) else {
-            return;
-        };
-        if tab.is_saving {
-            return;
-        }
-        if tab.editor.is_composing(cx) {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_save_as_blocked_ime").to_string();
-            cx.notify();
-            return;
-        }
+        let target_key = FilePathKey::from_path(&target_path);
+        self.save_as_targets.insert(target_key.clone());
+        let tab = self.tabs.get_mut(&doc_id).expect("checked save target");
 
         let (snapshot, save_version) =
             Self::normalized_save_snapshot(tab, &self.settings_ui.config, window, cx);
         let was_untitled = tab.meta.is_untitled;
-        let current_path = tab.meta.path.clone();
         let encoding = target_encoding.unwrap_or(tab.meta.encoding);
         let line_ending = target_line_ending.unwrap_or(tab.meta.line_ending);
-        let expected_fp = (!was_untitled).then(|| tab.meta.disk_fingerprint.clone());
+        let expected_fp = (!was_untitled && target_key == tab.meta.path_key)
+            .then(|| tab.meta.disk_fingerprint.clone());
         tab.is_saving = true;
         tab.pending_reload = None;
 
@@ -2944,9 +3052,8 @@ impl PinaraWorkbench {
         let (tx, rx) = tokio::sync::oneshot::channel();
         let req_target = target_path.clone();
         handle.spawn(async move {
-            let res = save_document_as_atomic(
+            let res = save_document_atomic(
                 &req_target,
-                &current_path,
                 expected_fp.as_ref(),
                 &snapshot,
                 encoding,
@@ -2971,6 +3078,7 @@ impl PinaraWorkbench {
             let Ok((saved_doc_id, saved_version, req_target, enc, eol, result)) = rx.await else {
                 let _ = this.update_in(window, |this, window, cx| {
                     this.io_tasks.remove(&io_id);
+                    this.save_as_targets.remove(&target_key);
                     if let Some(tab) = this.tabs.get_mut(&doc_id) {
                         tab.is_saving = false;
                     }
@@ -2986,6 +3094,7 @@ impl PinaraWorkbench {
             };
             let _ = this.update_in(window, |this, window, cx| {
                 this.io_tasks.remove(&io_id);
+                this.save_as_targets.remove(&target_key);
                 let mut should_close = false;
                 let mut should_refresh_workspace = false;
                 let mut old_path_to_cleanup: Option<PathBuf> = None;
@@ -2995,6 +3104,15 @@ impl PinaraWorkbench {
 
                 if let Some(tab) = this.tabs.get_mut(&saved_doc_id) {
                     tab.is_saving = false;
+                    let result = result.and_then(|saved| {
+                        this.tab_strip
+                            .update_path(saved_doc_id, saved.path.clone())
+                            .map_err(|existing| PinaraError::PathAlreadyOpenInAnotherTab {
+                                path: saved.path.clone(),
+                                existing_doc_id: existing.0,
+                            })?;
+                        Ok(saved)
+                    });
                     match result {
                         Ok(save_res) => {
                             let was_untitled = tab.meta.is_untitled;
@@ -3022,7 +3140,6 @@ impl PinaraWorkbench {
                                 old_path_to_cleanup = Some(prev_path);
                                 new_path_to_watch = Some((new_path.clone(), new_fp));
                             }
-                            let _ = this.tab_strip.update_path(saved_doc_id, new_path.clone());
                             this.tab_strip.set_dirty(saved_doc_id, tab.meta.is_dirty());
                             tab.editor.set_language_from_path(Some(&new_path), cx);
                             this.document_banner = None;
@@ -3344,10 +3461,7 @@ impl PinaraWorkbench {
                         );
                         this.pump_pending_save_as_queue(window, cx);
                     } else {
-                        if close_after_save || this.pending_window_close_after_saves {
-                            this.pending_window_close_after_saves = false;
-                            this.pending_save_as_queue.clear();
-                        }
+                        this.cancel_save_as_close(close_after_save);
                         this.status_notice =
                             pinara_core::tr!("workbench.interaction.status_save_cancelled")
                                 .to_string();
@@ -8428,6 +8542,7 @@ impl PinaraWorkbench {
         let (banner_preset, banner_target, active_build_dir) = self.active_build_banner_labels();
 
         self.build_panel.build_epoch = self.build_panel.build_epoch.saturating_add(1);
+        self.build_panel.log_buffer.begin_build();
         let build_epoch = self.build_panel.build_epoch;
         let ws_epoch = self.workspace_epoch;
         let task_id = TaskId(self.next_task_id);
@@ -8500,7 +8615,7 @@ impl PinaraWorkbench {
                     if batch.dropped_chunks > 0 {
                         this.build_panel
                             .log_buffer
-                            .record_channel_dropped(batch.dropped_chunks);
+                            .reconcile_channel_dropped(batch.dropped_chunks);
                     }
                     for chunk in batch.chunks {
                         if chunk.stream == BuildLogStream::System {
@@ -8573,7 +8688,7 @@ impl PinaraWorkbench {
                             if outcome.dropped_log_chunks > 0 {
                                 this.build_panel
                                     .log_buffer
-                                    .record_channel_dropped(outcome.dropped_log_chunks);
+                                    .reconcile_channel_dropped(outcome.dropped_log_chunks);
                             }
 
                             outcome.summary.source_modified_during_build |= this
@@ -14788,9 +14903,18 @@ mod tests {
 
     #[gpui_kit::test]
     fn format_on_save_finishes_for_both_tabs(cx: &mut TestAppContext) {
+        assert_format_on_save_fixture(cx, "uppercase");
+    }
+
+    #[gpui_kit::test]
+    fn format_on_save_silent_formatter_preserves_editor_and_file(cx: &mut TestAppContext) {
+        assert_format_on_save_fixture(cx, "silent");
+    }
+
+    fn assert_format_on_save_fixture(cx: &mut TestAppContext, mode: &str) {
         cx.background_executor.allow_parking();
         let dir = unique_test_dir("concurrent-format-saves");
-        let paths = [dir.join("one.txt"), dir.join("two.txt")];
+        let paths = [dir.join("one.c"), dir.join("two.c")];
         for path in &paths {
             std::fs::write(path, "original\n").unwrap();
         }
@@ -14822,28 +14946,60 @@ mod tests {
             workbench.update(cx, |wb, cx| {
                 for path in &paths {
                     let id = wb.tab_strip.find_by_path(path).unwrap();
-                    wb.tabs[&id].editor.entity().update(cx, |state, cx| {
-                        state.replace_text_in_range(None, "saved ", window, cx);
-                    });
+                    wb.tabs[&id].editor.apply_formatted_text(
+                        format!("saved {}\n", path.file_stem().unwrap().to_str().unwrap()),
+                        window,
+                        cx,
+                    );
                 }
             });
         });
         VisualTestContext::update(vcx, |window, cx| {
             workbench.update(cx, |wb, cx| {
                 wb.settings_ui.config.format_on_save = true;
+                let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/format");
+                #[cfg(windows)]
+                let command = format!(
+                    r#"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{}" {mode}"#,
+                    fixtures.join("formatter.ps1").display(),
+                );
+                #[cfg(not(windows))]
+                let command = format!(
+                    r#"/bin/sh "{}" {mode}"#,
+                    fixtures.join("formatter.sh").display(),
+                );
+                wb.settings_ui
+                    .config
+                    .format_commands
+                    .insert("c".into(), command);
                 for path in &paths {
-                    wb.activate_tab(wb.tab_strip.find_by_path(path).unwrap(), window, cx);
+                    let id = wb.tab_strip.find_by_path(path).unwrap();
+                    wb.activate_tab(id, window, cx);
                     wb.save_current(window, cx);
+                    assert!(wb.format_tasks.contains_key(&id));
                 }
             });
         });
         pump_until(vcx, 200, |vcx| {
             workbench.read_with(vcx, |wb, _| {
-                wb.tabs.values().all(|tab| !tab.meta.is_dirty())
+                wb.format_tasks.is_empty() && wb.tabs.values().all(|tab| !tab.meta.is_dirty())
             })
         });
         for path in &paths {
-            assert!(std::fs::read_to_string(path).unwrap().contains("saved "));
+            let input = format!("saved {}\n", path.file_stem().unwrap().to_str().unwrap());
+            let expected = if mode == "uppercase" {
+                input.to_uppercase()
+            } else {
+                input
+            };
+            assert_eq!(std::fs::read_to_string(path).unwrap(), expected);
+            workbench.read_with(vcx, |wb, cx| {
+                let id = wb.tab_strip.find_by_path(path).unwrap();
+                assert_eq!(
+                    wb.tabs[&id].editor.entity().read(cx).text().to_string(),
+                    expected
+                );
+            });
         }
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -16458,6 +16614,99 @@ mod tests {
         assert!(recreated.contains("local unsaved edit\r\n"));
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[gpui_kit::test]
+    fn save_as_refuses_open_alias_and_pending_open_then_allows_retry(cx: &mut TestAppContext) {
+        cx.background_executor.allow_parking();
+        let (dir, path) = unique_test_c_file("save-as-conflict");
+        let original = std::fs::read(&path).unwrap();
+        let pending = dir.join("pending.c");
+        std::fs::write(&pending, "pending").unwrap();
+        let alias = dir.join("sub");
+        std::fs::create_dir(&alias).unwrap();
+        let (wb, vcx) = cx.add_window_view(|window, cx| {
+            gpui_kit::init(cx);
+            PinaraWorkbench::new_with_config(
+                EngineRuntime::new().unwrap(),
+                Some(dir.clone()),
+                Some(path.clone()),
+                WorkbenchConfig {
+                    auto_probe_tools_on_startup: false,
+                    ..test_config(&dir)
+                },
+                window,
+                cx,
+            )
+        });
+        pump_until(vcx, 200, |cx| {
+            wb.read_with(cx, |wb, _| wb.open_tab_count() == 1)
+        });
+        let id = VisualTestContext::update(vcx, |window, cx| {
+            wb.update(cx, |wb, cx| {
+                let id = wb.new_untitled_tab(window, cx);
+                wb.tabs[&id].editor.entity().update(cx, |state, cx| {
+                    state.replace_text_in_range(None, "unsaved", window, cx);
+                });
+                id
+            })
+        });
+        let options = |target_path, close_after_save| SaveAsOptions {
+            target_path,
+            encoding: None,
+            line_ending: None,
+            close_after_save,
+        };
+        let saved = dir.join("saved.c");
+        for target in [
+            path.clone(),
+            alias.join("..").join(path.file_name().unwrap()),
+            pending.clone(),
+        ] {
+            VisualTestContext::update(vcx, |window, cx| {
+                wb.update(cx, |wb, cx| {
+                    let pending_alias = alias.join("../pending.c");
+                    wb.pending_opens
+                        .insert(FilePathKey::from_path(&pending_alias), pending_alias);
+                    wb.pending_window_close_after_saves = true;
+                    let result = wb.save_document_as(id, options(target.clone(), true), window, cx);
+                    if target == path {
+                        assert!(matches!(result, SaveStart::Blocked));
+                    }
+                });
+            });
+            pump_until(vcx, 200, |cx| {
+                wb.read_with(cx, |wb, _| !wb.tabs[&id].is_saving)
+            });
+            wb.read_with(vcx, |wb, cx| {
+                assert!(wb.tabs[&id].meta.is_untitled && wb.tabs[&id].meta.is_dirty());
+                assert_eq!(wb.tabs[&id].editor.snapshot_text(cx), "unsaved");
+                assert!(!wb.pending_window_close_after_saves);
+                assert!(wb.save_as_targets.is_empty());
+            });
+            assert_eq!(std::fs::read(&path).unwrap(), original);
+            assert_eq!(std::fs::read(&pending).unwrap(), b"pending");
+        }
+        VisualTestContext::update(vcx, |window, cx| {
+            wb.update(cx, |wb, cx| {
+                wb.pending_opens.clear();
+                wb.save_document_as(id, options(saved.clone(), false), window, cx);
+            });
+        });
+        pump_until(vcx, 200, |cx| {
+            wb.read_with(cx, |wb, _| !wb.tabs[&id].is_saving)
+        });
+        wb.read_with(vcx, |wb, _| {
+            assert_eq!(wb.open_tab_count(), 2);
+            assert_eq!(wb.tab_strip.find_by_path(&wb.tabs[&id].meta.path), Some(id));
+            assert!(!wb.tabs[&id].meta.is_untitled);
+            assert!(wb.save_as_targets.is_empty());
+        });
+        assert_eq!(
+            std::fs::read_to_string(saved).unwrap().trim_end(),
+            "unsaved"
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[gpui_kit::test]
