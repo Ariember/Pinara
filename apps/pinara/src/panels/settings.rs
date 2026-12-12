@@ -321,6 +321,7 @@ pub enum SettingItem {
     BuildParallelJobs,
     BuildAutoScroll,
     BuildErrorsOnly,
+    BuildFlashSuccess,
     OpenCmakeProjectEntry,
 
     // Language Services
@@ -445,6 +446,7 @@ impl SettingItem {
         Self::BuildParallelJobs,
         Self::BuildAutoScroll,
         Self::BuildErrorsOnly,
+        Self::BuildFlashSuccess,
         Self::OpenCmakeProjectEntry,
         Self::LspAutoStart,
         Self::LspStatusSummary,
@@ -566,6 +568,7 @@ impl SettingItem {
             | Self::BuildParallelJobs
             | Self::BuildAutoScroll
             | Self::BuildErrorsOnly
+            | Self::BuildFlashSuccess
             | Self::OpenCmakeProjectEntry => SettingsPage::Build,
             Self::LspAutoStart | Self::LspStatusSummary | Self::LspActions => {
                 SettingsPage::LanguageServices
@@ -687,7 +690,7 @@ impl SettingItem {
             Self::UnsavedFilesPolicy | Self::BuildParallelJobs => {
                 tr!("settings.general.group_build_behavior")
             }
-            Self::BuildAutoScroll | Self::BuildErrorsOnly => {
+            Self::BuildAutoScroll | Self::BuildErrorsOnly | Self::BuildFlashSuccess => {
                 tr!("settings.general.group_build_output")
             }
             Self::OpenCmakeProjectEntry => tr!("settings.general.group_cmake_project"),
@@ -826,6 +829,7 @@ impl SettingItem {
             Self::BuildParallelJobs => tr!("settings.general.item_build_parallel_jobs_label"),
             Self::BuildAutoScroll => tr!("settings.general.item_build_auto_scroll_label"),
             Self::BuildErrorsOnly => tr!("settings.general.item_build_errors_only_label"),
+            Self::BuildFlashSuccess => tr!("settings.general.item_build_flash_success_label"),
             Self::OpenCmakeProjectEntry => tr!("settings.general.item_open_cmake_project_label"),
             Self::LspAutoStart => tr!("settings.general.item_lsp_auto_start_label"),
             Self::LspStatusSummary => tr!("settings.general.item_lsp_status_summary_label"),
@@ -983,6 +987,7 @@ impl SettingItem {
             Self::BuildParallelJobs => Some(tr!("settings.general.item_build_parallel_jobs_desc")),
             Self::BuildAutoScroll => Some(tr!("settings.general.item_build_auto_scroll_desc")),
             Self::BuildErrorsOnly => Some(tr!("settings.general.item_build_errors_only_desc")),
+            Self::BuildFlashSuccess => Some(tr!("settings.general.item_build_flash_success_desc")),
             Self::OpenCmakeProjectEntry => {
                 Some(tr!("settings.general.item_open_cmake_project_desc"))
             }
@@ -2704,6 +2709,7 @@ fn render_item_row(
                 cx,
             )
         }
+        SettingItem::BuildFlashSuccess => toggle!(show_build_flash_success),
         SettingItem::BuildAutoScroll => {
             let reset = (cfg.build_auto_scroll != defaults.build_auto_scroll).then(|| {
                 render_reset_link("reset-build-auto-scroll", cx, |this, window, cx| {
@@ -4804,6 +4810,7 @@ fn render_build_page(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) ->
             vec![
                 render_item_row(SettingItem::BuildAutoScroll, wb, cx),
                 render_item_row(SettingItem::BuildErrorsOnly, wb, cx),
+                render_item_row(SettingItem::BuildFlashSuccess, wb, cx),
             ],
             cx,
         ),

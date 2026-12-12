@@ -1112,6 +1112,7 @@ impl PinaraWorkbench {
         let build_epoch = self.build_panel.build_epoch;
         let cancel = CancelToken::new();
         self.build_panel.active_cancel = Some(cancel.clone());
+        self.success_notice = None;
         self.build_panel.running = true;
         self.build_panel.started_at_ms = current_unix_ms();
         let initial_input_version = self.current_workspace_input_version();
@@ -1171,7 +1172,7 @@ impl PinaraWorkbench {
                 }
                 let summary = outcome.summary;
                 let finished_task_id = summary.task_id;
-                this.build_panel.last_run = Some(summary);
+                this.record_build_result(summary, cx);
                 this.apply_build_diagnostics(outcome.diagnostics, cx);
                 this.on_workflow_build_finished(Some(run_id), finished_task_id, window, cx);
                 this.drain_deferred_cubemx_regeneration(window, cx);

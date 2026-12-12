@@ -54,6 +54,47 @@ fn edit(workbench: &Entity<PinaraWorkbench>, vcx: &mut VisualTestContext, text: 
 }
 
 #[gpui_kit::test]
+fn build_flash_success_notice_restarts_and_respects_settings(cx: &mut TestAppContext) {
+    let dir = unique_test_dir("success-notice");
+    let (workbench, vcx) = editor_window(cx, &dir, None);
+    vcx.update(|window, cx| {
+        workbench.update(cx, |wb, cx| wb.show_success_notice("first".into(), cx));
+        window.render_frame(cx);
+        let notice = window.find("build-flash-success");
+        assert_eq!(notice.label(), Some("first"));
+        assert!(notice.visible());
+        let viewport = window.viewport_size();
+        assert!(notice.bounds().center().x > viewport.width / 2.);
+        assert!(notice.bounds().center().y > viewport.height / 2.);
+    });
+    vcx.executor().advance_clock(Duration::from_secs(1));
+    workbench.update(vcx, |wb, cx| wb.show_success_notice("second".into(), cx));
+    vcx.executor().advance_clock(Duration::from_millis(1999));
+    vcx.run_until_parked();
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find("build-flash-success").label(), Some("second"));
+    });
+    vcx.executor().advance_clock(Duration::from_millis(1));
+    vcx.run_until_parked();
+    vcx.update(|window, cx| {
+        workbench.update(cx, |wb, cx| {
+            assert!(wb.success_notice.is_none());
+            wb.show_success_notice("third".into(), cx);
+            wb.update_app_settings(|s| s.show_build_flash_success = false, window, cx);
+            assert!(wb.success_notice.is_none());
+            wb.show_success_notice("disabled".into(), cx);
+            assert!(wb.success_notice.is_none());
+        });
+    });
+    pump_until(vcx, 200, |vcx| {
+        workbench.read_with(vcx, |wb, _| !wb.settings_ui.saving)
+    });
+    let saved = std::fs::read_to_string(dir.join("config/settings.toml")).unwrap();
+    assert!(saved.contains("show_build_flash_success = false"));
+}
+
+#[gpui_kit::test]
 fn delayed_save_waits_for_the_last_edit_and_preserves_crlf(cx: &mut TestAppContext) {
     let (dir, path) = unique_test_c_file("delayed-save");
     let original = std::fs::read(&path).unwrap();

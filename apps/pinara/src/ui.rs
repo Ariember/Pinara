@@ -679,6 +679,7 @@ pub fn vdivider(cx: &App) -> AnyElement {
 
 #[derive(Clone, Copy)]
 pub enum BannerTone {
+    Success,
     Warning,
     Danger,
 }
@@ -699,6 +700,7 @@ pub fn banner(
 ) -> AnyElement {
     let theme = cx.theme();
     let tone_color = match tone {
+        BannerTone::Success => theme.success,
         BannerTone::Warning => theme.warning,
         BannerTone::Danger => theme.danger,
     };
@@ -732,7 +734,7 @@ pub fn banner(
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .gap_2()
+                .when(!matches!(tone, BannerTone::Success), |col| col.gap_2())
                 .child(div().text_xs().child(message.into()))
                 .child(
                     h_flex()

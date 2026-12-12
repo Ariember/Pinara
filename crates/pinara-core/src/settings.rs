@@ -351,6 +351,7 @@ pub struct AppSettings {
     pub build_parallel_jobs: usize,
     pub build_auto_scroll: bool,
     pub build_errors_only: bool,
+    pub show_build_flash_success: bool,
 
     // Language Services & Optional Modules (语言服务器 / 模块)
     pub lsp_auto_start: bool,
@@ -486,6 +487,7 @@ impl Default for AppSettings {
             build_parallel_jobs: 0,
             build_auto_scroll: true,
             build_errors_only: false,
+            show_build_flash_success: true,
             lsp_auto_start: true,
             lsp_module_enabled: true,
             embedded_module_enabled: true,

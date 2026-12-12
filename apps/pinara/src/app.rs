@@ -403,6 +403,7 @@ pub struct PinaraWorkbench {
     pub(crate) io_tasks: HashMap<u64, Task<()>>,
     next_task_id: u64,
     pub(crate) status_notice: String,
+    success_notice: Option<(String, Task<()>)>,
     process_state: ProcessUiState,
     active_cancel: Option<CancelToken>,
     pub(crate) output_lines: BackgroundLogBuffer,
@@ -717,6 +718,7 @@ impl PinaraWorkbench {
             io_tasks: HashMap::new(),
             next_task_id: 1,
             status_notice: String::new(),
+            success_notice: None,
             process_state: ProcessUiState::Idle,
             active_cancel: None,
             output_lines: BackgroundLogBuffer::with_capacity(MAX_LOG_LINES),
@@ -856,6 +858,7 @@ impl PinaraWorkbench {
         self.results_tab = None;
         self.new_entry = None;
         self.build_panel.reset_for_workspace();
+        self.success_notice = None;
         self.flash_panel = flash::FlashPanel::default();
         self.debug_panel = debug::DebugPanel::default();
         self.serial_panel.reset_for_workspace();
@@ -4793,6 +4796,9 @@ impl PinaraWorkbench {
         self.build_panel.parallel_jobs = cfg.effective_build_parallel_jobs(logical_cpus);
         self.build_panel.auto_scroll = cfg.build_auto_scroll;
         self.build_panel.errors_only_filter = cfg.build_errors_only;
+        if !cfg.show_build_flash_success {
+            self.success_notice = None;
+        }
         self.sync_tree_state(cx);
     }
 
@@ -8407,6 +8413,7 @@ impl PinaraWorkbench {
 
         let cancel = CancelToken::new();
         self.build_panel.active_cancel = Some(cancel.clone());
+        self.success_notice = None;
         self.build_panel.running = true;
         self.build_panel.started_at_ms = current_unix_ms();
         let initial_input_version = self.current_workspace_input_version();
@@ -8587,10 +8594,6 @@ impl PinaraWorkbench {
                             let summary = outcome.summary;
                             match &summary.status {
                                 BuildStatus::Succeeded | BuildStatus::SucceededWithWarnings => {
-                                    let with_warnings = matches!(
-                                        summary.status,
-                                        BuildStatus::SucceededWithWarnings
-                                    );
                                     // Preserve as latest successful build record (never overwritten by future failures)
                                     if summary.action.runs_build_step() {
                                         this.build_panel.last_successful_build =
@@ -8600,27 +8603,7 @@ impl PinaraWorkbench {
                                             .as_ref()
                                             .map(|a| this.artifact_store.pin_artifact(a));
                                     }
-                                    let target_label =
-                                        summary.target_name.as_deref().unwrap_or_else(|| {
-                                            pinara_core::tr!("workbench.build.default_short")
-                                        });
-                                    let mut msg = if with_warnings {
-                                        pinara_core::tr!(
-                                            "workbench.build.build_succeeded_with_warnings",
-                                            action = summary.action.label(),
-                                            preset = &summary.preset_name,
-                                            target = target_label,
-                                            duration_ms = summary.duration_ms
-                                        )
-                                    } else {
-                                        pinara_core::tr!(
-                                            "workbench.build.build_succeeded",
-                                            action = summary.action.label(),
-                                            preset = &summary.preset_name,
-                                            target = target_label,
-                                            duration_ms = summary.duration_ms
-                                        )
-                                    };
+                                    let mut msg = Self::build_success_message(&summary);
                                     if summary.artifact.is_some()
                                         && this.debug_panel.has_active_session()
                                     {
@@ -8669,7 +8652,7 @@ impl PinaraWorkbench {
 
                             let finished_task_id = summary.task_id;
                             this.build_panel.linker_overflows = outcome.linker_overflows;
-                            this.build_panel.last_run = Some(summary);
+                            this.record_build_result(summary, cx);
                             this.apply_build_diagnostics(outcome.diagnostics, cx);
                             if this.build_panel.auto_scroll {
                                 this.build_panel.log_scroll_handle.scroll_to_bottom();
@@ -8691,6 +8674,74 @@ impl PinaraWorkbench {
             }
         });
         self.build_panel.build_task = event_task;
+    }
+
+    fn build_success_message(summary: &BuildRunSummary) -> String {
+        let target = summary
+            .target_name
+            .as_deref()
+            .unwrap_or_else(|| pinara_core::tr!("workbench.build.default_short"));
+        if matches!(summary.status, BuildStatus::SucceededWithWarnings) {
+            pinara_core::tr!(
+                "workbench.build.build_succeeded_with_warnings",
+                action = summary.action.label(),
+                preset = &summary.preset_name,
+                target = target,
+                duration_ms = summary.duration_ms
+            )
+        } else {
+            pinara_core::tr!(
+                "workbench.build.build_succeeded",
+                action = summary.action.label(),
+                preset = &summary.preset_name,
+                target = target,
+                duration_ms = summary.duration_ms
+            )
+        }
+    }
+
+    fn record_build_result(&mut self, summary: BuildRunSummary, cx: &mut Context<Self>) {
+        if crate::panels::build_output::is_plain_success(&summary) {
+            self.show_success_notice(Self::build_success_message(&summary), cx);
+        }
+        self.build_panel.last_run = Some(summary);
+    }
+
+    fn show_success_notice(&mut self, message: String, cx: &mut Context<Self>) {
+        if !self.settings_ui.config.show_build_flash_success {
+            return;
+        }
+        // Replacing the notice drops the old task and cancels its timer.
+        let delay = cx.background_executor().timer(Duration::from_secs(2));
+        let dismiss = cx.spawn(async move |this, cx| {
+            delay.await;
+            let _ = this.update(cx, |wb, cx| {
+                wb.success_notice = None;
+                cx.notify();
+            });
+        });
+        self.success_notice = Some((message, dismiss));
+        cx.notify();
+    }
+
+    #[inline(never)]
+    fn render_success_notice(&self, cx: &App) -> Option<AnyElement> {
+        let (message, _) = self.success_notice.as_ref()?;
+        Some(
+            div()
+                .id("build-flash-success")
+                .test_support()
+                .role(gpui_kit::Role::Status)
+                .aria_label(message.clone())
+                .child(ui::banner(
+                    BannerTone::Success,
+                    PinaraIcon::Check,
+                    message.clone(),
+                    Empty,
+                    cx,
+                ))
+                .into_any_element(),
+        )
     }
 
     pub fn cancel_build(&mut self, cx: &mut Context<Self>) {
@@ -14157,7 +14208,9 @@ impl Render for PinaraWorkbench {
             .map(|b| motion::enter_fade_slide("doc-banner-enter", 10., 160, b));
         let draft_banner = self.render_exit_drafts(cx);
         let session_banner = self.render_session_failure(cx);
-        let has_notices = pending_banner.is_some()
+        let success_notice = self.render_success_notice(cx);
+        let has_notices = success_notice.is_some()
+            || pending_banner.is_some()
             || doc_banner.is_some()
             || draft_banner.is_some()
             || session_banner.is_some();
@@ -14384,6 +14437,7 @@ impl Render for PinaraWorkbench {
                         .bottom(px(40.))
                         .gap_2()
                         .items_end()
+                        .children(success_notice)
                         .children(pending_banner)
                         .children(draft_banner)
                         .children(session_banner)
@@ -17593,6 +17647,7 @@ mod tests {
                 run.status
             );
             assert!(run.configured_this_run);
+            assert!(wb.success_notice.is_some());
             let elf = run.verified_elf.as_ref().expect("verified ARM ELF");
             assert_eq!(elf.machine_name, "ARM");
             assert!(elf.path.is_file());
