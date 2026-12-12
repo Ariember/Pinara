@@ -77,6 +77,7 @@ impl PinaraWorkbench {
             || self.is_quick_open()
             || self.workspace_trust_modal.is_some()
             || self.is_probe_picker_modal_open()
+            || self.is_flash_config_open()
             || self.is_stlink_maintenance_modal_open()
             || self.editor_context.history_modal_open
             || self.editor_context.bookmarks_modal_open

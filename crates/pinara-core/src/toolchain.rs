@@ -381,6 +381,9 @@ pub struct OpenOcdInstallation {
     pub executable: PathBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scripts_dir: Option<PathBuf>,
+    /// Actual target scripts in this installation, relative to `scripts_dir`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub target_scripts: Vec<String>,
     pub version: String,
 }
 

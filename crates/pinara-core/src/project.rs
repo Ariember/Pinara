@@ -5,7 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::build::{BuildProviderKind, KeilBuildBackendMode, ProviderToolchainPaths};
 use crate::error::PinaraError;
-use crate::flash::{DeviceBackendPreference, ProbeKind, ProbeSelector};
+use crate::flash::{
+    DEFAULT_FLASH_TIMEOUT_SECS, DeviceBackendPreference, FlashOptions, ProbeKind, ProbeSelector,
+    is_openocd_target_script,
+};
 use crate::toolchain::{
     CompilerProfileSpec, ProjectToolchainBinding, looks_like_filesystem_path,
     parse_legacy_toolchain_profile_hint,
@@ -148,6 +151,29 @@ impl ProjectConfig {
                     value = project_file
                 )));
             }
+        }
+        if let Some(device) = &self.device {
+            if let Some(script) = &device.openocd_target
+                && !is_openocd_target_script(script)
+            {
+                return Err(PinaraError::InvalidState(
+                    crate::tr!("core.project.err_openocd_target").into(),
+                ));
+            }
+            if device.adapter_speed_khz == Some(0) {
+                return Err(PinaraError::InvalidState(
+                    crate::tr!("core.project.err_adapter_speed").into(),
+                ));
+            }
+        }
+        if self
+            .flash
+            .as_ref()
+            .is_some_and(|flash| flash.timeout_secs < 5)
+        {
+            return Err(PinaraError::InvalidState(
+                crate::tr!("core.project.err_flash_timeout").into(),
+            ));
         }
         if let Some(flash) = &self.flash
             && let Some(raw_path) = flash.image_path.as_deref()
@@ -310,6 +336,12 @@ pub struct ProjectDeviceConfig {
     /// Optional device backend routing preference (`auto`, `open_ocd`, `cube_programmer_cli`, `py_ocd_pack`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backend: Option<DeviceBackendPreference>,
+    /// Script relative to the selected OpenOCD installation's scripts directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub openocd_target: Option<String>,
+    /// Leave unset to use the backend's default probe speed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adapter_speed_khz: Option<u32>,
     /// Optional CMSIS-Pack `.pack` or pack folder reference for `pyOCD` `.FLM` support.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pack: Option<PathBuf>,
@@ -441,6 +473,8 @@ pub struct ProjectFlashConfig {
     pub verify: bool,
     #[serde(default = "default_true")]
     pub run_after_flash: bool,
+    #[serde(default = "default_flash_timeout")]
+    pub timeout_secs: u32,
     /// Optional post-build/signed programming image path (relative to `build_dir` or `workspace_root`)
     /// bound alongside the symbol `.elf`/`.axf` (`D2-02` §5.2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -451,11 +485,27 @@ pub struct ProjectFlashConfig {
     pub image_base_address: Option<u64>,
 }
 
+const fn default_flash_timeout() -> u32 {
+    DEFAULT_FLASH_TIMEOUT_SECS as u32
+}
+
+impl ProjectFlashConfig {
+    pub fn options(&self, run_after_flash_override: Option<bool>) -> FlashOptions {
+        FlashOptions {
+            verify: self.verify,
+            reset_and_run: run_after_flash_override.unwrap_or(self.run_after_flash),
+            timeout_secs: self.timeout_secs.into(),
+            ..Default::default()
+        }
+    }
+}
+
 impl Default for ProjectFlashConfig {
     fn default() -> Self {
         Self {
             verify: true,
             run_after_flash: true,
+            timeout_secs: default_flash_timeout(),
             image_path: None,
             image_format: None,
             image_base_address: None,
@@ -1422,6 +1472,32 @@ mod tests {
             },
             warnings: Vec::new(),
         }
+    }
+
+    #[test]
+    fn flash_settings_validate_and_reach_the_backend() {
+        let mut config = ProjectConfig::for_workspace_name("fixture");
+        let device = config.device.get_or_insert_default();
+        device.chip = Some("Custom M4".into());
+        device.openocd_target = Some("target/custom.cfg".into());
+        device.adapter_speed_khz = Some(4000);
+        let flash = config.flash.get_or_insert_default();
+        flash.verify = false;
+        flash.run_after_flash = false;
+        flash.timeout_secs = 45;
+        let options = flash.options(None);
+        assert!(!options.verify && !options.reset_and_run);
+        assert_eq!(options.timeout_secs, 45);
+        assert!(flash.options(Some(true)).reset_and_run);
+        assert!(config.validate().is_ok());
+        config.flash.as_mut().unwrap().timeout_secs = 4;
+        assert!(config.validate().is_err());
+        config.flash = None;
+        config.device.as_mut().unwrap().adapter_speed_khz = Some(0);
+        assert!(config.validate().is_err());
+        config.device.as_mut().unwrap().adapter_speed_khz = None;
+        config.device.as_mut().unwrap().openocd_target = Some("target/../file.cfg".into());
+        assert!(config.validate().is_err());
     }
 
     #[test]

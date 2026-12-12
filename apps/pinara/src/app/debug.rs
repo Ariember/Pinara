@@ -769,6 +769,11 @@ impl PinaraWorkbench {
         {
             return Err(tr!("devices.debug.err_select_gdb_mi"));
         }
+        if backend_pref == pinara_core::DeviceBackendPreference::OpenOcd
+            && chip.target_script.is_empty()
+        {
+            return Err(tr!("devices.flash.err_target_script"));
+        }
         let probe_for_route = self.probe_hint_for_routing(backend_pref);
         let route = DeviceBackendRouter::route(
             &chip,
@@ -778,11 +783,7 @@ impl PinaraWorkbench {
         )
         .map_err(|_| tr!("core.flash.err_cube_no_gdb_server"))?;
         match route.backend {
-            DeviceBackendKind::OpenOcd => {
-                if self.ready_openocd_installation().is_none() {
-                    return Err(self.missing_openocd_error());
-                }
-            }
+            DeviceBackendKind::OpenOcd => self.validate_openocd_target(&chip)?,
             DeviceBackendKind::PyOcdPack => {
                 if self.ready_pyocd_path().is_none() {
                     return Err(tr!("devices.flash.err_detect_pyocd"));

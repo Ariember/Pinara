@@ -36,9 +36,65 @@ pub(in crate::app) struct ProbePickerModalState {
     pub pending_action: Option<PendingProbeAction>,
 }
 
+/// Only live target reads supply this information. A USB descriptor or a project
+/// part number by itself cannot establish which MCU is wired to a probe.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct BoardIdentity {
+    pub device_id: Option<String>,
+    pub flash_kib: Option<u32>,
+    name: Option<String>,
+}
+
+impl BoardIdentity {
+    pub(super) fn device(id: &str, flash_kib: Option<u32>, name: Option<String>) -> Self {
+        Self {
+            device_id: Some(id.to_owned()),
+            flash_kib,
+            name,
+        }
+    }
+
+    pub(super) fn from_cube(target: &pinara_core::ObservedStLinkTarget) -> Self {
+        Self::device(
+            &target.device_id,
+            target.flash_size_kib,
+            target.device_name.clone(),
+        )
+    }
+
+    pub(super) fn from_openocd(parsed: &pinara_core::ParsedOpenOcdOutput) -> Option<Self> {
+        let id = parsed.device_id.clone();
+        let name = if id.is_none() {
+            Some(format!("DPIDR {}", parsed.swd_dpidr.as_ref()?))
+        } else {
+            None
+        };
+        Some(Self {
+            device_id: id,
+            flash_kib: parsed.flash_size_kib,
+            name,
+        })
+    }
+
+    pub(super) fn label(&self) -> String {
+        let mut fields = Vec::new();
+        if let Some(name) = &self.name {
+            fields.push(name.clone());
+        }
+        if let Some(id) = &self.device_id {
+            fields.push(format!("ID {id}"));
+        }
+        if let Some(kib) = self.flash_kib {
+            fields.push(format!("{kib} KiB"));
+        }
+        fields.join(" · ")
+    }
+}
+
 #[derive(Default)]
 pub(in crate::app) struct ProbeList {
     pub(in crate::app) inventory: Option<ProbeInventory>,
+    boards: Vec<(ProbeSelector, BoardIdentity)>,
     waiters: Vec<oneshot::Sender<Result<(), String>>>,
     #[cfg(test)]
     enumerator_override: Option<ProbeEnumeratorOverride>,
@@ -50,6 +106,31 @@ pub(in crate::app) struct ProbeList {
     cancel: Option<CancelToken>,
     pub(super) error: Option<String>,
     pub(super) modal: Option<ProbePickerModalState>,
+}
+
+impl ProbeList {
+    fn replace_inventory(&mut self, inventory: ProbeInventory) {
+        self.boards.retain(|(selector, _)| {
+            selector.raw_serial_str().is_some()
+                && inventory.probes.iter().filter(|p| *p == selector).count() == 1
+        });
+        self.inventory = Some(inventory);
+    }
+
+    pub(super) fn forget_board(&mut self, selector: &ProbeSelector) {
+        self.boards.retain(|(probe, _)| probe != selector);
+    }
+
+    pub(super) fn record_board(&mut self, selector: ProbeSelector, board: BoardIdentity) {
+        self.forget_board(&selector);
+        if self
+            .inventory
+            .as_ref()
+            .is_some_and(|inv| inv.probes.contains(&selector))
+        {
+            self.boards.push((selector, board));
+        }
+    }
 }
 
 impl Drop for ProbeList {
@@ -200,8 +281,14 @@ impl PinaraWorkbench {
         if !self.flash_panel.probes.local_config_loaded {
             self.flash_panel.probes.backend_edited_before_load = true;
         }
-        self.flash_panel.probes.local_config.backend_override =
-            (pref != DeviceBackendPreference::Auto).then_some(pref);
+        let project = self
+            .cmake_project
+            .project_config
+            .device
+            .as_ref()
+            .and_then(|d| d.backend)
+            .unwrap_or_default();
+        self.flash_panel.probes.local_config.backend_override = (pref != project).then_some(pref);
         self.persist_local_device_config(cx);
         cx.notify();
     }
@@ -266,10 +353,11 @@ impl PinaraWorkbench {
                                     .join("\n"),
                             );
                         }
-                        list.inventory = Some(inventory);
+                        list.replace_inventory(inventory);
                         Ok(())
                     }
                     Err(err) => {
+                        list.boards.clear();
                         list.error = Some(err.clone());
                         Err(err)
                     }
@@ -312,7 +400,7 @@ impl PinaraWorkbench {
                 .collect::<Vec<_>>()
                 .join("\n")
         });
-        list.inventory = Some(inventory);
+        list.replace_inventory(inventory);
     }
 
     #[cfg(test)]
@@ -544,14 +632,99 @@ impl PinaraWorkbench {
         }
     }
 
+    pub(super) fn detected_boards(&self) -> Vec<(ProbeSelector, String)> {
+        let list = &self.flash_panel.probes;
+        let Some(inventory) = &list.inventory else {
+            return Vec::new();
+        };
+        let pinned = self
+            .cmake_project
+            .project_config
+            .device
+            .as_ref()
+            .and_then(|d| d.legacy_pinned_probe_kind());
+        list.boards
+            .iter()
+            .filter(|(selector, _)| {
+                pinned.is_none_or(|kind| selector.probe_kind == kind)
+                    && inventory.probes.contains(selector)
+                    && inventory
+                        .validate_unique_addressing(selector, DeviceBackendKind::OpenOcd, false)
+                        .is_ok()
+            })
+            .map(|(selector, board)| (selector.clone(), board.label()))
+            .collect()
+    }
+
+    fn probe_selection_locked(&self) -> bool {
+        self.flash_panel.is_running()
+            || self.flash_panel.probe_check.cancel.is_some()
+            || self.debug_panel.has_active_session()
+            || self.is_workflow_running()
+    }
+
+    #[inline(never)]
+    pub(super) fn render_board_picker(&self, cx: &mut Context<Self>) -> AnyElement {
+        let boards = self.detected_boards();
+        let active = self.active_probe_selector().ok();
+        let label = boards
+            .iter()
+            .find(|(probe, _)| Some(probe) == active.as_ref())
+            .map(|(_, label)| label.clone())
+            .unwrap_or_else(|| {
+                if boards.is_empty() {
+                    tr!("devices.flash.no_board").to_owned()
+                } else {
+                    tr!("devices.flash.select_board").to_owned()
+                }
+            });
+        let view = cx.entity();
+        let epoch = self.workspace_epoch;
+        ui::select_button("flash-board")
+            .small()
+            .compact()
+            .icon(PinaraIcon::Chip)
+            .dropdown_caret(!boards.is_empty())
+            .disabled(boards.is_empty() || self.probe_selection_locked())
+            .label(label)
+            .tooltip(tr!("devices.flash.board_hint"))
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
+                for (selector, name) in &boards {
+                    let view = view.clone();
+                    let probe = selector.clone();
+                    let label = format!("{} · {}", name, probe.display_label());
+                    menu = menu.item(
+                        PopupMenuItem::new(label)
+                            .checked(Some(&probe) == active.as_ref())
+                            .on_click(move |_, window, cx| {
+                                view.update(cx, |wb, cx| {
+                                    if wb.workspace_epoch == epoch
+                                        && !wb.probe_selection_locked()
+                                        && wb.detected_boards().iter().any(|(p, _)| *p == probe)
+                                    {
+                                        wb.bind_workspace_probe(probe.clone(), Some(window), cx);
+                                    }
+                                })
+                            }),
+                    );
+                }
+                menu
+            })
+            .into_any_element()
+    }
+
     #[inline(never)]
     pub(super) fn render_probe_picker(&self, cx: &mut Context<Self>) -> AnyElement {
         let list = &self.flash_panel.probes;
         let refresh = Button::new("flash-refresh-probes")
             .small()
             .label(tr!("devices.flash.refresh_probes"))
-            .disabled(list.cancel.is_some())
-            .on_click(cx.listener(|this, _, _, cx| this.refresh_probes(cx)));
+            .disabled(list.cancel.is_some() || self.flash_panel.probe_check.cancel.is_some())
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.flash_panel.probes.boards.clear();
+                this.refresh_probes(cx);
+            }));
 
         let mut row = h_flex().gap_1().items_center().child(refresh);
         let legacy_pinned_kind = self
@@ -626,7 +799,7 @@ impl PinaraWorkbench {
                 .small()
                 .compact()
                 .dropdown_caret(can_choose)
-                .disabled(!can_choose || self.flash_panel.cancel.is_some())
+                .disabled(!can_choose || self.probe_selection_locked())
                 .label(label)
                 .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
                     menu = ui::choice_menu(menu);

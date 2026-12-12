@@ -1,3 +1,5 @@
+mod config;
+
 use std::path::Path;
 
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, test::TestWindowExt as _};
@@ -132,7 +134,13 @@ fn probe_success_notice_keeps_telemetry_and_expires_outside_flash_panel(cx: &mut
         wb.update(cx, |w, cx| {
             w.settings_ui.config.show_build_flash_success = false;
             w.notices.error("previous failure".into());
-            w.finish_probe_check(Ok(ProbeCheckOutcome {
+            let probe =
+                pinara_core::ProbeSelector::with_serial(pinara_core::ProbeKind::StLink, "F103");
+            w.set_test_probe_inventory(pinara_engine::flash::ProbeInventory {
+                probes: vec![probe.clone()],
+                ..Default::default()
+            });
+            w.finish_probe_check(super::maintenance::openocd_reading(&ProbeCheckOutcome {
                 task_id: TaskId(1),
                 workspace_id: WorkspaceId(1),
                 workspace_epoch: WorkspaceEpoch(1),
@@ -149,6 +157,10 @@ fn probe_success_notice_keeps_telemetry_and_expires_outside_flash_panel(cx: &mut
                 process_result: None,
                 duration_ms: 446,
             }));
+            assert_eq!(
+                w.detected_boards(),
+                [(probe, "ID 0x00006410 · 64 KiB".to_owned())]
+            );
             cx.notify();
         });
         window.render_frame(cx);

@@ -53,6 +53,7 @@ fn write_stm32f103_fixture(dest_project: &Path) {
 /// `--version` identity checks and appends every real device invocation to `invocations_log`.
 fn write_device_spy_shims(shim_dir: &Path, invocations_log: &Path) -> (PathBuf, PathBuf) {
     std::fs::create_dir_all(shim_dir.join("scripts/target")).unwrap();
+    std::fs::write(shim_dir.join("scripts/target/stm32f1x.cfg"), "").unwrap();
     let spy_src = shim_dir.join("device_spy.rs");
     let log_escaped = invocations_log.to_string_lossy().replace('\\', "\\\\");
     std::fs::write(

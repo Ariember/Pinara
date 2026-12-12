@@ -14630,6 +14630,7 @@ impl Render for PinaraWorkbench {
         let bookmarks_modal = render_bookmarks_modal(self, window, cx);
         let selection_history_modal = render_selection_history_modal(self, window, cx);
         let probe_picker_modal = self.render_probe_picker_modal(cx);
+        let flash_config = self.render_flash_config(cx);
         let stlink_maint_modal = self.render_stlink_maintenance_modal(cx);
 
         h_flex()
@@ -14652,6 +14653,9 @@ impl Render for PinaraWorkbench {
                         cx.stop_propagation();
                     } else if this.workspace_trust_modal.is_some() {
                         this.dismiss_workspace_trust_modal(cx);
+                        cx.stop_propagation();
+                    } else if this.is_flash_config_open() {
+                        this.close_flash_config(cx);
                         cx.stop_propagation();
                     } else if this.is_probe_picker_modal_open() {
                         this.dismiss_probe_picker_modal(cx);
@@ -14871,6 +14875,7 @@ impl Render for PinaraWorkbench {
             .children(git_modal)
             .children(bookmarks_modal)
             .children(selection_history_modal)
+            .children(flash_config)
             .children(stlink_maint_modal)
             .children(probe_picker_modal)
             .children(workspace_trust_modal)

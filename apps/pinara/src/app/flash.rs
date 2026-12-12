@@ -1,3 +1,4 @@
+mod config;
 mod esp_idf;
 mod log;
 mod maintenance;
@@ -25,11 +26,9 @@ use gpui_kit::{
 };
 use pinara_core::{
     BuildArtifact, DeviceBackendKind, DeviceBackendPreference, DeviceBackendRouter,
-    DeviceBackendToolKind, DeviceOperationKind, FlashOptions, FlashRecord, FlashStage, FlashStatus,
-    ProbeKind, ProbeSelector, SupportTier, TargetChipSpec, TaskId,
-    backend_supports_external_memory, builtin_target_chips, format_memory_bytes,
-    resolve_target_chip_with_assets, tr, validate_artifact_for_write_backend,
-    validate_load_segments_for_backend,
+    DeviceBackendToolKind, DeviceOperationKind, FlashRecord, FlashStage, FlashStatus, ProbeKind,
+    ProbeSelector, TargetChipSpec, TaskId, backend_supports_external_memory, format_memory_bytes,
+    tr, validate_artifact_for_write_backend, validate_load_segments_for_backend,
 };
 use pinara_engine::flash::{
     FlashEvent, FlashLogBatch, ProbeResolution, RoutedFlashRequest, run_routed_flash_pipeline,
@@ -49,6 +48,7 @@ pub(super) mod tests;
 pub(super) struct FlashPanel {
     pub(super) workflow_run_id: Option<WorkflowRunId>,
     pub(super) probes: probes::ProbeList,
+    config: Option<config::FlashConfigDialog>,
     pub(super) probe_check: maintenance::ProbeCheckUiState,
     pub(super) maintenance_modal: Option<maintenance::StLinkMaintenanceModalState>,
     cancel: Option<CancelToken>,
@@ -144,33 +144,87 @@ impl PinaraWorkbench {
             .device
             .as_ref()
             .and_then(|d| d.effective_chip_or_profile())
+            .or_else(|| self.inferred_chip_name())
             .or_else(|| {
-                let ioc = pinara_core::FilePathKey::from_path(self.active_ioc_relative_path()?);
-                self.cubemx_state
-                    .inferred_ioc_chips
-                    .iter()
-                    .find_map(|(path, chip)| {
-                        (pinara_core::FilePathKey::from_path(path) == ioc).then_some(chip.as_str())
-                    })
+                self.cmake_project
+                    .project_config
+                    .device
+                    .as_ref()?
+                    .openocd_target
+                    .as_deref()?
+                    .rsplit('/')
+                    .next()?
+                    .strip_suffix(".cfg")
             })
+    }
+
+    fn inferred_chip_name(&self) -> Option<&str> {
+        if self.active_build_provider() == Some(pinara_core::BuildProviderKind::KeilUvprojx)
+            && let Some(target) = self.cmake_project.active_keil_target()
+            && !target.device.trim().is_empty()
+        {
+            return Some(target.device.trim());
+        }
+        let ioc = pinara_core::FilePathKey::from_path(self.active_ioc_relative_path()?);
+        self.cubemx_state
+            .inferred_ioc_chips
+            .iter()
+            .find_map(|(path, chip)| {
+                (pinara_core::FilePathKey::from_path(path) == ioc).then_some(chip.as_str())
+            })
+    }
+
+    fn installed_openocd_targets(&self) -> Option<&[String]> {
+        let installation = self.tools_settings.report.as_ref()?.openocd.as_ref()?;
+        Some(&installation.target_scripts)
+    }
+
+    pub(super) fn validate_openocd_target(
+        &self,
+        chip: &TargetChipSpec,
+    ) -> Result<(), &'static str> {
+        if let Some(installation) = self
+            .tools_settings
+            .report
+            .as_ref()
+            .and_then(|r| r.openocd.as_ref())
+        {
+            if installation
+                .scripts_dir
+                .as_ref()
+                .is_none_or(|d| d.as_os_str().is_empty())
+            {
+                return Err(tr!("devices.flash.err_openocd_missing_scripts"));
+            }
+            if !installation.target_scripts.contains(&chip.target_script) {
+                return Err(tr!("devices.flash.err_target_script"));
+            }
+        } else if self.ready_openocd_installation().is_none() {
+            return Err(self.missing_openocd_error());
+        } else if chip.target_script.is_empty() {
+            return Err(tr!("devices.flash.err_target_script"));
+        }
+        Ok(())
     }
 
     pub(crate) fn active_target_chip(&self) -> Option<TargetChipSpec> {
         let id_or_part = self.flash_profile_id()?;
-        let (pack_path, external_loader) = match &self.cmake_project.project_config.device {
-            Some(dev_cfg) => (
-                dev_cfg
-                    .pack
-                    .as_deref()
-                    .map(|pack| self.resolve_device_asset_path(pack)),
-                dev_cfg
-                    .external_loader
-                    .as_deref()
-                    .map(|loader| self.resolve_external_loader_path(loader)),
-            ),
-            None => (None, None),
-        };
-        resolve_target_chip_with_assets(id_or_part, pack_path, external_loader)
+        let device = self.cmake_project.project_config.device.as_ref();
+        let mut chip = pinara_core::flash::resolve_toolchain_target(
+            id_or_part,
+            device
+                .and_then(|d| d.pack.as_deref())
+                .map(|path| self.resolve_device_asset_path(path)),
+            device
+                .and_then(|d| d.external_loader.as_deref())
+                .map(|path| self.resolve_external_loader_path(path)),
+            device.and_then(|d| d.openocd_target.as_deref()),
+            self.installed_openocd_targets().unwrap_or_default(),
+        )?;
+        if let Some(speed) = device.and_then(|d| d.adapter_speed_khz) {
+            chip.adapter_speed_khz = Some(speed);
+        }
+        Some(chip)
     }
 
     fn resolve_device_asset_path(&self, raw: &std::path::Path) -> PathBuf {
@@ -290,25 +344,6 @@ impl PinaraWorkbench {
         Err(tr!("devices.flash.err_segment_overflow_preflight"))
     }
 
-    pub(crate) fn select_project_target_chip(&mut self, chip_id: String, cx: &mut Context<Self>) {
-        if self.flash_panel.cancel.is_some()
-            || self.is_workflow_running()
-            || self.debug_panel.has_active_session()
-        {
-            return;
-        }
-        let dev = self
-            .cmake_project
-            .project_config
-            .device
-            .get_or_insert_with(Default::default);
-        dev.chip = Some(chip_id);
-        dev.profile = None;
-        self.invalidate_device_inspection();
-        self.cmake_project.recompute_dirty();
-        cx.notify();
-    }
-
     pub(super) fn non_executable_target_error(&self) -> &'static str {
         if self.active_build_provider() == Some(pinara_core::BuildProviderKind::KeilUvprojx) {
             tr!("devices.flash.err_static_library_target")
@@ -372,6 +407,9 @@ impl PinaraWorkbench {
         chip: &TargetChipSpec,
         backend_pref: DeviceBackendPreference,
     ) -> Result<(), &'static str> {
+        if backend_pref == DeviceBackendPreference::OpenOcd && chip.target_script.is_empty() {
+            return Err(tr!("devices.flash.err_target_script"));
+        }
         let probe_hint = self.probe_hint_for_routing(backend_pref);
         let route =
             DeviceBackendRouter::route(chip, &probe_hint, DeviceOperationKind::Flash, backend_pref)
@@ -387,11 +425,7 @@ impl PinaraWorkbench {
                 })?;
 
         match route.backend {
-            DeviceBackendKind::OpenOcd => {
-                if self.ready_openocd_installation().is_none() {
-                    return Err(self.missing_openocd_error());
-                }
-            }
+            DeviceBackendKind::OpenOcd => self.validate_openocd_target(chip)?,
             DeviceBackendKind::CubeProgrammerCli => {
                 if self.ready_cube_programmer_path().is_none() {
                     return Err(tr!("devices.flash.err_detect_cube_programmer"));
@@ -496,11 +530,7 @@ impl PinaraWorkbench {
             cube_programmer_executable: self.ready_cube_programmer_path(),
             pyocd_executable: self.ready_pyocd_path(),
             extra_search_dirs: Vec::new(),
-            options: FlashOptions {
-                verify: options.verify,
-                reset_and_run: run_after_flash_override.unwrap_or(options.run_after_flash),
-                ..Default::default()
-            },
+            options: options.options(run_after_flash_override),
         };
         let cancel = workflow_cancel.unwrap_or_default();
         self.success_notice = None;
@@ -620,6 +650,22 @@ impl PinaraWorkbench {
                                 None,
                             );
                         }
+                        if outcome.record.status == FlashStatus::Succeeded
+                            && let Some(id) = &outcome.record.observed_device_id
+                        {
+                            let identity = &outcome.record.probe_identity;
+                            panel.probes.record_board(
+                                ProbeSelector {
+                                    probe_kind: identity.probe_kind,
+                                    raw_serial: identity.requested_serial.clone(),
+                                },
+                                probes::BoardIdentity::device(
+                                    id,
+                                    outcome.record.observed_flash_size_kib,
+                                    None,
+                                ),
+                            );
+                        }
                         panel.latest = Some(outcome.record);
                         panel.warning = match (&status_res, outcome.record_persist_warning) {
                             (Err(WorkflowAbortReason::FlashFailed { detail }), Some(warning)) => {
@@ -715,86 +761,12 @@ impl PinaraWorkbench {
             DeviceBackendRouter::route(chip, &probe, DeviceOperationKind::Flash, backend_pref).ok()
         });
 
-        let selected_chip_id = active_chip.as_ref().map(|c| c.chip_id.clone());
-        let chip_label = active_chip
-            .as_ref()
-            .map(|c| c.display_name.clone())
-            .or_else(|| self.flash_profile_id().map(str::to_owned))
-            .unwrap_or_else(|| tr!("devices.flash.select_chip").into());
-
-        let view = cx.entity();
-        let epoch = self.workspace_epoch;
-        let picker = ui::select_button("flash-profile")
+        let configure = Button::new("flash-configure")
             .small()
-            .compact()
-            .disabled(
-                running
-                    || self.is_workflow_running()
-                    || self.debug_panel.has_active_session()
-                    || self.cmake_project.inspecting
-                    || self.workspace.is_none(),
-            )
-            .label(chip_label)
-            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
-                menu = ui::choice_menu(menu);
-                let backend_for_badge = match backend_pref {
-                    DeviceBackendPreference::Auto | DeviceBackendPreference::OpenOcd => {
-                        DeviceBackendKind::OpenOcd
-                    }
-                    DeviceBackendPreference::CubeProgrammerCli => {
-                        DeviceBackendKind::CubeProgrammerCli
-                    }
-                    DeviceBackendPreference::PyOcdPack => DeviceBackendKind::PyOcdPack,
-                };
-                for chip in builtin_target_chips() {
-                    let view = view.clone();
-                    let tier = chip.support_tier_for(active_probe_kind, backend_for_badge);
-                    let cid = chip.chip_id.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(format!("{} · {}", chip.display_name, tier.label()))
-                            .checked(selected_chip_id.as_deref() == Some(cid.as_str()))
-                            .on_click(move |_, _, cx| {
-                                let chosen = cid.clone();
-                                view.update(cx, |wb, cx| {
-                                    if wb.workspace_epoch == epoch {
-                                        wb.select_project_target_chip(chosen, cx);
-                                    }
-                                })
-                            }),
-                    );
-                }
-                menu
-            });
-
-        let view_backend = cx.entity();
-        let backend_picker = ui::select_button("flash-backend-pref")
-            .small()
-            .compact()
-            .disabled(
-                running
-                    || self.is_workflow_running()
-                    || !self.flash_panel.probes.local_config_loaded
-                    || self.workspace.is_none(),
-            )
-            .label(backend_pref.label())
-            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
-                menu = ui::choice_menu(menu);
-                for &pref in DeviceBackendPreference::ALL {
-                    let view = view_backend.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(pref.label())
-                            .checked(pref == backend_pref)
-                            .on_click(move |_, _, cx| {
-                                view.update(cx, |wb, cx| {
-                                    if wb.workspace_epoch == epoch {
-                                        wb.set_local_backend_preference(pref, cx);
-                                    }
-                                })
-                            }),
-                    );
-                }
-                menu
-            });
+            .icon(PinaraIcon::Sliders)
+            .label(tr!("devices.flash.configure"))
+            .disabled(!self.can_configure_flash())
+            .on_click(cx.listener(|this, _, window, cx| this.open_flash_config(window, cx)));
 
         let probe_res = self.workspace_probe_resolution();
         let can_prompt_multi_probe = matches!(probe_res, Ok(ProbeResolution::NeedsUserChoice(_)));
@@ -823,9 +795,9 @@ impl PinaraWorkbench {
             .flex_wrap()
             .gap_2()
             .items_center()
-            .child(picker)
+            .child(self.render_board_picker(cx))
             .child(self.render_probe_picker(cx))
-            .child(backend_picker);
+            .child(configure);
 
         if running {
             row = row.child(
@@ -849,24 +821,24 @@ impl PinaraWorkbench {
                     .primary()
                     .small()
                     .label(action)
-                    .disabled(inputs.is_err())
+                    .disabled(
+                        inputs.is_err()
+                            || probe_checking
+                            || self.is_workflow_running()
+                            || self.debug_panel.has_active_session(),
+                    )
                     .on_click(cx.listener(|this, _, window, cx| this.start_flash(window, cx))),
             );
         }
 
         // Explicit Target MCU check button (isolated from USB probe refresh)
-        let can_probe_check = !running
-            && !probe_checking
-            && self.workspace.is_some()
-            && self.cmake_project.trust_state.is_trusted()
-            && active_chip.is_some()
-            && self.ready_openocd_installation().is_some()
-            && (self.active_probe_selector().is_ok() || can_prompt_multi_probe);
+        let check = self.probe_check_available();
         row = row.child(
             Button::new("flash-probe-check")
                 .outline()
                 .small()
-                .disabled(!can_probe_check)
+                .disabled(check.is_err())
+                .when_some(check.err(), |button, reason| button.tooltip(reason))
                 .label(if probe_checking {
                     tr!("devices.flash.action_probe_checking")
                 } else {
@@ -887,6 +859,8 @@ impl PinaraWorkbench {
                     .small()
                     .disabled(
                         running
+                            || probe_checking
+                            || active_chip.is_none()
                             || self.workspace.is_none()
                             || !self.cmake_project.trust_state.is_trusted(),
                     )
@@ -911,26 +885,20 @@ impl PinaraWorkbench {
         if !running {
             let mut details = Vec::new();
             let mut summary = Vec::new();
-            if let Some(route) = &routed {
-                if route.support_tier == SupportTier::Verified {
-                    details.push(route.support_tier.label().to_owned());
-                } else {
-                    summary.push(route.support_tier.label().to_owned());
-                }
-                details.push(tr!(
-                    "devices.flash.routed_backend_badge",
-                    backend = route.backend.label()
+            if let Some(chip) = &active_chip {
+                summary.push(tr!(
+                    "devices.flash.configured_target",
+                    chip = &chip.chip_name
                 ));
+            }
+            if let Some(route) = &routed {
+                summary.push(route.backend.label().to_owned());
+                details.push(route.support_tier.label().to_owned());
                 if route.backend == DeviceBackendKind::OpenOcd {
-                    let scripts = if self
-                        .ready_openocd_installation()
-                        .is_some_and(|o| o.scripts_dir.is_some())
-                    {
-                        tr!("devices.flash.scripts_bound_badge")
-                    } else {
-                        tr!("devices.flash.scripts_default_badge")
-                    };
-                    details.push(scripts.to_owned());
+                    details.push(route.chip.target_script.clone());
+                    if let Some(speed) = route.chip.adapter_speed_khz {
+                        details.push(format!("{speed} kHz"));
+                    }
                 }
             }
             match inputs {

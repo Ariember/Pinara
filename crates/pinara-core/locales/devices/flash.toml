@@ -35,8 +35,8 @@ zh = "等待工程配置或构建完成"
 en = "Wait for project configure or build to finish"
 
 [err_select_profile]
-zh = "请选择板卡配置"
-en = "Select a board profile"
+zh = "请在烧录配置中设置目标型号或脚本"
+en = "Set a target device or script in Flash configuration"
 
 [err_detect_openocd]
 zh = "请在工具链设置中检测 OpenOCD"
@@ -73,6 +73,162 @@ en = "Multiple build entries coexist in this workspace; select a build entry in 
 [task_exited_abnormally]
 zh = "烧录任务异常退出：{err}"
 en = "Flash task exited abnormally: {err}"
+
+[no_board]
+zh = "尚未检测到板卡"
+en = "No board detected"
+
+[board_hint]
+zh = "选择探针并检测目标芯片。这里只列出实际读到的板卡，切换时会同步选择探针。"
+en = "Select a probe and detect the target. Only observed boards appear here. Choosing one selects its probe."
+
+[cube_check_ok]
+zh = "已检测到板卡 · {board}"
+en = "Board detected · {board}"
+
+[configured_target]
+zh = "配置 {chip}"
+en = "Configured {chip}"
+
+[configure]
+zh = "配置…"
+en = "Configure…"
+
+[config_title]
+zh = "烧录配置"
+en = "Flash configuration"
+
+[tab_target]
+zh = "目标与连接"
+en = "Target and connection"
+
+[tab_download]
+zh = "下载选项"
+en = "Download options"
+
+[part]
+zh = "目标型号"
+en = "Target device"
+
+[part_hint]
+zh = "输入芯片型号或 pyOCD 目标名"
+en = "Part number or pyOCD target name"
+
+[inferred_part]
+zh = "跟随工程 · {chip}"
+en = "From project · {chip}"
+
+[invalid_part]
+zh = "请输入有效的芯片型号或 pyOCD 目标名"
+en = "Enter a valid part number or pyOCD target name"
+
+[local_backend]
+zh = "本机后端"
+en = "Local backend"
+
+[speed]
+zh = "探针频率 (kHz)"
+en = "Probe speed (kHz)"
+
+[default_speed]
+zh = "使用工具默认频率"
+en = "Tool default"
+
+[pack_hint]
+zh = "可选，.pack 文件或设备包目录"
+en = "Optional .pack file or pack directory"
+
+[loader]
+zh = "外部加载器"
+en = "External loader"
+
+[loader_hint]
+zh = "可选，CubeProgrammer 的 .stldr 文件"
+en = "Optional CubeProgrammer .stldr file"
+
+[openocd_target]
+zh = "OpenOCD 脚本"
+en = "OpenOCD script"
+
+[auto_script]
+zh = "按目标型号自动匹配"
+en = "Match the target automatically"
+
+[matched_script]
+zh = "自动匹配 · {script}"
+en = "Automatic · {script}"
+
+[find_script]
+zh = "搜索目标脚本…"
+en = "Search target scripts…"
+
+[target_hint]
+zh = "当前 OpenOCD 提供 {count} 个目标脚本。可搜索并指定脚本，清除选择可恢复自动匹配。"
+en = "Search {count} target scripts from the current OpenOCD installation. Clear the selection to restore automatic matching."
+
+[no_scripts]
+zh = "未读取到 OpenOCD 目标脚本。请在工具链设置中检测安装目录。"
+en = "No OpenOCD target scripts found. Check the installation in Toolchain Settings."
+
+[err_target_script]
+zh = "当前 OpenOCD 找不到匹配的目标脚本，请在烧录配置中选择"
+en = "Choose a matching target script for this OpenOCD installation in Flash configuration"
+
+[pyocd_hint]
+zh = "填写 pyOCD 支持的目标名。使用未安装的设备包时，请指定 CMSIS-Pack 路径。"
+en = "Enter a target supported by pyOCD. Supply a CMSIS-Pack path for a pack that is not installed."
+
+[cube_hint]
+zh = "CubeProgrammer 使用 ST-LINK 连接目标。写入外部 Flash 时请指定对应的加载器。"
+en = "CubeProgrammer connects via ST-LINK. Select a matching loader for external flash."
+
+[image]
+zh = "烧录文件"
+en = "Image file"
+
+[image_hint]
+zh = "留空使用构建产物，支持 ELF / AXF / HEX / BIN"
+en = "Build output by default · ELF / AXF / HEX / BIN"
+
+[address]
+zh = "BIN 起始地址"
+en = "BIN base address"
+
+[image_note]
+zh = "相对路径先从构建目录查找。更换文件或地址后须重新构建，BIN 文件必须填写起始地址。"
+en = "Relative paths are checked in the build directory first. Rebuild after changing the image or address. BIN files require a base address."
+
+[invalid_address]
+zh = "请输入有效的 32 位地址，例如 0x08000000"
+en = "Enter a 32-bit address such as 0x08000000"
+
+[timeout]
+zh = "烧录超时 (秒)"
+en = "Timeout (s)"
+
+[after_write]
+zh = "写入后"
+en = "After writing"
+
+[verify]
+zh = "校验写入内容"
+en = "Verify flash contents"
+
+[reset]
+zh = "复位并运行"
+en = "Reset and run"
+
+[reset_note]
+zh = "工具栏的“烧录并运行”始终会复位并运行。"
+en = "The toolbar’s Flash and Run action always resets and runs the target."
+
+[save_hint]
+zh = "后端仅保存在本机，其余选项保存到工程。"
+en = "Backend selection is local. Other options are saved in the project."
+
+[save]
+zh = "保存配置"
+en = "Save settings"
 
 [select_board]
 zh = "选择板卡"
@@ -183,16 +339,16 @@ zh = "选择目标芯片"
 en = "Select Target Chip"
 
 [err_select_chip]
-zh = "请选择目标芯片型号"
-en = "Select a target chip"
+zh = "请在烧录配置中指定目标型号或脚本"
+en = "Set the target device or script in Flash configuration"
 
 [err_detect_cube_programmer]
 zh = "未检测到 STM32CubeProgrammer CLI（STM32_Programmer_CLI.exe）"
 en = "STM32CubeProgrammer CLI (STM32_Programmer_CLI.exe) was not detected"
 
 [err_detect_pyocd]
-zh = "未检测到 pyOCD 可执行文件，无法使用 CMSIS-Pack (.FLM) 扩展后端"
-en = "pyOCD executable was not detected; cannot use CMSIS-Pack (.FLM) backend"
+zh = "未检测到 pyOCD，请在工具链设置中配置其路径"
+en = "Set the pyOCD executable path in Toolchain Settings"
 
 [action_probe_check]
 zh = "连接并检测目标芯片"

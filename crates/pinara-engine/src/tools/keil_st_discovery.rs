@@ -153,9 +153,34 @@ pub fn build_openocd_installation(
                 .and_then(|ov| ov.scripts_dir.as_deref())
         });
     let scripts_dir = resolve_openocd_scripts_dir_sync(exe_path, scripts_override);
+    let mut target_scripts = Vec::new();
+    if let Some(root) = &scripts_dir {
+        let mut pending = vec![PathBuf::from("target")];
+        while let Some(folder) = pending.pop() {
+            let Ok(entries) = std::fs::read_dir(root.join(&folder)) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let Ok(kind) = entry.file_type() else {
+                    continue;
+                };
+                let relative = folder.join(entry.file_name());
+                if kind.is_dir() {
+                    pending.push(relative);
+                } else if kind.is_file() {
+                    let script = relative.to_string_lossy().replace('\\', "/");
+                    if pinara_core::flash::is_openocd_target_script(&script) {
+                        target_scripts.push(script);
+                    }
+                }
+            }
+        }
+        target_scripts.sort_unstable();
+    }
     OpenOcdInstallation {
         executable: normalize_clean_path(exe_path),
         scripts_dir,
+        target_scripts,
         version: version.to_string(),
     }
 }
@@ -1082,6 +1107,38 @@ mod tests {
             std::env::temp_dir().join(format!("pinara-eco-{tag}-{}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("create temp eco dir");
         dir
+    }
+
+    #[test]
+    fn openocd_catalog_uses_only_target_scripts_in_the_bound_installation() {
+        let root = unique_eco_dir("openocd-targets");
+        let scripts = root.join("scripts");
+        let target = scripts.join("target");
+        std::fs::create_dir_all(target.join("directory.cfg")).unwrap();
+        std::fs::create_dir_all(target.join("nordic")).unwrap();
+        for file in [
+            "stm32u5x.cfg",
+            "rp2040.cfg",
+            "nordic/nrf52.cfg",
+            "test.tcl",
+            "invalid;cmd.cfg",
+        ] {
+            std::fs::write(target.join(file), "").unwrap();
+        }
+        let installation = build_openocd_installation(
+            &root.join("bin/openocd.exe"),
+            "",
+            &UserToolsConfig::default(),
+        );
+        assert_eq!(
+            installation.target_scripts,
+            [
+                "target/nordic/nrf52.cfg",
+                "target/rp2040.cfg",
+                "target/stm32u5x.cfg"
+            ]
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

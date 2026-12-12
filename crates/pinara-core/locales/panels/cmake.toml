@@ -147,8 +147,8 @@ zh = "选择目标芯片…"
 en = "Select target chip…"
 
 [chip_tooltip]
-zh = "目标芯片规格写入 .pinara/project.toml（换插 ST-LINK / CMSIS-DAP 无需改工程）"
-en = "Target chip spec stored in .pinara/project.toml (hot-swap ST-LINK / CMSIS-DAP without editing project config)"
+zh = "打开烧录配置，设置目标芯片、探针频率和下载选项"
+en = "Configure the target chip, probe speed and flash options"
 
 [probe_tooltip]
 zh = "本机 USB 探针选择（多探针记忆保存在 .pinara/local.toml，点击打开烧录与探针面板）"

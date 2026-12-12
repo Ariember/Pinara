@@ -17,10 +17,9 @@ use gpui_kit::{
 use pinara_core::{
     BuildActionKind, BuildProviderKind, BuildStatus, CmakeConfigurePreset, CmakeFileApiSnapshot,
     CmakePresetCatalog, CmakeTargetModel, CmakeToolchainVerification,
-    DerivedCompileCommandsSnapshot, DeviceBackendKind, DeviceBackendPreference,
-    DiscoveredProjectEntry, KeilBuildBackendMode, KeilCompilerKind, KeilOutputKind,
-    LocalProjectConfig, MakefileProject, MinimalPresetPreview, PresetIssueSeverity, ProbeKind,
-    ProjectConfig, UvprojxProject, UvprojxTarget, WorkspaceTrustState, builtin_target_chips, tr,
+    DerivedCompileCommandsSnapshot, DiscoveredProjectEntry, KeilBuildBackendMode, KeilCompilerKind,
+    KeilOutputKind, LocalProjectConfig, MakefileProject, MinimalPresetPreview, PresetIssueSeverity,
+    ProjectConfig, UvprojxProject, UvprojxTarget, WorkspaceTrustState, tr,
 };
 use pinara_engine::process::CancelToken;
 
@@ -1538,55 +1537,32 @@ fn render_target_picker_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkben
 
 #[inline(never)]
 fn render_chip_picker_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> AnyElement {
-    let has_workspace = wb.workspace_root_path().is_some();
     let active_chip = wb.active_target_chip();
-    let selected_id = active_chip.as_ref().map(|c| c.chip_id.clone());
     let current = active_chip
         .as_ref()
         .map(|c| c.display_name.clone())
         .or_else(|| wb.flash_profile_id().map(str::to_owned))
         .unwrap_or_else(|| tr!("panels.cmake.chip_unselected").to_string());
-    let probe_kind = wb
-        .active_probe_selector()
-        .map(|p| p.probe_kind)
-        .unwrap_or(ProbeKind::StLink);
-    let backend_for_badge = match wb.effective_backend_preference() {
-        DeviceBackendPreference::Auto | DeviceBackendPreference::OpenOcd => {
-            DeviceBackendKind::OpenOcd
-        }
-        DeviceBackendPreference::CubeProgrammerCli => DeviceBackendKind::CubeProgrammerCli,
-        DeviceBackendPreference::PyOcdPack => DeviceBackendKind::PyOcdPack,
-    };
-    let view = cx.entity();
-    let epoch = wb.workspace_epoch;
-
-    let trigger = picker_trigger(
-        "btn-cmake-chip-picker",
-        current,
-        !has_workspace || wb.cmake_project.inspecting,
-    )
-    .tooltip(tr!("panels.cmake.chip_tooltip"))
-    .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
-        menu = ui::choice_menu(menu);
-        for chip in builtin_target_chips() {
-            let v = view.clone();
-            let cid = chip.chip_id.clone();
-            let tier = chip.support_tier_for(probe_kind, backend_for_badge);
-            menu = menu.item(
-                PopupMenuItem::new(format!("{} · {}", chip.display_name, tier.label()))
-                    .checked(selected_id.as_deref() == Some(cid.as_str()))
-                    .on_click(move |_, _, cx| {
-                        let chosen = cid.clone();
-                        v.update(cx, |this, cx| {
-                            if this.workspace_epoch == epoch {
-                                this.select_project_target_chip(chosen, cx);
-                            }
-                        });
-                    }),
-            );
-        }
-        menu
-    });
+    let trigger = Button::new("btn-cmake-chip-picker")
+        .outline()
+        .small()
+        .w_full()
+        .disabled(!wb.can_configure_flash())
+        .tooltip(tr!("panels.cmake.chip_tooltip"))
+        .on_click(cx.listener(|this, _, window, cx| this.open_flash_config(window, cx)))
+        .child(
+            h_flex()
+                .w_full()
+                .min_w_0()
+                .gap_1()
+                .justify_between()
+                .child(div().min_w_0().truncate().text_size(px(12.)).child(current))
+                .child(
+                    PinaraIcon::Sliders
+                        .sized(13.)
+                        .text_color(cx.theme().muted_foreground),
+                ),
+        );
 
     picker_row(
         tr!("panels.cmake.label_chip"),

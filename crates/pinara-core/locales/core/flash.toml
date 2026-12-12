@@ -247,8 +247,8 @@ zh = "STM32CubeProgrammer CLI"
 en = "STM32CubeProgrammer CLI"
 
 [backend_pyocd]
-zh = "pyOCD (CMSIS-Pack .FLM)"
-en = "pyOCD (CMSIS-Pack .FLM)"
+zh = "pyOCD"
+en = "pyOCD"
 
 [backend_pref_auto]
 zh = "自动路由"
@@ -291,8 +291,8 @@ zh = "芯片 \"{chip}\" 未声明 pyOCD target 名称，无法启动 pyOCD"
 en = "Target chip \"{chip}\" has no pyOCD target identifier configured"
 
 [err_openocd_missing_target_script]
-zh = "芯片 \"{chip}\" 缺少内置 OpenOCD target 脚本，请使用 pyOCD + CMSIS-Pack (.FLM) 后端"
-en = "Target chip \"{chip}\" has no OpenOCD target script; use the pyOCD + CMSIS-Pack (.FLM) backend"
+zh = "芯片 \"{chip}\" 没有匹配的 OpenOCD 目标脚本，请指定脚本或选择其他后端"
+en = "No OpenOCD target script matches \"{chip}\". Specify a script or choose another backend."
 
 [err_external_loader_requires_stlink]
 zh = "外部存储 Loader (.stldr) 需要连接 ST-LINK 并通过 STM32CubeProgrammer CLI 烧录"

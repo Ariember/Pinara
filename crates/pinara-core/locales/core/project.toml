@@ -105,3 +105,15 @@ en = "CMAKE_MAKE_PROGRAM in CMake cache ({actual}) differs from the selected Nin
 [make_program_missing_detail]
 zh = "CMake File API 缓存摘要未报告 CMAKE_MAKE_PROGRAM（期望 {expected}）"
 en = "CMake File API cache summary did not report CMAKE_MAKE_PROGRAM (expected {expected})"
+
+[err_openocd_target]
+zh = "请选择 OpenOCD 的 target 目录中的 .cfg 脚本"
+en = "Choose a .cfg script from the OpenOCD target directory"
+
+[err_adapter_speed]
+zh = "探针频率须为正整数，留空使用工具默认值"
+en = "Enter a positive probe frequency or leave it blank for the tool default"
+
+[err_flash_timeout]
+zh = "烧录超时须为至少 5 秒的整数"
+en = "Enter a flash timeout of at least 5 whole seconds"

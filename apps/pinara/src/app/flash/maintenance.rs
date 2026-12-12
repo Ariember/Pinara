@@ -22,9 +22,11 @@ use pinara_engine::flash::{
 use pinara_engine::process::CancelToken;
 
 use super::PinaraWorkbench;
-use super::probes::PendingProbeAction;
+use super::probes::{BoardIdentity, PendingProbeAction};
 use crate::icons::PinaraIcon;
 use crate::ui::Tag;
+use pinara_core::DeviceBackendPreference;
+use pinara_engine::flash::{CubeProbeRequest, ProbeResolution, run_cube_probe_check};
 
 #[derive(Default)]
 pub(in crate::app) struct ProbeCheckUiState {
@@ -61,8 +63,54 @@ impl Drop for StLinkMaintenanceModalState {
 }
 
 impl PinaraWorkbench {
-    /// Explicit user-triggered SWD target connection check (`init; halt; flash probe 0; resume; shutdown`).
-    /// Never triggered automatically by USB probe list refresh (§5.1).
+    fn probe_check_backend(
+        &self,
+        probe: &ProbeSelector,
+    ) -> Result<DeviceBackendKind, &'static str> {
+        let chip = self.active_target_chip();
+        let pref = self.effective_backend_preference();
+        let cube = pref == DeviceBackendPreference::CubeProgrammerCli
+            || (pref == DeviceBackendPreference::Auto
+                && probe.probe_kind == ProbeKind::StLink
+                && self.ready_cube_programmer_path().is_some()
+                && chip
+                    .as_ref()
+                    .is_none_or(|c| self.validate_openocd_target(c).is_err()));
+        let backend = if cube {
+            if probe.probe_kind != ProbeKind::StLink || probe.raw_serial_str().is_none() {
+                return Err(tr!(
+                    "core.flash.err_maintenance_requires_unique_stlink_serial"
+                ));
+            }
+            self.ready_cube_programmer_path()
+                .ok_or(tr!("devices.flash.err_detect_cube_programmer"))?;
+            DeviceBackendKind::CubeProgrammerCli
+        } else {
+            self.validate_openocd_target(&chip.ok_or(tr!("devices.flash.err_select_chip"))?)?;
+            DeviceBackendKind::OpenOcd
+        };
+        if let Some(inv) = &self.flash_panel.probes.inventory {
+            inv.validate_unique_addressing(probe, backend, cube)?;
+        }
+        Ok(backend)
+    }
+
+    pub(super) fn probe_check_available(&self) -> Result<(), &'static str> {
+        if self.workspace.is_none() || !self.cmake_project.trust_state.is_trusted() {
+            return Err(tr!("devices.flash.err_trust_workspace"));
+        }
+        if self.flash_panel.probe_check.cancel.is_some() || self.flash_panel.is_running() {
+            return Err(tr!("workbench.workflow.status_workflow_busy"));
+        }
+        match self.workspace_probe_resolution()? {
+            ProbeResolution::NeedsUserChoice(_) => Ok(()),
+            _ => self
+                .probe_check_backend(&self.active_probe_selector()?)
+                .map(|_| ()),
+        }
+    }
+
+    /// Explicit target connection only. USB refresh never halts or touches a board.
     pub(in crate::app) fn start_probe_check(
         &mut self,
         _window: &mut Window,
@@ -79,55 +127,79 @@ impl PinaraWorkbench {
             cx.notify();
             return;
         }
-        let Some(chip) = self.active_target_chip() else {
-            self.flash_panel.warning = Some(tr!("devices.flash.err_select_chip").to_owned());
-            cx.notify();
-            return;
-        };
-        let Some(openocd) = self.ready_openocd_installation() else {
-            self.flash_panel.warning = Some(self.missing_openocd_error().to_owned());
-            cx.notify();
-            return;
-        };
         let ws_id = ws.workspace_id;
         let working_dir = ws.root_path.clone();
         let Some(probe_selector) = self.ensure_probe_or_prompt(PendingProbeAction::ProbeCheck, cx)
         else {
             return;
         };
-        if let Some(inv) = self.flash_panel.probes.inventory.as_ref()
-            && let Err(err) =
-                inv.validate_unique_addressing(&probe_selector, DeviceBackendKind::OpenOcd, false)
-        {
-            self.flash_panel.warning = Some(err.to_owned());
-            cx.notify();
-            return;
-        }
-
-        let profile = chip.to_device_profile(probe_selector.probe_kind, DeviceBackendKind::OpenOcd);
-        let bound_scripts_dir = openocd.scripts_dir;
+        let backend = match self.probe_check_backend(&probe_selector) {
+            Ok(backend) => backend,
+            Err(err) => {
+                self.flash_panel.warning = Some(err.into());
+                cx.notify();
+                return;
+            }
+        };
+        let chip = self.active_target_chip();
         let epoch = self.workspace_epoch;
         let task_id = TaskId(self.next_task_id);
         self.next_task_id += 1;
 
-        let req = ProbeCheckRequest {
-            task_id,
-            workspace_id: ws_id,
-            workspace_epoch: epoch,
-            working_dir,
-            openocd_executable: openocd.executable,
-            extra_search_dirs: Vec::new(),
-            profile,
-            probe_selector,
-            timeout_secs: DEFAULT_PROBE_CHECK_TIMEOUT_SECS,
-        };
         let cancel = CancelToken::new();
-        self.flash_panel.probe_check.cancel = Some(cancel.clone());
-        self.flash_panel.warning = None;
         let locks = self.runtime.device_locks();
-        let job = self.runtime.handle().spawn(async move {
-            run_openocd_probe_check_with_scripts(req, bound_scripts_dir, &locks, cancel).await
-        });
+        let probe = probe_selector.clone();
+        let job = if backend == DeviceBackendKind::CubeProgrammerCli {
+            let Some(executable) = self.ready_cube_programmer_path() else {
+                return;
+            };
+            let request = CubeProbeRequest {
+                task_id,
+                workspace_id: ws_id,
+                workspace_epoch: epoch,
+                working_dir,
+                executable,
+                probe,
+                speed_khz: self
+                    .cmake_project
+                    .project_config
+                    .device
+                    .as_ref()
+                    .and_then(|d| d.adapter_speed_khz),
+            };
+            let token = cancel.clone();
+            self.runtime.handle().spawn(async move {
+                let observed = run_cube_probe_check(request, &locks, token).await?;
+                let board = BoardIdentity::from_cube(&observed);
+                let message = tr!("devices.flash.cube_check_ok", board = board.label());
+                Ok((board, message))
+            })
+        } else {
+            let (Some(chip), Some(openocd)) = (&chip, self.ready_openocd_installation()) else {
+                return;
+            };
+            let req = ProbeCheckRequest {
+                task_id,
+                workspace_id: ws_id,
+                workspace_epoch: epoch,
+                working_dir,
+                openocd_executable: openocd.executable,
+                extra_search_dirs: Vec::new(),
+                profile: chip.to_device_profile(probe.probe_kind, backend),
+                probe_selector: probe,
+                timeout_secs: DEFAULT_PROBE_CHECK_TIMEOUT_SECS,
+            };
+            let token = cancel.clone();
+            self.runtime.handle().spawn(async move {
+                let outcome =
+                    run_openocd_probe_check_with_scripts(req, openocd.scripts_dir, &locks, token)
+                        .await;
+                openocd_reading(&outcome)
+            })
+        };
+        self.flash_panel.probes.forget_board(&probe_selector);
+        self.flash_panel.probe_check.cancel = Some(cancel);
+        self.flash_panel.warning = None;
 
         self.flash_panel.probe_check.task = Some(cx.spawn(async move |this, cx| {
             let res = job.await;
@@ -135,18 +207,27 @@ impl PinaraWorkbench {
                 if this.workspace_epoch != epoch {
                     return;
                 }
-                this.finish_probe_check(res.map_err(|err| err.to_string()));
+                this.flash_panel.probe_check.cancel = None;
+                this.flash_panel.probe_check.task = None;
+                if this.active_probe_selector().ok().as_ref() == Some(&probe_selector)
+                    && this.active_target_chip() == chip
+                {
+                    this.finish_probe_check(res.map_err(|err| err.to_string()).and_then(|r| r));
+                }
                 cx.notify();
             });
         }));
         cx.notify();
     }
 
-    pub(super) fn finish_probe_check(&mut self, result: Result<ProbeCheckOutcome, String>) {
-        self.flash_panel.probe_check.cancel = None;
-        self.flash_panel.probe_check.task = None;
-        match result.and_then(|outcome| format_probe_check_outcome(&outcome)) {
-            Ok(summary) => self.notices.success(summary),
+    pub(super) fn finish_probe_check(&mut self, result: Result<(BoardIdentity, String), String>) {
+        match result {
+            Ok((board, summary)) => {
+                if let Ok(probe) = self.active_probe_selector() {
+                    self.flash_panel.probes.record_board(probe, board);
+                }
+                self.notices.success(summary);
+            }
             Err(message) => self.flash_panel.warning = Some(message),
         }
     }
@@ -283,6 +364,7 @@ impl PinaraWorkbench {
 
         if action == StLinkMaintenanceAction::ReadDeviceInfo {
             self.next_task_id += 1;
+            self.flash_panel.probes.forget_board(&probe_to_check);
             // Drop any previous held lease before re-acquiring and re-inspecting target identity.
             modal.session = None;
             modal.inspecting_target = true;
@@ -319,6 +401,10 @@ impl PinaraWorkbench {
                         m.inspecting_target = false;
                         match res {
                             Ok(Ok(session)) => {
+                                this.flash_panel.probes.record_board(
+                                    m.probe_selector.clone(),
+                                    BoardIdentity::from_cube(session.observed_target()),
+                                );
                                 this.notices
                                     .success(session.inspect_outcome().summary_message.clone());
                                 m.outcome = Some(session.inspect_outcome().clone());
@@ -786,20 +872,30 @@ impl PinaraWorkbench {
     }
 }
 
-fn format_probe_check_outcome(outcome: &ProbeCheckOutcome) -> Result<String, String> {
+pub(super) fn openocd_reading(
+    outcome: &ProbeCheckOutcome,
+) -> Result<(BoardIdentity, String), String> {
     if outcome.connected {
         let p = &outcome.parsed_output;
         let voltage = p
             .target_voltage_v
             .map(|v| format!("{v:.2} V"))
             .unwrap_or_else(|| "N/A".into());
-        Ok(tr!(
-            "devices.flash.probe_check_ok",
-            duration_ms = outcome.duration_ms,
-            dpidr = p.swd_dpidr.as_deref().unwrap_or("N/A"),
-            device_id = p.device_id.as_deref().unwrap_or("N/A"),
-            flash_kib = p.flash_size_kib.unwrap_or(0),
-            voltage = voltage
+        let board = BoardIdentity::from_openocd(p)
+            .ok_or_else(|| tr!("engine.flash.probe_exit_zero_no_target_id").to_owned())?;
+        Ok((
+            board,
+            tr!(
+                "devices.flash.probe_check_ok",
+                duration_ms = outcome.duration_ms,
+                dpidr = p.swd_dpidr.as_deref().unwrap_or("N/A"),
+                device_id = p.device_id.as_deref().unwrap_or("N/A"),
+                flash_kib = p
+                    .flash_size_kib
+                    .map(|kib| kib.to_string())
+                    .unwrap_or_else(|| "N/A".into()),
+                voltage = voltage
+            ),
         ))
     } else {
         let reason = outcome

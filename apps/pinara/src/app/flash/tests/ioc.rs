@@ -100,7 +100,11 @@ fn ioc_selection_requires_unique_match_and_drives_flash_and_debug(cx: &mut TestA
                 Some(128)
             );
 
-            w.select_project_target_chip("STM32F103C8Tx".into(), cx);
+            w.cmake_project
+                .project_config
+                .device
+                .get_or_insert_default()
+                .chip = Some("STM32F103C8Tx".into());
             assert_eq!(w.active_target_chip().unwrap().flash_size_kib(), Some(64));
             w.cmake_project.project_config.device = None;
             w.on_project_selection_mutated();

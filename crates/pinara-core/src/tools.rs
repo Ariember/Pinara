@@ -481,6 +481,7 @@ impl ToolchainProbeReport {
         Some(OpenOcdInstallation {
             executable: active.path.clone(),
             scripts_dir: active.scripts_dir.clone(),
+            target_scripts: Vec::new(),
             version: active.version.clone().unwrap_or_default(),
         })
     }

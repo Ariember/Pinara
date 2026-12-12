@@ -1789,7 +1789,7 @@ impl StLinkMaintenanceSession {
             request.workspace_epoch,
             &request.working_dir,
             &request.cube_programmer_executable,
-            &request.chip,
+            Some(&request.chip),
             &request.probe_selector,
             &read_args,
             request.timeout_secs,
@@ -1938,6 +1938,50 @@ impl StLinkMaintenanceSession {
     }
 }
 
+/// A connection check can discover the board before a project part has been chosen.
+pub struct CubeProbeRequest {
+    pub task_id: TaskId,
+    pub workspace_id: WorkspaceId,
+    pub workspace_epoch: WorkspaceEpoch,
+    pub working_dir: PathBuf,
+    pub executable: PathBuf,
+    pub probe: ProbeSelector,
+    pub speed_khz: Option<u32>,
+}
+
+pub async fn run_cube_probe_check(
+    request: CubeProbeRequest,
+    locks: &DeviceLockRegistry,
+    cancel: CancelToken,
+) -> Result<ObservedStLinkTarget, String> {
+    let args = pinara_core::flash::build_cube_probe_plan(&request.probe, request.speed_khz)
+        .map_err(|err| err.to_string())?;
+    let _lease = locks
+        .try_acquire(
+            &request.probe,
+            request.task_id,
+            request.workspace_id,
+            DeviceOperationKind::ProbeCheck,
+            pinara_core::tr!("devices.flash.action_probe_check").to_owned(),
+        )
+        .map_err(|err| err.to_string())?;
+    let (outcome, observed) = execute_cube_read_target_under_lease(
+        request.task_id,
+        request.workspace_id,
+        request.workspace_epoch,
+        &request.working_dir,
+        &request.executable,
+        None,
+        &request.probe,
+        &args,
+        pinara_core::DEFAULT_PROBE_CHECK_TIMEOUT_SECS,
+        Instant::now(),
+        cancel,
+    )
+    .await;
+    observed.ok_or(outcome.summary_message)
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn execute_cube_read_target_under_lease(
     task_id: TaskId,
@@ -1945,7 +1989,7 @@ async fn execute_cube_read_target_under_lease(
     workspace_epoch: WorkspaceEpoch,
     working_dir: &Path,
     cube_exe: &Path,
-    chip: &TargetChipSpec,
+    chip: Option<&TargetChipSpec>,
     probe_selector: &ProbeSelector,
     read_args: &[String],
     timeout_secs: u64,
@@ -2003,9 +2047,15 @@ async fn execute_cube_read_target_under_lease(
                 );
             };
 
-            if let Err(mismatch) =
-                validate_observed_stlink_target_for_chip(chip, probe_selector, &observed)
-            {
+            let check = match chip {
+                Some(chip) => {
+                    validate_observed_stlink_target_for_chip(chip, probe_selector, &observed)
+                }
+                None => {
+                    pinara_core::flash::validate_observed_stlink_probe(probe_selector, &observed)
+                }
+            };
+            if let Err(mismatch) = check {
                 return (
                     StLinkMaintenanceOutcome {
                         task_id,
@@ -2175,7 +2225,7 @@ async fn execute_destructive_cube_with_precheck_under_lease(
         workspace_epoch,
         working_dir,
         cube_exe,
-        chip,
+        Some(chip),
         probe_selector,
         &precheck_args,
         timeout_secs,
@@ -2475,7 +2525,7 @@ pub async fn run_stlink_maintenance(
                 request.workspace_epoch,
                 &request.working_dir,
                 &request.cube_programmer_executable,
-                &request.chip,
+                Some(&request.chip),
                 &request.probe_selector,
                 &args,
                 request.timeout_secs,

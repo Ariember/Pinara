@@ -359,6 +359,15 @@ impl TargetChipSpec {
         (total >= 1024).then_some((total / 1024) as u32)
     }
 
+    fn set_openocd_target(&mut self, script: &str) {
+        if self.target_script != script {
+            self.target_script = script.to_owned();
+            // A custom script chooses its own TAP. Do not reuse a different family's CPU.
+            self.cpu_tap_name.clear();
+        }
+        self.openocd_native_flash_supported = !script.is_empty();
+    }
+
     /// OpenOCD Tcl expression referring to the primary debug CPU TAP (`stm32f1x.cpu`, `stm32h7x.cpu0`, etc.).
     pub fn effective_cpu_tap_expression(&self) -> &str {
         let trimmed = self.cpu_tap_name.trim();
@@ -424,6 +433,7 @@ pub fn evaluate_support_tier(
     backend: DeviceBackendKind,
 ) -> SupportTier {
     if chip.chip_id.eq_ignore_ascii_case("stm32f103_md")
+        && chip.target_script == "target/stm32f1x.cfg"
         && probe_kind == ProbeKind::StLink
         && backend == DeviceBackendKind::OpenOcd
     {
@@ -718,26 +728,10 @@ pub fn find_target_chip(id_or_part: &str) -> Option<TargetChipSpec> {
         && rest.len() >= 4
         && rest.chars().take(2).any(|c| c.is_ascii_alphabetic())
         && rest.chars().any(|c| c.is_ascii_digit())
-        && let Some(pyocd_target) = normalize_pyocd_pack_target(trimmed)
     {
-        return Some(TargetChipSpec {
-            chip_id: trimmed.to_ascii_lowercase(),
-            chip_name: trimmed.to_string(),
-            display_name: trimmed.to_string(),
-            family: Stm32FamilyKind::Custom,
-            target_script: String::new(),
-            cpu_tap_name: String::new(),
-            pyocd_target: Some(pyocd_target),
-            memory_regions: Vec::new(),
-            svd_source: None,
-            openocd_native_flash_supported: false,
-            pack_path: None,
-            external_loader: None,
-            transport: DebugTransport::Swd,
-            adapter_speed_khz: None,
-            expected_device_id: None,
-            notes: String::new(),
-        });
+        let chip = generic_tool_target(trimmed, None, None);
+        chip.pyocd_target.as_ref()?;
+        return Some(chip);
     }
 
     None
@@ -777,31 +771,104 @@ pub fn resolve_target_chip_with_assets(
         return Some(chip);
     }
 
-    // Any CMSIS-Pack-backed device part number (even outside STM32 families) resolves cleanly to a
-    // pyOCD Pack target when `pack_path` is provided.
-    if pack_path.is_some() {
-        let pyocd_target = normalize_pyocd_pack_target(trimmed)?;
-        return Some(TargetChipSpec {
-            chip_id: trimmed.to_ascii_lowercase(),
-            chip_name: trimmed.to_string(),
-            display_name: trimmed.to_string(),
-            family: Stm32FamilyKind::Custom,
-            target_script: String::new(),
-            cpu_tap_name: String::new(),
-            pyocd_target: Some(pyocd_target),
-            memory_regions: Vec::new(),
-            svd_source: None,
-            openocd_native_flash_supported: false,
-            pack_path,
-            external_loader,
-            transport: DebugTransport::Swd,
-            adapter_speed_khz: None,
-            expected_device_id: None,
-            notes: String::new(),
-        });
-    }
+    pack_path.as_ref()?;
+    let chip = generic_tool_target(trimmed, pack_path, external_loader);
+    chip.pyocd_target.as_ref()?;
+    Some(chip)
+}
 
-    None
+fn generic_tool_target(
+    name: &str,
+    pack_path: Option<PathBuf>,
+    external_loader: Option<PathBuf>,
+) -> TargetChipSpec {
+    TargetChipSpec {
+        chip_id: name.to_ascii_lowercase(),
+        chip_name: name.to_owned(),
+        display_name: name.to_owned(),
+        family: Stm32FamilyKind::Custom,
+        target_script: String::new(),
+        cpu_tap_name: String::new(),
+        pyocd_target: normalize_pyocd_pack_target(name),
+        memory_regions: Vec::new(),
+        svd_source: None,
+        openocd_native_flash_supported: false,
+        pack_path,
+        external_loader,
+        transport: DebugTransport::Swd,
+        adapter_speed_khz: None,
+        expected_device_id: None,
+        notes: String::new(),
+    }
+}
+
+/// Only allow a target script name, never a path outside the installation or a Tcl expression.
+pub fn is_openocd_target_script(script: &str) -> bool {
+    script
+        .strip_prefix("target/")
+        .and_then(|s| s.strip_suffix(".cfg"))
+        .is_some_and(|stem| {
+            stem.split('/').all(|component| {
+                !component.is_empty()
+                    && !component.starts_with('.')
+                    && component
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | '+'))
+            })
+        })
+}
+
+/// Recognize an exact OpenOCD target, or the longest matching STM32 family script
+/// (e.g. stm32wbax before stm32wbx). Other parts need an explicit script or a pyOCD target.
+fn installed_target<'a>(name: &str, scripts: &'a [String]) -> Option<&'a str> {
+    let lower = name.to_ascii_lowercase();
+    scripts
+        .iter()
+        .filter_map(|script| {
+            let stem = script.rsplit('/').next()?.strip_suffix(".cfg")?;
+            if stem.eq_ignore_ascii_case(&lower) {
+                return Some((usize::MAX, script.as_str()));
+            }
+            let family = stem.strip_suffix('x').unwrap_or(stem);
+            (family.starts_with("stm32") && family.len() >= 7 && lower.starts_with(family))
+                .then_some((family.len(), script.as_str()))
+        })
+        .max_by_key(|(score, _)| *score)
+        .map(|(_, script)| script)
+}
+
+/// Resolve the part independently from the installed backend. Keep the memory map and
+/// expected device ID of known parts even when the user chooses a different target script.
+pub fn resolve_toolchain_target(
+    id_or_part: &str,
+    pack_path: Option<PathBuf>,
+    external_loader: Option<PathBuf>,
+    target_override: Option<&str>,
+    scripts: &[String],
+) -> Option<TargetChipSpec> {
+    let name = id_or_part.trim();
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return None;
+    }
+    let mut chip = resolve_target_chip_with_assets(name, pack_path, external_loader.clone())
+        // OpenOCD script names and pyOCD target names have different character sets.
+        .unwrap_or_else(|| generic_tool_target(name, None, external_loader));
+    let script = target_override.or_else(|| {
+        if chip.target_script.is_empty() && chip.pack_path.is_none() {
+            installed_target(name, scripts)
+        } else {
+            None
+        }
+    });
+    if let Some(script) = script {
+        if !is_openocd_target_script(script) {
+            return None;
+        }
+        chip.set_openocd_target(script);
+    } else if chip.target_script.is_empty() && chip.pyocd_target.is_none() {
+        return None;
+    }
+    Some(chip)
 }
 
 /// Read-only helper extracting `Mcu.UserName` or `Mcu.Name` from an STM32CubeMX `.ioc` file.
@@ -1039,6 +1106,7 @@ impl DeviceProfile {
     pub fn to_target_chip_spec(&self) -> TargetChipSpec {
         let family = Stm32FamilyKind::from_target_script(&self.target_script);
         if let Some(mut chip) = find_target_chip(&self.id) {
+            chip.set_openocd_target(&self.target_script);
             chip.transport = self.transport;
             if self.adapter_speed_khz.is_some() {
                 chip.adapter_speed_khz = self.adapter_speed_khz;
@@ -2119,11 +2187,8 @@ impl ObservedStLinkTarget {
         })
     }
 }
-
-/// Validates that the observed connected ST-LINK & MCU match the requested unique ST-LINK serial
-/// and configured `TargetChipSpec` before unlocking or executing destructive maintenance.
-pub fn validate_observed_stlink_target_for_chip(
-    chip: &TargetChipSpec,
+/// Check evidence from a read-only ST-LINK connection before associating a board with a probe.
+pub fn validate_observed_stlink_probe(
     selector: &ProbeSelector,
     observed: &ObservedStLinkTarget,
 ) -> Result<(), PinaraError> {
@@ -2154,6 +2219,16 @@ pub fn validate_observed_stlink_target_for_chip(
             crate::tr!("engine.flash.cube_maint_missing_target_evidence").to_string(),
         ));
     }
+    Ok(())
+}
+
+/// Validate both the observed probe and the configured part before any maintenance operation.
+pub fn validate_observed_stlink_target_for_chip(
+    chip: &TargetChipSpec,
+    selector: &ProbeSelector,
+    observed: &ObservedStLinkTarget,
+) -> Result<(), PinaraError> {
+    validate_observed_stlink_probe(selector, observed)?;
     if let Some(exp_id) = chip
         .expected_device_id
         .as_deref()
@@ -2240,7 +2315,7 @@ pub fn build_cube_programmer_flash_plan(
         ));
     }
     let img_path = validate_cli_path_arg(program_image.path)?;
-    let mut args = build_cube_programmer_connect_args(chip, selector, false)?;
+    let mut args = build_cube_programmer_connect_args(chip.adapter_speed_khz, selector, false)?;
     if let Some(loader) = &chip.external_loader {
         let loader_str = validate_cli_path_arg(loader)?;
         args.push("-el".into());
@@ -2323,7 +2398,7 @@ pub fn build_cube_programmer_maintenance_plan(
     }
 
     let hotplug = action == StLinkMaintenanceAction::ReadDeviceInfo;
-    let mut args = build_cube_programmer_connect_args(chip, selector, hotplug)?;
+    let mut args = build_cube_programmer_connect_args(chip.adapter_speed_khz, selector, hotplug)?;
     match action {
         StLinkMaintenanceAction::ReadDeviceInfo => {
             args.push("-ob".into());
@@ -2345,8 +2420,22 @@ pub fn build_cube_programmer_maintenance_plan(
     Ok(args)
 }
 
+/// Read the target identity through a specific ST-LINK, without a configured MCU or a write.
+pub fn build_cube_probe_plan(
+    selector: &ProbeSelector,
+    speed_khz: Option<u32>,
+) -> Result<Vec<String>, PinaraError> {
+    selector.validate()?;
+    if selector.probe_kind != ProbeKind::StLink || selector.raw_serial_str().is_none() {
+        return Err(PinaraError::InvalidState(
+            crate::tr!("core.flash.err_maintenance_requires_unique_stlink_serial").into(),
+        ));
+    }
+    build_cube_programmer_connect_args(speed_khz, selector, true)
+}
+
 fn build_cube_programmer_connect_args(
-    chip: &TargetChipSpec,
+    speed_khz: Option<u32>,
     selector: &ProbeSelector,
     hotplug: bool,
 ) -> Result<Vec<String>, PinaraError> {
@@ -2357,7 +2446,7 @@ fn build_cube_programmer_connect_args(
     if hotplug {
         args.push("mode=HOTPLUG".to_string());
     }
-    if let Some(speed) = chip.adapter_speed_khz {
+    if let Some(speed) = speed_khz {
         args.push(format!("freq={speed}"));
     }
     Ok(args)
@@ -3206,6 +3295,92 @@ pub fn validate_flash_record(record: &FlashRecord) -> Result<(), PinaraError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn toolchain_targets_match_installed_scripts_and_preserve_known_limits() {
+        let targets = [
+            "stm32u5x",
+            "stm32wbx",
+            "stm32wbax",
+            "rp2040",
+            "nordic/nrf52",
+            "1986ве1т",
+        ]
+        .map(|stem| format!("target/{stem}.cfg"));
+        let resolve =
+            |part, script| resolve_toolchain_target(part, None, None, script, &targets).unwrap();
+        assert_eq!(
+            resolve("STM32U575ZITx", None).target_script,
+            "target/stm32u5x.cfg"
+        );
+        assert_eq!(
+            resolve("STM32WBA52CG", None).target_script,
+            "target/stm32wbax.cfg"
+        );
+        assert_eq!(resolve("RP2040", None).target_script, "target/rp2040.cfg");
+        assert_eq!(
+            resolve("nrf52", None).target_script,
+            "target/nordic/nrf52.cfg"
+        );
+        let unicode = resolve("1986ве1т", None);
+        assert_eq!(unicode.target_script, "target/1986ве1т.cfg");
+        assert!(unicode.pyocd_target.is_none());
+        let chip = resolve("Pico", Some("target/rp2040.cfg"));
+        let probe = ProbeSelector::any(ProbeKind::CmsisDap);
+        let route = DeviceBackendRouter::route(
+            &chip,
+            &probe,
+            DeviceOperationKind::Flash,
+            DeviceBackendPreference::Auto,
+        )
+        .unwrap();
+        assert_eq!(route.backend, DeviceBackendKind::OpenOcd);
+        assert_eq!(route.device_profile.target_script, "target/rp2040.cfg");
+        assert_eq!(chip.effective_cpu_tap_expression(), "[target current]");
+        let py = resolve("nRF52840", None);
+        assert_eq!(py.pyocd_target.as_deref(), Some("nrf52840"));
+        assert_eq!(
+            DeviceBackendRouter::route(
+                &py,
+                &probe,
+                DeviceOperationKind::Flash,
+                DeviceBackendPreference::Auto
+            )
+            .unwrap()
+            .backend,
+            DeviceBackendKind::PyOcdPack
+        );
+        let packed = resolve_toolchain_target(
+            "STM32U575ZITx",
+            Some("dfp.pack".into()),
+            None,
+            None,
+            &targets,
+        )
+        .unwrap();
+        assert!(!packed.openocd_native_flash_supported);
+        let custom = resolve("STM32F103C8Tx", Some("target/custom.cfg"));
+        let profile = custom.to_device_profile(ProbeKind::StLink, DeviceBackendKind::OpenOcd);
+        let restored = profile.to_target_chip_spec();
+        assert_eq!(restored.target_script, custom.target_script);
+        assert_eq!(restored.effective_cpu_tap_expression(), "[target current]");
+        assert_eq!(custom.flash_size_kib(), Some(64));
+        assert_eq!(custom.expected_device_id.as_deref(), Some("0x410"));
+        assert_eq!(
+            custom.support_tier_for(ProbeKind::StLink, DeviceBackendKind::OpenOcd),
+            SupportTier::Experimental
+        );
+        for invalid in [
+            "other.cfg",
+            "target/../other.cfg",
+            "target/a;b.cfg",
+            "target/[$x].cfg",
+        ] {
+            assert!(
+                resolve_toolchain_target("chip", None, None, Some(invalid), &targets).is_none()
+            );
+        }
+    }
 
     #[test]
     fn builtin_catalog_marks_only_verified_stm32f103_as_verified() {

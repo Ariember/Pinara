@@ -4,9 +4,9 @@ mod discovery;
 pub mod usb_probes;
 pub(crate) use backends::resolve_exact_pyocd_probe_uid;
 pub use backends::{
-    RoutedFlashRequest, StLinkMaintenanceInspectRequest, StLinkMaintenanceOutcome,
-    StLinkMaintenanceRequest, StLinkMaintenanceSession, run_routed_flash_pipeline,
-    run_stlink_maintenance,
+    CubeProbeRequest, RoutedFlashRequest, StLinkMaintenanceInspectRequest,
+    StLinkMaintenanceOutcome, StLinkMaintenanceRequest, StLinkMaintenanceSession,
+    run_cube_probe_check, run_routed_flash_pipeline, run_stlink_maintenance,
 };
 pub use usb_probes::{
     ProbeInventory, ProbeResolution, RawUsbProbeCandidate, RusbProbeObservation, STLINK_PRODUCTS,

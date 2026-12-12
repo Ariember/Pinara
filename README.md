@@ -47,7 +47,7 @@ Pinara uses your local tools. Install the tools for your project separately, plu
 
 Open your own STM32 project and build it with debug symbols. These steps assume a 64 KiB STM32F103 and ST-LINK/V2.
 
-1. In the Flash panel, check the board profile, probe, and firmware before flashing and verifying the image. Flashing replaces the firmware on the board.
+1. In the Flash panel, refresh and select the probe. Open **Configure…** to check the target and download options, then connect and detect the target. Confirm that the board and firmware match before flashing and verifying the image. Flashing replaces the firmware on the board.
 2. Press **F9** on a line inside the main loop to set a breakpoint.
 3. Start source debugging. When execution stops, add a variable in scope to Watch. Continue to the next stop to compare its value.
 
@@ -62,7 +62,7 @@ Open your own STM32 project and build it with debug symbols. These steps assume 
 
 ## Hardware support
 
-Flashing, verification, and source-level debugging have been tested on an STM32F103 (64 KiB) with ST-LINK/V2. Before flashing, check that the board profile and firmware match your device.
+Flashing, verification, and source-level debugging have been tested on an STM32F103 (64 KiB) with ST-LINK/V2. The board list shows only detected targets. To use another device, choose a target script or enter a part number supported by your local toolchain in **Configure…**.
 
 ESP32 and ESP32-C3 builds have passed on Windows. ESP serial flashing, JTAG debugging, and USB-to-UART communication still need hardware verification. See the [hardware test notes](docs/archive/v02-system.md) and [open checks](docs/README.md) (in Chinese).
 
