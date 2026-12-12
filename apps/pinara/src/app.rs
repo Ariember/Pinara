@@ -222,16 +222,13 @@ const MAX_BOTTOM_PANEL_HEIGHT: f32 = 600.0;
 const DEFAULT_RESULTS_PANEL_HEIGHT: f32 = 280.0;
 const MIN_RESULTS_PANEL_HEIGHT: f32 = 140.0;
 const MAX_RESULTS_PANEL_HEIGHT: f32 = 640.0;
-const SIDEBAR_HEADER_HEIGHT_PX: f32 = 40.0;
-const SIDEBAR_TOGGLE_LEFT_PX: f32 = 8.0;
+const TITLEBAR_HEIGHT_PX: f32 = 40.0;
+const ACTIVITY_BAR_WIDTH_PX: f32 = 42.0;
 const TITLEBAR_LEFT_PAD_PX: f32 = 4.0;
 const SIDEBAR_CARD_GAP_PX: f32 = 6.0;
 const SIDEBAR_CARD_RADIUS_PX: f32 = 10.0;
-/// Right edge of the stationary toggle button (`8 + 26 = 34px`) plus `4px` clearance (`38px`).
-/// Once the animated sidebar width drops at or below this threshold, the sidebar card and editor
-/// card fuse into one continuous rounded card surface so no split gutter passes behind the button.
-const SIDEBAR_SEAM_FUSED_PX: f32 =
-    SIDEBAR_TOGGLE_LEFT_PX + ui::ICON_BTN_HEADER + TITLEBAR_LEFT_PAD_PX;
+/// Merge the sidebar and editor cards near the end of the collapse animation.
+const SIDEBAR_SEAM_FUSED_PX: f32 = 38.0;
 const SIDEBAR_SEAM_MERGE_SPAN_PX: f32 = 20.0;
 
 fn sidebar_seam_progress(sidebar_occupied_w: Pixels) -> f32 {
@@ -9674,7 +9671,6 @@ impl PinaraWorkbench {
         };
         v_flex()
             .size_full()
-            .child(self.render_sidebar_header(cx))
             .child(motion::tab_body_fade(("sidebar-view-body", view_ix), body))
             .into_any_element()
     }
@@ -10836,20 +10832,49 @@ impl PinaraWorkbench {
     }
 
     #[inline(never)]
-    fn render_sidebar_toggle_anchor(&self, cx: &mut Context<Self>) -> AnyElement {
-        let top = (SIDEBAR_HEADER_HEIGHT_PX - ui::ICON_BTN_HEADER) * 0.5;
-        // Keep a single stationary toggle button pinned in place across collapse/expand springs,
-        // and occlude the Windows TitleBar caption drag hitbox underneath when collapsed.
-        div()
-            .absolute()
-            .top(px(top))
-            .left(px(SIDEBAR_TOGGLE_LEFT_PX))
-            .child(self.sidebar_toggle(cx).occlude())
+    fn render_activity_bar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let settings = Button::new("btn-status-settings")
+            .ghost()
+            .with_size(px(ui::ICON_BTN_HEADER))
+            .icon(PinaraIcon::Settings)
+            .when(self.settings_ui.open, |b| b.bg(cx.theme().accent))
+            .tooltip(pinara_core::tr!(
+                "panels.status_bar.settings_tooltip",
+                summary = self.tools_settings.status_bar_summary()
+            ))
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.toggle_settings_modal(window, cx);
+            }));
+
+        v_flex()
+            .id("workbench-activity-bar")
+            .w(px(ACTIVITY_BAR_WIDTH_PX))
+            .h_full()
+            .flex_shrink_0()
+            .items_center()
+            .pt(px(6.))
+            .pb(px(6.))
+            .child(
+                h_flex()
+                    .h(px(TITLEBAR_HEIGHT_PX))
+                    .flex_shrink_0()
+                    .child(self.sidebar_toggle(cx)),
+            )
+            .child(
+                v_flex()
+                    .id("activity-bar-views")
+                    .flex_1()
+                    .min_h_0()
+                    .items_center()
+                    .overflow_y_scrollbar()
+                    .child(self.render_sidebar_buttons(cx)),
+            )
+            .child(settings)
             .into_any_element()
     }
 
     #[inline(never)]
-    fn render_sidebar_header(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_sidebar_buttons(&self, cx: &mut Context<Self>) -> AnyElement {
         let view = self.sidebar_view;
         let git_enabled = self.settings_ui.config.git_enabled;
         let embedded_enabled = self.settings_ui.config.embedded_module_enabled;
@@ -10862,117 +10887,103 @@ impl PinaraWorkbench {
                 badge = cmake_badge
             )
         };
-        h_flex()
-            .h(px(SIDEBAR_HEADER_HEIGHT_PX))
-            .px(px(SIDEBAR_TOGGLE_LEFT_PX))
+        v_flex()
             .flex_shrink_0()
-            .justify_between()
-            .child(div().size(px(ui::ICON_BTN_HEADER)).flex_shrink_0())
+            .items_center()
+            .p(px(3.))
+            .gap_1()
+            .rounded(px(8.))
+            .bg(cx.theme().muted)
             .child(
-                h_flex()
-                    .p(px(2.))
-                    .gap_0p5()
-                    .rounded(px(8.))
-                    .bg(cx.theme().muted)
-                    .child(
-                        Button::new("show-files")
-                            .ghost()
-                            .with_size(px(ui::ICON_BTN_HEADER))
-                            .icon(PinaraIcon::Files)
-                            .when(view == SidebarView::Files, |b| b.bg(cx.theme().background))
-                            .tooltip(pinara_core::tr!("workbench.window.tooltip_files"))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.sidebar_view = SidebarView::Files;
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("btn-sidebar-search")
-                            .ghost()
-                            .with_size(px(ui::ICON_BTN_HEADER))
-                            .icon(PinaraIcon::Search)
-                            .when(view == SidebarView::Search, |b| b.bg(cx.theme().background))
-                            .tooltip(pinara_core::tr!("workbench.window.tooltip_search"))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.sidebar_view = SidebarView::Search;
-                                let input = this.workspace_search.input.clone();
-                                input.update(cx, |i, cx| i.focus(window, cx));
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("btn-sidebar-ssh")
-                            .ghost()
-                            .with_size(px(ui::ICON_BTN_HEADER))
-                            .icon(PinaraIcon::Terminal)
-                            .when(view == SidebarView::Ssh, |b| b.bg(cx.theme().background))
-                            .tooltip(pinara_core::tr!("workbench.window.ssh_title"))
-                            .on_click(cx.listener(|this, _, window, cx| this.show_ssh(window, cx))),
-                    )
-                    .when(git_enabled, |bar| {
-                        let has_git_changes = self
-                            .git_panel
-                            .snapshot
-                            .as_ref()
-                            .is_some_and(|s| s.total_change_count() > 0);
-                        let dot_color = cx.theme().primary;
-                        let ring_color = if view == SidebarView::Git {
-                            cx.theme().background
-                        } else {
-                            cx.theme().muted
-                        };
-                        bar.child(
-                            div()
-                                .relative()
-                                .child(
-                                    Button::new("btn-sidebar-git")
-                                        .ghost()
-                                        .with_size(px(ui::ICON_BTN_HEADER))
-                                        .icon(PinaraIcon::GitBranch)
-                                        .when(view == SidebarView::Git, |b| {
-                                            b.bg(cx.theme().background)
-                                        })
-                                        .tooltip(pinara_core::tr!(
-                                            "workbench.window.tooltip_git_scm"
-                                        ))
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_git_sidebar(window, cx);
-                                        })),
-                                )
-                                .when(has_git_changes, |wrap| {
-                                    wrap.child(
-                                        div()
-                                            .absolute()
-                                            .top(px(3.))
-                                            .right(px(3.))
-                                            .size(px(6.))
-                                            .rounded(px(999.))
-                                            .bg(dot_color)
-                                            .border_1()
-                                            .border_color(ring_color),
-                                    )
-                                }),
-                        )
-                    })
-                    .when(embedded_enabled, |bar| {
-                        bar.child(
-                            Button::new("btn-sidebar-cmake")
+                Button::new("show-files")
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_HEADER))
+                    .icon(PinaraIcon::Files)
+                    .when(view == SidebarView::Files, |b| b.bg(cx.theme().background))
+                    .tooltip(pinara_core::tr!("workbench.window.tooltip_files"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        commands::Command::FilesView.run(this, window, cx);
+                    })),
+            )
+            .child(
+                Button::new("btn-sidebar-search")
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_HEADER))
+                    .icon(PinaraIcon::Search)
+                    .when(view == SidebarView::Search, |b| b.bg(cx.theme().background))
+                    .tooltip(pinara_core::tr!("workbench.window.tooltip_search"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        commands::Command::SearchFiles.run(this, window, cx);
+                    })),
+            )
+            .child(
+                Button::new("btn-sidebar-ssh")
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_HEADER))
+                    .icon(PinaraIcon::Terminal)
+                    .when(view == SidebarView::Ssh, |b| b.bg(cx.theme().background))
+                    .tooltip(pinara_core::tr!("workbench.window.ssh_title"))
+                    .on_click(cx.listener(|this, _, window, cx| this.show_ssh(window, cx))),
+            )
+            .when(git_enabled, |bar| {
+                let has_git_changes = self
+                    .git_panel
+                    .snapshot
+                    .as_ref()
+                    .is_some_and(|s| s.total_change_count() > 0);
+                let dot_color = cx.theme().primary;
+                let ring_color = if view == SidebarView::Git {
+                    cx.theme().background
+                } else {
+                    cx.theme().muted
+                };
+                bar.child(
+                    div()
+                        .relative()
+                        .child(
+                            Button::new("btn-sidebar-git")
                                 .ghost()
                                 .with_size(px(ui::ICON_BTN_HEADER))
-                                .icon(PinaraIcon::FileCmake)
-                                .when(view == SidebarView::Cmake, |b| b.bg(cx.theme().background))
-                                .tooltip(cmake_tooltip)
+                                .icon(PinaraIcon::GitBranch)
+                                .when(view == SidebarView::Git, |b| b.bg(cx.theme().background))
+                                .tooltip(pinara_core::tr!("workbench.window.tooltip_git_scm"))
                                 .on_click(cx.listener(|this, _, window, cx| {
-                                    this.open_cmake_project_panel(window, cx);
+                                    this.open_git_sidebar(window, cx);
                                 })),
                         )
-                    }),
-            )
+                        .when(has_git_changes, |wrap| {
+                            wrap.child(
+                                div()
+                                    .absolute()
+                                    .top(px(3.))
+                                    .right(px(3.))
+                                    .size(px(6.))
+                                    .rounded(px(999.))
+                                    .bg(dot_color)
+                                    .border_1()
+                                    .border_color(ring_color),
+                            )
+                        }),
+                )
+            })
+            .when(embedded_enabled, |bar| {
+                bar.child(
+                    Button::new("btn-sidebar-cmake")
+                        .ghost()
+                        .with_size(px(ui::ICON_BTN_HEADER))
+                        .icon(PinaraIcon::FileCmake)
+                        .when(view == SidebarView::Cmake, |b| b.bg(cx.theme().background))
+                        .tooltip(cmake_tooltip)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_cmake_project_panel(window, cx);
+                        })),
+                )
+            })
             .into_any_element()
     }
 
     #[inline(never)]
-    fn render_title_bar(&self, sidebar_occupied_w: Pixels, cx: &mut Context<Self>) -> AnyElement {
+    fn render_title_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let active = self.active_tab();
         let has_active_tab = active.is_some();
         let is_active_saving = active.is_some_and(|t| t.is_saving);
@@ -11154,10 +11165,8 @@ impl PinaraWorkbench {
                     )
             });
         let tabs = self.render_file_tabs(cx);
-        let toggle_right = px(SIDEBAR_TOGGLE_LEFT_PX + ui::ICON_BTN_HEADER);
-        let leading_spacer_w = (toggle_right - sidebar_occupied_w).max(px(0.));
         TitleBar::new()
-            .h(px(SIDEBAR_HEADER_HEIGHT_PX))
+            .h(px(TITLEBAR_HEIGHT_PX))
             .pl(px(TITLEBAR_LEFT_PAD_PX))
             .border_b_0()
             .bg(cx.theme().transparent)
@@ -11166,9 +11175,6 @@ impl PinaraWorkbench {
                     .min_w_0()
                     .flex_1()
                     .overflow_hidden()
-                    .when(leading_spacer_w > px(0.), |row| {
-                        row.child(div().w(leading_spacer_w).flex_shrink_0())
-                    })
                     .child(div().min_w_0().max_w_full().overflow_hidden().child(tabs))
                     .child(
                         // Keep the Windows caption drag hitbox behind the button out of the click.
@@ -11889,7 +11895,7 @@ impl PinaraWorkbench {
         let viewport_w = window.viewport_size().width;
         let open_w = if viewport_w > px(0.) {
             self.sidebar_width
-                .min((viewport_w - px(260.)).max(px(MIN_SIDEBAR_WIDTH)))
+                .min((viewport_w - px(ACTIVITY_BAR_WIDTH_PX + 260.)).max(px(MIN_SIDEBAR_WIDTH)))
         } else {
             self.sidebar_width
         };
@@ -14147,8 +14153,8 @@ impl Render for PinaraWorkbench {
 
         let (results_occupied_h, results_slot) = self.render_results_panel_slot(window, cx);
         let (sidebar_occupied_w, sidebar_slot) = self.render_sidebar_slot(window, cx);
-        let sidebar_toggle_anchor = self.render_sidebar_toggle_anchor(cx);
-        let title_bar = self.render_title_bar(sidebar_occupied_w, cx);
+        let activity_bar = self.render_activity_bar(cx);
+        let title_bar = self.render_title_bar(cx);
         let pending_banner = self
             .render_pending_close_action(cx)
             .map(|banner| motion::enter_fade_slide("pending-close-banner-enter", 10., 160, banner));
@@ -14181,7 +14187,7 @@ impl Render for PinaraWorkbench {
         let probe_picker_modal = self.render_probe_picker_modal(cx);
         let stlink_maint_modal = self.render_stlink_maintenance_modal(cx);
 
-        v_flex()
+        h_flex()
             .id("pinara-workbench")
             .key_context(if self.settings_ui.open {
                 "PinaraModal PinaraSettings"
@@ -14294,77 +14300,88 @@ impl Render for PinaraWorkbench {
             .font_weight(ui::resolved_ui_font_weight(&self.settings_ui.config))
             .bg(cx.theme().title_bar)
             .text_color(cx.theme().foreground)
+            .child(activity_bar)
             .child(
                 v_flex()
-                    .id("workbench-body-root")
-                    .w_full()
                     .flex_1()
-                    .min_h_0()
-                    .px(px(6.))
-                    .pt(px(6.))
-                    .on_drag_move::<ResultsPanelResizeDrag>(cx.listener(
-                        |this, event: &DragMoveEvent<ResultsPanelResizeDrag>, _, cx| {
-                            let max_h = (event.bounds.size.height - px(180.))
-                                .max(px(MIN_RESULTS_PANEL_HEIGHT))
-                                .min(px(MAX_RESULTS_PANEL_HEIGHT));
-                            let next = (event.bounds.bottom() - event.event.position.y)
-                                .clamp(px(MIN_RESULTS_PANEL_HEIGHT), max_h);
-                            if (this.results_panel_height - next).abs() > px(0.5) {
-                                this.results_panel_height = next;
-                                cx.notify();
-                            }
-                        },
-                    ))
+                    .min_w_0()
+                    .h_full()
                     .child(
-                        h_flex()
-                            .id("workbench-split-root")
-                            .relative()
+                        v_flex()
+                            .id("workbench-body-root")
                             .w_full()
                             .flex_1()
                             .min_h_0()
-                            .on_drag_move::<SidebarResizeDrag>(cx.listener(
-                                |this, event: &DragMoveEvent<SidebarResizeDrag>, _, cx| {
-                                    let max_w = (event.bounds.size.width - px(280.))
-                                        .max(px(MIN_SIDEBAR_WIDTH))
-                                        .min(px(MAX_SIDEBAR_WIDTH));
-                                    let next = (event.event.position.x - event.bounds.left())
-                                        .clamp(px(MIN_SIDEBAR_WIDTH), max_w);
-                                    if (this.sidebar_width - next).abs() > px(0.5) {
-                                        this.sidebar_width = next;
-                                        cx.notify();
-                                    }
-                                },
-                            ))
-                            .on_drag_move::<BottomPanelResizeDrag>(cx.listener(
-                                |this, event: &DragMoveEvent<BottomPanelResizeDrag>, _, cx| {
-                                    let max_h = (event.bounds.size.height - px(160.))
-                                        .max(px(MIN_BOTTOM_PANEL_HEIGHT))
-                                        .min(px(MAX_BOTTOM_PANEL_HEIGHT));
+                            .pr(px(6.))
+                            .pt(px(6.))
+                            .on_drag_move::<ResultsPanelResizeDrag>(cx.listener(
+                                |this, event: &DragMoveEvent<ResultsPanelResizeDrag>, _, cx| {
+                                    let max_h = (event.bounds.size.height - px(180.))
+                                        .max(px(MIN_RESULTS_PANEL_HEIGHT))
+                                        .min(px(MAX_RESULTS_PANEL_HEIGHT));
                                     let next = (event.bounds.bottom() - event.event.position.y)
-                                        .clamp(px(MIN_BOTTOM_PANEL_HEIGHT), max_h);
-                                    if (this.bottom_panel_height - next).abs() > px(0.5) {
-                                        this.bottom_panel_height = next;
+                                        .clamp(px(MIN_RESULTS_PANEL_HEIGHT), max_h);
+                                    if (this.results_panel_height - next).abs() > px(0.5) {
+                                        this.results_panel_height = next;
                                         cx.notify();
                                     }
                                 },
                             ))
-                            .children(sidebar_slot)
                             .child(
-                                v_flex()
-                                    .id("workbench-center-column")
+                                h_flex()
+                                    .id("workbench-split-root")
+                                    .relative()
+                                    .w_full()
                                     .flex_1()
-                                    .min_w_0()
-                                    .h_full()
                                     .min_h_0()
-                                    .child(editor_card)
-                                    .children(bottom_slot),
+                                    .on_drag_move::<SidebarResizeDrag>(cx.listener(
+                                        |this, event: &DragMoveEvent<SidebarResizeDrag>, _, cx| {
+                                            let max_w = (event.bounds.size.width - px(280.))
+                                                .max(px(MIN_SIDEBAR_WIDTH))
+                                                .min(px(MAX_SIDEBAR_WIDTH));
+                                            let next = (event.event.position.x
+                                                - event.bounds.left())
+                                            .clamp(px(MIN_SIDEBAR_WIDTH), max_w);
+                                            if (this.sidebar_width - next).abs() > px(0.5) {
+                                                this.sidebar_width = next;
+                                                cx.notify();
+                                            }
+                                        },
+                                    ))
+                                    .on_drag_move::<BottomPanelResizeDrag>(cx.listener(
+                                        |this,
+                                         event: &DragMoveEvent<BottomPanelResizeDrag>,
+                                         _,
+                                         cx| {
+                                            let max_h = (event.bounds.size.height - px(160.))
+                                                .max(px(MIN_BOTTOM_PANEL_HEIGHT))
+                                                .min(px(MAX_BOTTOM_PANEL_HEIGHT));
+                                            let next = (event.bounds.bottom()
+                                                - event.event.position.y)
+                                                .clamp(px(MIN_BOTTOM_PANEL_HEIGHT), max_h);
+                                            if (this.bottom_panel_height - next).abs() > px(0.5) {
+                                                this.bottom_panel_height = next;
+                                                cx.notify();
+                                            }
+                                        },
+                                    ))
+                                    .children(sidebar_slot)
+                                    .child(
+                                        v_flex()
+                                            .id("workbench-center-column")
+                                            .flex_1()
+                                            .min_w_0()
+                                            .h_full()
+                                            .min_h_0()
+                                            .child(editor_card)
+                                            .children(bottom_slot),
+                                    )
+                                    .children(debug_inspection),
                             )
-                            .children(debug_inspection)
-                            .child(sidebar_toggle_anchor),
+                            .children(results_slot),
                     )
-                    .children(results_slot),
+                    .children(status_bar_view),
             )
-            .children(status_bar_view)
             .when(has_notices, |root| {
                 root.child(
                     v_flex()
@@ -16938,7 +16955,24 @@ mod tests {
                 "sidebar transition should animate smoothly through intermediate positions"
             );
             VisualTestContext::update(vcx, |window, _cx| {
-                assert_eq!(window.try_find("show-files").is_some(), visible);
+                assert_eq!(window.try_find("sidebar-project-title").is_some(), visible);
+                let mut previous = initial_toggle_bounds;
+                for id in [
+                    "show-files",
+                    "btn-sidebar-search",
+                    "btn-sidebar-ssh",
+                    "btn-sidebar-git",
+                    "btn-sidebar-cmake",
+                    "btn-status-settings",
+                ] {
+                    let button = window.find(id);
+                    assert!(button.visible(), "{id}");
+                    let bounds = button.bounds();
+                    assert_eq!(bounds.center().x, initial_toggle_bounds.center().x, "{id}");
+                    assert!(bounds.top() >= previous.bottom(), "{id}");
+                    previous = bounds;
+                }
+                assert!(previous.bottom() >= window.viewport_size().height - px(10.));
                 assert_eq!(
                     window.find("btn-toggle-sidebar").bounds(),
                     initial_toggle_bounds
@@ -16980,7 +17014,7 @@ mod tests {
             });
         }
         VisualTestContext::update(vcx, |window, _cx| {
-            assert!(window.try_find("show-files").is_some());
+            assert!(window.try_find("sidebar-project-title").is_some());
         });
 
         // CMake build is a dedicated sidebar view (alongside Files / Search / Git):
@@ -17028,8 +17062,9 @@ mod tests {
 
         // Click a virtualized search result to open the matching file.
         VisualTestContext::update(vcx, |window, cx| {
+            window.click("btn-sidebar-search", cx);
             workbench.update(cx, |wb, cx| {
-                wb.sidebar_view = SidebarView::Search;
+                assert_eq!(wb.sidebar_view, SidebarView::Search);
                 wb.start_workspace_search("G_LED_TICKS".into(), window, cx);
             });
         });
@@ -17095,7 +17130,14 @@ mod tests {
         for visible in [false, true] {
             VisualTestContext::update(vcx, |window, cx| {
                 window.render_frame(cx);
-                window.click("btn-toggle-sidebar", cx);
+                window.click(
+                    if visible {
+                        "show-files"
+                    } else {
+                        "btn-toggle-sidebar"
+                    },
+                    cx,
+                );
             });
             for _ in 0..80 {
                 vcx.executor().advance_clock(Duration::from_millis(16));
@@ -17113,7 +17155,7 @@ mod tests {
                 });
             }
             VisualTestContext::update(vcx, |window, _cx| {
-                assert_eq!(window.try_find("show-files").is_some(), visible);
+                assert_eq!(window.try_find("sidebar-project-title").is_some(), visible);
             });
         }
         VisualTestContext::update(vcx, |window, cx| window.draw(cx).clear(cx));
@@ -19120,10 +19162,10 @@ while ($true) {
 
         // Open Settings modal and render every category page without layout/paint panic.
         VisualTestContext::update(vcx, |window, cx| {
-            workbench.update(cx, |wb, cx| {
-                wb.toggle_settings_modal(window, cx);
-            });
+            window.render_frame(cx);
+            window.click("btn-status-settings", cx);
         });
+        workbench.read_with(vcx, |wb, _| assert!(wb.settings_ui.open));
 
         for page in SettingsPage::ALL {
             VisualTestContext::update(vcx, |window, cx| {

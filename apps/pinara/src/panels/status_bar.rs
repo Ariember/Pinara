@@ -1,5 +1,5 @@
 //! bottom status bar (interactive breadcrumbs, Git worktree & branch pickers,
-//! compact L:C / EOL / Encoding / Indent / Language pickers, read-only lock, Git/panel/settings
+//! compact L:C / EOL / Encoding / Indent / Language pickers, read-only lock, Git/panel
 //! toggles, plus retained embedded CMake / Build / Diagnostics / LSP quick buttons).
 
 use gpui_kit::base::Disableable as _;
@@ -113,7 +113,7 @@ pub fn render_workbench_status_bar(
         cx,
     );
 
-    // Rightmost icon cluster: Read-only lock, results, terminal, theme and settings
+    // Rightmost icon cluster: Read-only lock, results, terminal and theme
     let readonly_btn = active_tab.map(|tab| {
         let locked = tab.is_readonly();
         let can_toggle = !tab.meta.disk_metadata.read_only;
@@ -201,16 +201,6 @@ pub fn render_workbench_status_bar(
         this.update_app_settings(|s| s.theme = next, window, cx);
     }));
 
-    let settings_btn = status_icon_button("btn-status-settings", PinaraIcon::Settings)
-        .when(wb.settings_ui.open, |b| b.bg(cx.theme().accent))
-        .tooltip(tr!(
-            "panels.status_bar.settings_tooltip",
-            summary = wb.tools_settings.status_bar_summary()
-        ))
-        .on_click(cx.listener(|this, _, window, cx| {
-            this.toggle_settings_modal(window, cx);
-        }));
-
     let mut right_items: Vec<AnyElement> = Vec::with_capacity(16);
     if let Some(trust_btn) = workspace_trust_btn {
         right_items.push(trust_btn);
@@ -243,7 +233,6 @@ pub fn render_workbench_status_bar(
         right_items.push(term_btn.into_any_element());
     }
     right_items.push(theme_btn.into_any_element());
-    right_items.push(settings_btn.into_any_element());
 
     let right_cluster = h_flex()
         .id("status-bar-right-items")
