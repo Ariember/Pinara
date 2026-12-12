@@ -86,28 +86,56 @@ fn split_location(text: &str) -> (&str, Option<Location>, bool) {
     }
 }
 
-fn folded(text: &str) -> String {
-    text.chars()
-        .flat_map(char::to_lowercase)
-        .map(|ch| if ch == '\\' { '/' } else { ch })
-        .collect()
+fn fold_into(text: &str, out: &mut String) {
+    out.clear();
+    if text.is_ascii() && !text.contains('\\') {
+        out.push_str(text);
+        out.make_ascii_lowercase();
+        return;
+    }
+    out.reserve(text.len());
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push('/'),
+            ch if ch.is_ascii() => out.push(ch.to_ascii_lowercase()),
+            ch => out.extend(ch.to_lowercase()),
+        }
+    }
 }
 
-/// Scores ordered Unicode subsequences, favoring exact names and contiguous words.
-pub(super) fn fuzzy_score(query: &str, name: &str, path: &str) -> Option<i64> {
-    if query.trim().is_empty() {
-        return Some(0);
+pub(super) struct FuzzyQuery {
+    terms: Vec<String>,
+    // Scratch space is local to one ranking pass, independent of the candidate count.
+    name: String,
+    path: String,
+}
+
+impl FuzzyQuery {
+    pub(super) fn new(query: &str) -> Self {
+        let mut folded = String::new();
+        fold_into(query, &mut folded);
+        Self {
+            terms: folded.split_whitespace().map(str::to_string).collect(),
+            name: String::new(),
+            path: String::new(),
+        }
     }
-    let query = folded(query);
-    let name = folded(name);
-    let path = folded(path);
-    let mut score = 0;
-    for term in query.split_whitespace() {
-        let name_score = score_term(term, &name).map(|value| value + 1_000);
-        let path_score = score_term(term, &path);
-        score += name_score.into_iter().chain(path_score).max()?;
+
+    /// Scores ordered Unicode subsequences, favoring exact names and contiguous words.
+    pub(super) fn score(&mut self, name: &str, path: &str) -> Option<i64> {
+        if self.terms.is_empty() {
+            return Some(0);
+        }
+        fold_into(name, &mut self.name);
+        fold_into(path, &mut self.path);
+        let mut score = 0;
+        for term in &self.terms {
+            let name_score = score_term(term, &self.name).map(|value| value + 1_000);
+            let path_score = score_term(term, &self.path);
+            score += name_score.into_iter().chain(path_score).max()?;
+        }
+        Some(score)
     }
-    Some(score)
 }
 
 fn score_term(term: &str, candidate: &str) -> Option<i64> {

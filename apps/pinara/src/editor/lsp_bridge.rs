@@ -3,12 +3,13 @@ use std::rc::Rc;
 use std::str::FromStr;
 
 use gpui_kit::base::input::{
-    CompletionProvider, DefinitionProvider, HoverProvider, Rope, ShowDocumentHandler,
+    CompletionProvider, DefinitionProvider, HoverProvider, Rope, RopeExt, ShowDocumentHandler,
 };
 use gpui_kit::{App, Result as GpuiResult, Task, Window};
 use pinara_core::{
-    DocumentId, LineIndex, LspCompletionItem, LspCompletionTextEdit, LspCompletionTriggerKind,
-    LspPosition, LspPositionEncoding, LspRange, LspTextEdit, file_uri_to_path,
+    DocumentId, LspCompletionItem, LspCompletionTextEdit, LspCompletionTriggerKind, LspPosition,
+    LspPositionEncoding, LspRange, LspTextEdit, file_uri_to_path, line_byte_offset_to_lsp_col,
+    line_lsp_col_to_char_index, strip_line_terminator,
 };
 use pinara_engine::lsp::{LspFeatureOutcome, LspServiceHandle};
 use tokio::runtime::Handle;
@@ -32,7 +33,7 @@ pub type DefinitionNavigateCallback = Rc<dyn Fn(LspDefinitionNavTarget, &mut Win
 ///   (`RopeExt::position_to_offset`);
 /// - Real LSP servers (e.g. `clangd`) negotiate UTF-16, UTF-8, or UTF-32;
 /// - This bridge translates EVERY outgoing position and EVERY incoming range (`TextEdit`,
-///   `Hover::range`, `LocationLink::origin_selection_range`) through `pinara_core::LineIndex`
+///   `Hover::range`, `LocationLink::origin_selection_range`) against the same Rope snapshot
 ///   using the negotiated `LspPositionEncoding`.
 #[derive(Clone)]
 pub struct EditorLspBridge {
@@ -90,10 +91,8 @@ impl EditorLspBridge {
             return None;
         }
 
-        let text_str = text.to_string();
-        let line_index = LineIndex::new(&text_str);
-        let encoding = snap.position_encoding;
-        let position = line_index.byte_offset_to_lsp_position(&text_str, offset, encoding);
+        let text = text.clone();
+        let position = lsp_position_at(&text, offset, snap.position_encoding);
 
         let doc_id = self.doc_id;
         let service = self.service.clone();
@@ -125,9 +124,7 @@ impl EditorLspBridge {
                 })) => list
                     .items
                     .into_iter()
-                    .map(|item| {
-                        to_gpui_completion_item(item, &line_index, &text_str, resp_encoding)
-                    })
+                    .map(|item| to_gpui_completion_item(item, &text, resp_encoding))
                     .collect(),
                 _ => Vec::new(),
             }
@@ -149,10 +146,8 @@ impl CompletionProvider for EditorLspBridge {
             return Task::ready(Ok(lsp_types::CompletionResponse::Array(Vec::new())));
         }
 
-        let text_str = text.to_string();
-        let line_index = LineIndex::new(&text_str);
-        let encoding = snap.position_encoding;
-        let position = line_index.byte_offset_to_lsp_position(&text_str, offset, encoding);
+        let text = text.clone();
+        let position = lsp_position_at(&text, offset, snap.position_encoding);
 
         let trigger_chars =
             effective_trigger_characters(&snap.features.completion_trigger_characters);
@@ -201,9 +196,7 @@ impl CompletionProvider for EditorLspBridge {
                     let items: Vec<lsp_types::CompletionItem> = list
                         .items
                         .into_iter()
-                        .map(|item| {
-                            to_gpui_completion_item(item, &line_index, &text_str, resp_encoding)
-                        })
+                        .map(|item| to_gpui_completion_item(item, &text, resp_encoding))
                         .collect();
                     Ok(lsp_types::CompletionResponse::List(
                         lsp_types::CompletionList {
@@ -247,10 +240,8 @@ impl HoverProvider for EditorLspBridge {
             return Task::ready(Ok(None));
         }
 
-        let text_str = text.to_string();
-        let line_index = LineIndex::new(&text_str);
-        let encoding = snap.position_encoding;
-        let position = line_index.byte_offset_to_lsp_position(&text_str, offset, encoding);
+        let text = text.clone();
+        let position = lsp_position_at(&text, offset, snap.position_encoding);
 
         let doc_id = self.doc_id;
         let service = self.service.clone();
@@ -269,9 +260,9 @@ impl HoverProvider for EditorLspBridge {
                     encoding: resp_encoding,
                     ..
                 })) => {
-                    let range = hover.range.map(|r| {
-                        lsp_range_to_gpui_char_range(&line_index, &text_str, r, resp_encoding)
-                    });
+                    let range = hover
+                        .range
+                        .map(|r| lsp_range_to_gpui_char_range(&text, r, resp_encoding));
                     Ok(Some(lsp_types::Hover {
                         contents: lsp_types::HoverContents::Markup(lsp_types::MarkupContent {
                             kind: lsp_types::MarkupKind::Markdown,
@@ -299,10 +290,8 @@ impl DefinitionProvider for EditorLspBridge {
             return Task::ready(Ok(Vec::new()));
         }
 
-        let text_str = text.to_string();
-        let line_index = LineIndex::new(&text_str);
-        let encoding = snap.position_encoding;
-        let position = line_index.byte_offset_to_lsp_position(&text_str, offset, encoding);
+        let text = text.clone();
+        let position = lsp_position_at(&text, offset, snap.position_encoding);
 
         let doc_id = self.doc_id;
         let service = self.service.clone();
@@ -329,14 +318,9 @@ impl DefinitionProvider for EditorLspBridge {
                             let target_uri = lsp_types::Uri::from_str(&link.target_uri).ok()?;
                             // `origin_selection_range` is painted on the CURRENT editor buffer
                             // by `gpui-base`, which expects 0-based Unicode `char` columns.
-                            let origin_selection_range = link.origin_selection_range.map(|r| {
-                                lsp_range_to_gpui_char_range(
-                                    &line_index,
-                                    &text_str,
-                                    r,
-                                    resp_encoding,
-                                )
-                            });
+                            let origin_selection_range = link
+                                .origin_selection_range
+                                .map(|r| lsp_range_to_gpui_char_range(&text, r, resp_encoding));
                             // `target_selection_range` / `target_range` are consumed by our
                             // `ShowDocumentHandler`, which converts them using the TARGET file's
                             // text and negotiated `LspPositionEncoding`.
@@ -371,17 +355,66 @@ fn effective_trigger_characters(negotiated: &[String]) -> Vec<String> {
     ]
 }
 
+fn lsp_position_at(text: &Rope, offset: usize, encoding: LspPositionEncoding) -> LspPosition {
+    let point = text.offset_to_point(offset);
+    let line = text.slice_line(point.row);
+    // Editor text is LF-normalized. For unnormalized snapshots, preserve LineIndex's
+    // treatment of trailing CRs and offsets inside a CRLF pair.
+    let character = if line.get_byte(line.len().saturating_sub(1)) == Some(b'\r') {
+        line_byte_offset_to_lsp_col(
+            strip_line_terminator(&line.to_string()),
+            point.column,
+            encoding,
+        )
+    } else {
+        (match encoding {
+            LspPositionEncoding::Utf8 => point.column,
+            LspPositionEncoding::Utf16 => line.byte_to_utf16_idx(point.column),
+            LspPositionEncoding::Utf32 => line.byte_to_char_idx(point.column),
+        }) as u32
+    };
+    LspPosition::new(point.row as u32, character)
+}
+
+fn gpui_position(
+    text: &Rope,
+    pos: LspPosition,
+    encoding: LspPositionEncoding,
+) -> lsp_types::Position {
+    let last = text.lines_len() - 1;
+    let row = (pos.line as usize).min(last);
+    let line = text.slice_line(row);
+    let col = pos.character as usize;
+    let ends_cr = line.get_byte(line.len().saturating_sub(1)) == Some(b'\r');
+    let character = if pos.line as usize > last {
+        line.len_chars() - usize::from(ends_cr)
+    } else if ends_cr {
+        line_lsp_col_to_char_index(
+            strip_line_terminator(&line.to_string()),
+            pos.character,
+            encoding,
+        )
+    } else {
+        match encoding {
+            LspPositionEncoding::Utf8 => line.byte_to_char_idx(col.min(line.len())),
+            LspPositionEncoding::Utf16 => {
+                let byte = line.utf16_to_byte_idx(col.min(line.len_utf16()));
+                line.byte_to_char_idx(byte)
+            }
+            LspPositionEncoding::Utf32 => col.min(line.len_chars()),
+        }
+    };
+    lsp_types::Position::new(row as u32, character as u32)
+}
+
 fn lsp_range_to_gpui_char_range(
-    line_index: &LineIndex,
-    text: &str,
+    text: &Rope,
     range: LspRange,
     encoding: LspPositionEncoding,
 ) -> lsp_types::Range {
-    let (start, end) = line_index.lsp_range_to_char_range(text, range, encoding);
-    lsp_types::Range::new(
-        lsp_types::Position::new(start.line, start.character),
-        lsp_types::Position::new(end.line, end.character),
-    )
+    let start = gpui_position(text, range.start, encoding);
+    let end = gpui_position(text, range.end, encoding);
+    lsp_types::Range::new(start.min(end), start.max(end))
 }
 
 fn raw_lsp_range_to_lsp_types(range: LspRange) -> lsp_types::Range {
@@ -393,14 +426,13 @@ fn raw_lsp_range_to_lsp_types(range: LspRange) -> lsp_types::Range {
 
 fn to_gpui_completion_item(
     item: LspCompletionItem,
-    line_index: &LineIndex,
-    text: &str,
+    text: &Rope,
     encoding: LspPositionEncoding,
 ) -> lsp_types::CompletionItem {
     let text_edit = item.text_edit.map(|te| match te {
         LspCompletionTextEdit::Edit(LspTextEdit { range, new_text }) => {
             lsp_types::CompletionTextEdit::Edit(lsp_types::TextEdit {
-                range: lsp_range_to_gpui_char_range(line_index, text, range, encoding),
+                range: lsp_range_to_gpui_char_range(text, range, encoding),
                 new_text,
             })
         }
@@ -410,8 +442,8 @@ fn to_gpui_completion_item(
             replace,
         } => lsp_types::CompletionTextEdit::InsertAndReplace(lsp_types::InsertReplaceEdit {
             new_text,
-            insert: lsp_range_to_gpui_char_range(line_index, text, insert, encoding),
-            replace: lsp_range_to_gpui_char_range(line_index, text, replace, encoding),
+            insert: lsp_range_to_gpui_char_range(text, insert, encoding),
+            replace: lsp_range_to_gpui_char_range(text, replace, encoding),
         }),
     });
 
@@ -422,7 +454,7 @@ fn to_gpui_completion_item(
             item.additional_text_edits
                 .into_iter()
                 .map(|e| lsp_types::TextEdit {
-                    range: lsp_range_to_gpui_char_range(line_index, text, e.range, encoding),
+                    range: lsp_range_to_gpui_char_range(text, e.range, encoding),
                     new_text: e.new_text,
                 })
                 .collect(),
@@ -488,6 +520,49 @@ impl CompletionItemKindExt for lsp_types::CompletionItemKind {
             24 => Self::OPERATOR,
             25 => Self::TYPE_PARAMETER,
             _ => Self::TEXT,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pinara_core::LineIndex;
+
+    #[test]
+    fn rope_positions_match_the_document_index_in_both_directions() {
+        let long = format!("first\n{}🙂end\nlast", "中a".repeat(4096));
+        for src in ["", "\n", "中😀\r\n\t👩‍💻\n", "a\r\r\nb\r", &long] {
+            let text = Rope::from(src);
+            let index = LineIndex::new(src);
+            for enc in [
+                LspPositionEncoding::Utf8,
+                LspPositionEncoding::Utf16,
+                LspPositionEncoding::Utf32,
+            ] {
+                for offset in
+                    (0..=src.len().min(32)).chain(src.len().saturating_sub(20)..=src.len() + 1)
+                {
+                    assert_eq!(
+                        lsp_position_at(&text, offset, enc),
+                        index.byte_offset_to_lsp_position(src, offset, enc)
+                    );
+                }
+                for row in 0..=index.line_count() as u32 {
+                    for col in (0..20).chain([8192, 8193, 16_385, u32::MAX]) {
+                        let range =
+                            LspRange::new(LspPosition::new(row, col), LspPosition::new(0, 1));
+                        let (a, b) = index.lsp_range_to_char_range(src, range, enc);
+                        assert_eq!(
+                            lsp_range_to_gpui_char_range(&text, range, enc),
+                            lsp_types::Range::new(
+                                lsp_types::Position::new(a.line, a.character),
+                                lsp_types::Position::new(b.line, b.character)
+                            )
+                        );
+                    }
+                }
+            }
         }
     }
 }

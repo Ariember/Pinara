@@ -111,6 +111,29 @@ impl LineIndex {
         }
     }
 
+    /// Update the index for a validated edit in the current document's byte coordinates.
+    pub(crate) fn apply_edit(&mut self, edit: &TextByteEdit) {
+        // Each line start belongs to the LF immediately before it. Replacing [start, end)
+        // therefore removes starts in (start, end], including a possible start at EOF.
+        let first = self.line_starts.partition_point(|&p| p <= edit.start_byte);
+        let after = self
+            .line_starts
+            .partition_point(|&p| p <= edit.old_end_byte);
+        let removed = edit.old_end_byte - edit.start_byte;
+        let added = edit.new_text.len();
+        if added != removed {
+            for pos in &mut self.line_starts[after..] {
+                *pos = *pos - removed + added;
+            }
+            self.text_len = self.text_len - removed + added;
+        }
+        let inserted = edit
+            .new_text
+            .match_indices('\n')
+            .map(|(i, _)| edit.start_byte + i + 1);
+        self.line_starts.splice(first..after, inserted);
+    }
+
     /// Total number of logical lines (at least 1 even for an empty document).
     pub fn line_count(&self) -> usize {
         self.line_starts.len()
@@ -216,10 +239,13 @@ impl LineIndex {
         } else {
             (range.end, range.start)
         };
-        LspRange::new(
-            self.byte_offset_to_lsp_position(text, start_b, encoding),
-            self.byte_offset_to_lsp_position(text, end_b, encoding),
-        )
+        let start = self.byte_offset_to_lsp_position(text, start_b, encoding);
+        let end = if start_b == end_b {
+            start
+        } else {
+            self.byte_offset_to_lsp_position(text, end_b, encoding)
+        };
+        LspRange::new(start, end)
     }
 
     /// Converts an `LspRange` to a valid UTF-8 byte range (normalizing reversed ranges).
@@ -516,6 +542,22 @@ pub fn line_display_col_to_byte_offset(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edited_line_index_matches_rebuilding_at_every_boundary() {
+        let src = "头\r\n\n😀x\n";
+        for start in (0..=src.len()).filter(|&i| src.is_char_boundary(i)) {
+            for end in (start..=src.len()).filter(|&i| src.is_char_boundary(i)) {
+                for replacement in ["", "a", "\n", "中\n\n", "🦊\r\ntail"] {
+                    let mut index = LineIndex::new(src);
+                    index.apply_edit(&TextByteEdit::new(start, end, replacement));
+                    let mut edited = src.to_owned();
+                    edited.replace_range(start..end, replacement);
+                    assert_eq!(index, LineIndex::new(&edited));
+                }
+            }
+        }
+    }
 
     #[test]
     fn unicode_cjk_emoji_and_zwj_convert_accurately_across_utf8_utf16_utf32_and_display() {

@@ -1332,6 +1332,12 @@ impl Default for LogBufferLimits {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+struct PendingLogLine {
+    text: String,
+    chars: usize,
+}
+
 /// Bounded ring buffer for streaming configure/build logs with explicit eviction and gap accounting.
 ///
 /// Enforces both `max_lines` and `max_bytes`, splits ultra-long lines on valid UTF-8 boundaries,
@@ -1349,8 +1355,8 @@ pub struct BoundedLogBuffer {
     dropped_bytes: u64,
     channel_dropped_chunks: u64,
     build_dropped_chunks: u64,
-    pending_stdout: String,
-    pending_stderr: String,
+    pending_stdout: PendingLogLine,
+    pending_stderr: PendingLogLine,
 }
 
 impl Default for BoundedLogBuffer {
@@ -1377,8 +1383,8 @@ impl BoundedLogBuffer {
             dropped_bytes: 0,
             channel_dropped_chunks: 0,
             build_dropped_chunks: 0,
-            pending_stdout: String::new(),
-            pending_stderr: String::new(),
+            pending_stdout: PendingLogLine::default(),
+            pending_stderr: PendingLogLine::default(),
         }
     }
 
@@ -1468,8 +1474,8 @@ impl BoundedLogBuffer {
         self.dropped_bytes = 0;
         self.channel_dropped_chunks = 0;
         self.build_dropped_chunks = 0;
-        self.pending_stdout.clear();
-        self.pending_stderr.clear();
+        self.pending_stdout = PendingLogLine::default();
+        self.pending_stderr = PendingLogLine::default();
     }
 
     /// Pushes a complete Pinara system line (e.g. command header, phase transition, summary).
@@ -1496,58 +1502,60 @@ impl BoundedLogBuffer {
             return;
         }
 
-        let pending = match stream {
-            BuildLogStream::Stdout => &mut self.pending_stdout,
-            BuildLogStream::Stderr => &mut self.pending_stderr,
+        let mut pending = match stream {
+            BuildLogStream::Stdout => std::mem::take(&mut self.pending_stdout),
+            BuildLogStream::Stderr => std::mem::take(&mut self.pending_stderr),
             BuildLogStream::System => unreachable!(),
         };
-
-        // Normalize CRLF -> LF; treat lone CR (progress carriage return) as line boundary.
-        let mut normalized = String::with_capacity(chunk.len());
-        let mut chars = chunk.chars().peekable();
-        while let Some(ch) = chars.next() {
-            if ch == '\r' {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
+        // Only scan the new chunk. The pending prefix has already been counted.
+        let mut start = 0;
+        let mut just_segmented = false;
+        let mut chars = chunk.char_indices().peekable();
+        while let Some((idx, ch)) = chars.next() {
+            let terminator = matches!(ch, '\r' | '\n');
+            if !terminator {
+                pending.chars += 1;
+                just_segmented = false;
+                if pending.chars < self.limits.max_chars_per_line {
+                    continue;
                 }
-                normalized.push('\n');
-            } else {
-                normalized.push(ch);
             }
+
+            // A newline immediately following a full segment in this chunk isn't a blank line.
+            if !just_segmented {
+                let end = if terminator { idx } else { idx + ch.len_utf8() };
+                pending.text.push_str(&chunk[start..end]);
+                self.push_single_entry(
+                    stage,
+                    stream,
+                    std::mem::take(&mut pending.text),
+                    timestamp_ms,
+                );
+            }
+            start = idx + ch.len_utf8();
+            if ch == '\r' && chars.next_if(|(_, c)| *c == '\n').is_some() {
+                start += 1;
+            }
+            pending.chars = 0;
+            just_segmented = !terminator;
         }
-
-        pending.push_str(&normalized);
-
-        let mut completed_lines = Vec::new();
-        while let Some(newline_idx) = pending.find('\n') {
-            let line = pending[..newline_idx].to_string();
-            pending.drain(..=newline_idx);
-            completed_lines.push(line);
-        }
-
-        // Prevent unbounded growth of a pending unterminated line (e.g. huge no-newline output).
-        let max_pending_chars = self.limits.max_chars_per_line;
-        while pending.chars().count() >= max_pending_chars {
-            let split_byte = nth_char_byte_idx(pending, max_pending_chars);
-            let segment = pending[..split_byte].to_string();
-            pending.drain(..split_byte);
-            completed_lines.push(segment);
-        }
-
-        for line in completed_lines {
-            self.push_segmented_line(stage, stream, &line, timestamp_ms);
+        pending.text.push_str(&chunk[start..]);
+        match stream {
+            BuildLogStream::Stdout => self.pending_stdout = pending,
+            BuildLogStream::Stderr => self.pending_stderr = pending,
+            BuildLogStream::System => unreachable!(),
         }
     }
 
     /// Flushes any unterminated partial stdout/stderr lines at the end of a stage or build run.
     pub fn flush_pending(&mut self, stage: BuildStage, timestamp_ms: u64) {
-        if !self.pending_stdout.is_empty() {
-            let text = std::mem::take(&mut self.pending_stdout);
-            self.push_segmented_line(stage, BuildLogStream::Stdout, &text, timestamp_ms);
+        if !self.pending_stdout.text.is_empty() {
+            let pending = std::mem::take(&mut self.pending_stdout);
+            self.push_single_entry(stage, BuildLogStream::Stdout, pending.text, timestamp_ms);
         }
-        if !self.pending_stderr.is_empty() {
-            let text = std::mem::take(&mut self.pending_stderr);
-            self.push_segmented_line(stage, BuildLogStream::Stderr, &text, timestamp_ms);
+        if !self.pending_stderr.text.is_empty() {
+            let pending = std::mem::take(&mut self.pending_stderr);
+            self.push_single_entry(stage, BuildLogStream::Stderr, pending.text, timestamp_ms);
         }
     }
 
@@ -1927,6 +1935,71 @@ mod tests {
         assert_eq!(buf.entries()[2].text.chars().count(), 16);
         assert_eq!(buf.entries()[3].text.chars().count(), 16);
         assert_eq!(buf.entries()[4].text.chars().count(), 8);
+    }
+
+    #[test]
+    fn bounded_log_buffer_preserves_chunk_boundaries_and_independent_tails() {
+        let mut buf = BoundedLogBuffer::new(LogBufferLimits {
+            max_chars_per_line: 16,
+            ..LogBufferLimits::default()
+        });
+        let part = "aé中😀".repeat(2);
+        let full = part.repeat(2);
+        buf.push_chunk(BuildStage::Configure, BuildLogStream::Stdout, &part, 1);
+        buf.push_chunk(BuildStage::Configure, BuildLogStream::Stderr, "错误", 2);
+        assert!(buf.is_empty());
+        buf.push_chunk(BuildStage::Build, BuildLogStream::Stdout, &part, 3);
+        assert_eq!(buf.len(), 1);
+        // Same-chunk CRLF ends a full segment once. Across chunks CR and LF each end a line.
+        buf.push_chunk(
+            BuildStage::Build,
+            BuildLogStream::Stdout,
+            &format!("\n{full}\r\n\r"),
+            4,
+        );
+        buf.push_chunk(BuildStage::Build, BuildLogStream::Stdout, "\n尾", 5);
+        buf.flush_pending(BuildStage::Build, 6);
+        let entries: Vec<_> = buf
+            .entries()
+            .iter()
+            .map(|e| (e.text.as_str(), e.stream, e.timestamp_ms))
+            .collect();
+        use BuildLogStream::{Stderr, Stdout};
+        assert_eq!(
+            entries,
+            [
+                (full.as_str(), Stdout, 3),
+                ("", Stdout, 4),
+                (full.as_str(), Stdout, 4),
+                ("", Stdout, 4),
+                ("", Stdout, 5),
+                ("尾", Stdout, 6),
+                ("错误", Stderr, 6)
+            ]
+        );
+        assert!(buf.entries().iter().all(|e| e.stage == BuildStage::Build));
+    }
+
+    #[test]
+    fn bounded_log_buffer_large_chunks_keep_exact_eviction_counts() {
+        let mut buf = BoundedLogBuffer::new(LogBufferLimits {
+            max_lines: 8,
+            max_chars_per_line: 16,
+            ..LogBufferLimits::default()
+        });
+        let line = "aé中😀".repeat(4);
+        let chunk = format!("{}{}尾", "中😀\r\n".repeat(7000), line.repeat(1600));
+        buf.push_chunk(BuildStage::Build, BuildLogStream::Stdout, &chunk, 1);
+        assert_eq!(buf.len(), 8);
+        assert!(buf.entries().iter().all(|e| e.text == line));
+        assert_eq!(buf.dropped_lines(), 8592);
+        assert_eq!(
+            buf.dropped_bytes(),
+            (7000 * "中😀".len() + 1592 * line.len()) as u64
+        );
+        buf.flush_pending(BuildStage::Build, 2);
+        assert_eq!(buf.entries().back().unwrap().text, "尾");
+        assert_eq!(buf.dropped_lines(), 8593);
     }
 
     #[test]

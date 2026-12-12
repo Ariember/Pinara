@@ -1,4 +1,4 @@
-use super::super::query::{Location, Mode, Query, fuzzy_score};
+use super::super::query::{FuzzyQuery, Location, Mode, Query};
 use super::super::{Candidate, MAX_RESULTS, Target, ranked_matches};
 use pinara_core::DocumentId;
 use pinara_engine::process::CancelToken;
@@ -68,6 +68,10 @@ fn malformed_locations_cannot_open_an_unintended_line() {
     }
 }
 
+fn fuzzy_score(query: &str, name: &str, path: &str) -> Option<i64> {
+    FuzzyQuery::new(query).score(name, path)
+}
+
 #[test]
 fn fuzzy_matching_preserves_unicode_and_prefers_complete_names() {
     let exact = fuzzy_score("main", "main", "src/main").unwrap();
@@ -79,6 +83,68 @@ fn fuzzy_matching_preserves_unicode_and_prefers_complete_names() {
     assert!(fuzzy_score("hal adc", "adc.c", "Drivers/HAL/adc.c").is_some());
     assert!(fuzzy_score("src\\adc", "adc.c", "src/adc.c").is_some());
     assert!(fuzzy_score("wrong", "adc.c", "Drivers/HAL/adc.c").is_none());
+}
+
+#[test]
+fn fuzzy_query_preserves_unicode_whitespace_and_scores_when_reused() {
+    let mut query = FuzzyQuery::new("\tÉTÉ\u{2003}机🙂\n");
+    assert_eq!(query.score("été", "机🙂"), Some(21_000));
+    assert_eq!(query.score("été", "missing"), None);
+    assert_eq!(query.score("机🙂", "été"), Some(21_000));
+    assert_eq!(fuzzy_score("İ", "i\u{307}", ""), Some(11_000));
+    assert_eq!(fuzzy_score("été été", "été", ""), Some(22_000));
+    for query in ["", " \t\r\n\u{a0}\u{2003}"] {
+        assert_eq!(fuzzy_score(query, "", ""), Some(0));
+        assert_eq!(fuzzy_score(query, "été", "机🙂"), Some(0));
+    }
+}
+
+#[test]
+fn ranking_preserves_ties_and_totals_at_the_result_bound() {
+    for count in [
+        0,
+        1,
+        MAX_RESULTS - 1,
+        MAX_RESULTS,
+        MAX_RESULTS + 1,
+        MAX_RESULTS + 25,
+    ] {
+        let candidates = vec![candidate("main.c", "src/main.c", 0); count];
+        for query in ["", "main"] {
+            let (shown, total) = ranked_matches(query, &candidates, &CancelToken::new());
+            assert_eq!(total, count);
+            assert_eq!(shown, (0..count.min(MAX_RESULTS)).collect::<Vec<_>>());
+        }
+        assert_eq!(
+            ranked_matches("missing", &candidates, &CancelToken::new()),
+            (Vec::new(), 0)
+        );
+    }
+}
+
+#[test]
+fn ranking_preserves_all_ordering_fields_when_truncated() {
+    let repeats = MAX_RESULTS / 5 + 5;
+    let candidates = (0..repeats)
+        .flat_map(|_| {
+            [
+                candidate("main", "b", 1),
+                candidate("main", "a", 1),
+                candidate("more", "a", 0),
+                candidate("many", "a", 1),
+                candidate("m", "z", 9),
+                candidate("other", "z", 0),
+            ]
+        })
+        .collect::<Vec<_>>();
+    let expected = [4, 2, 1, 0, 3]
+        .into_iter()
+        .flat_map(|group| (0..repeats).map(move |repeat| repeat * 6 + group))
+        .take(MAX_RESULTS)
+        .collect::<Vec<_>>();
+    let (shown, total) = ranked_matches("m", &candidates, &CancelToken::new());
+    assert_eq!(total, repeats * 5);
+    assert_eq!(shown, expected);
 }
 
 fn candidate(label: &str, path: &str, priority: usize) -> Candidate {

@@ -547,6 +547,7 @@ fn ranked_matches(
 ) -> (Vec<usize>, usize) {
     let mut matches = Vec::new();
     let absolute_query = Path::new(query).is_absolute();
+    let mut query = query::FuzzyQuery::new(query);
     for (index, candidate) in candidates.iter().enumerate() {
         if index % 64 == 0 && cancel.is_cancelled() {
             return (Vec::new(), 0);
@@ -557,18 +558,24 @@ fn ranked_matches(
             } else {
                 &candidate.search_path
             };
-        if let Some(score) = query::fuzzy_score(query, &candidate.label, path) {
+        if let Some(score) = query.score(&candidate.label, path) {
             matches.push((index, score));
         }
     }
-    matches.sort_by(|(a, score_a), (b, score_b)| {
+    let compare = |(a, score_a): &(usize, i64), (b, score_b): &(usize, i64)| {
         score_b
             .cmp(score_a)
             .then_with(|| candidates[*a].priority.cmp(&candidates[*b].priority))
             .then_with(|| candidates[*a].label.cmp(&candidates[*b].label))
             .then_with(|| candidates[*a].detail.cmp(&candidates[*b].detail))
-    });
+            // Preserve the original stable order when all ranking fields tie.
+            .then_with(|| a.cmp(b))
+    };
     let total = matches.len();
-    matches.truncate(MAX_RESULTS);
+    if total > MAX_RESULTS {
+        matches.select_nth_unstable_by(MAX_RESULTS, compare);
+        matches.truncate(MAX_RESULTS);
+    }
+    matches.sort_unstable_by(compare);
     (matches.into_iter().map(|(index, _)| index).collect(), total)
 }

@@ -289,6 +289,8 @@ enum SyncMode {
         language_id: String,
         lsp_version: i32,
         synced_text: String,
+        /// Built on the first incremental edit and kept in sync with committed_text.
+        line_index: Option<LineIndex>,
         pending_changes: Vec<LspTextDocumentContentChangeEvent>,
         pending_force_full: bool,
         pending_dirty: bool,
@@ -535,6 +537,7 @@ impl LspDocumentSyncTracker {
         }
 
         let SyncMode::Synced {
+            line_index,
             pending_changes,
             pending_force_full,
             pending_dirty,
@@ -550,6 +553,7 @@ impl LspDocumentSyncTracker {
             {
                 doc.committed_text.clear();
                 doc.committed_text.push_str(snap);
+                *line_index = None;
                 pending_changes.clear();
                 *pending_force_full = true;
                 *pending_dirty = true;
@@ -561,50 +565,36 @@ impl LspDocumentSyncTracker {
             && !*pending_force_full
             && pending_changes.len().saturating_add(edits.len()) <= max_inc;
 
+        let mut remaining = edits;
         if can_incremental {
-            let mut working = doc.committed_text.clone();
-            let mut batch = Vec::with_capacity(edits.len());
-            let mut ok = true;
-
-            for edit in edits {
-                if edit.start_byte > edit.old_end_byte
-                    || edit.old_end_byte > working.len()
-                    || !working.is_char_boundary(edit.start_byte)
-                    || !working.is_char_boundary(edit.old_end_byte)
-                {
-                    ok = false;
+            let text = &mut doc.committed_text;
+            let index = line_index.get_or_insert_with(|| LineIndex::new(text));
+            while let Some((edit, rest)) = remaining.split_first() {
+                let span = edit.start_byte..edit.old_end_byte;
+                if text.get(span.clone()).is_none() {
                     break;
                 }
-                let index = LineIndex::new(&working);
-                let range = index.byte_range_to_lsp_range(
-                    &working,
-                    edit.start_byte..edit.old_end_byte,
-                    encoding,
-                );
-                working.replace_range(edit.start_byte..edit.old_end_byte, &edit.new_text);
-                batch.push(LspTextDocumentContentChangeEvent::Incremental {
+                let range = index.byte_range_to_lsp_range(text, span.clone(), encoding);
+                text.replace_range(span, &edit.new_text);
+                index.apply_edit(edit);
+                pending_changes.push(LspTextDocumentContentChangeEvent::Incremental {
                     range,
                     text: edit.new_text.clone(),
                 });
+                remaining = rest;
             }
 
-            if ok
-                && let Some(expected) = authoritative_snapshot
-                && working != expected
+            if remaining.is_empty()
+                && authoritative_snapshot.is_none_or(|expected| text == expected)
             {
-                ok = false;
-            }
-
-            if ok {
-                doc.committed_text = working;
-                pending_changes.extend(batch);
                 *pending_dirty = true;
                 return true;
             }
         }
 
-        // Controlled full-text fallback: never drop or drift edits.
-        apply_byte_edits_with_fallback(&mut doc.committed_text, edits, authoritative_snapshot);
+        // A valid prefix is already committed. Without a snapshot, replay only the rest.
+        apply_byte_edits_with_fallback(&mut doc.committed_text, remaining, authoritative_snapshot);
+        *line_index = None;
         pending_changes.clear();
         *pending_force_full = true;
         *pending_dirty = true;
@@ -637,7 +627,7 @@ impl LspDocumentSyncTracker {
         if sync_kind == LspTextDocumentSyncKind::None {
             pending_changes.clear();
             *pending_force_full = false;
-            *synced_text = doc.committed_text.clone();
+            synced_text.clone_from(&doc.committed_text);
             return None;
         }
 
@@ -650,7 +640,7 @@ impl LspDocumentSyncTracker {
         }
 
         *lsp_version = lsp_version.saturating_add(1);
-        *synced_text = doc.committed_text.clone();
+        synced_text.clone_from(&doc.committed_text);
 
         let content_changes = if sync_kind == LspTextDocumentSyncKind::Full
             || *pending_force_full
@@ -712,12 +702,14 @@ impl LspDocumentSyncTracker {
         doc.document_version = new_doc_version;
         doc.committed_text = full_text;
         if let SyncMode::Synced {
+            line_index,
             pending_changes,
             pending_force_full,
             pending_dirty,
             ..
         } = &mut doc.mode
         {
+            *line_index = None;
             pending_changes.clear();
             *pending_force_full = true;
             *pending_dirty = true;
@@ -1031,6 +1023,7 @@ impl LspDocumentSyncTracker {
                 language_id,
                 lsp_version: initial_version,
                 synced_text: text.to_string(),
+                line_index: None,
                 pending_changes: Vec::new(),
                 pending_force_full: false,
                 pending_dirty: false,
@@ -1158,6 +1151,79 @@ mod tests {
                 Some(client_text.as_str())
             );
             assert_eq!(tracker.lsp_version(DocumentId(10)), Some(2));
+        }
+    }
+
+    #[test]
+    fn partial_batches_and_snapshot_recovery_keep_following_ranges_in_sync() {
+        let id = DocumentId(1);
+        let enc = LspPositionEncoding::Utf16;
+        let mut tracker = LspDocumentSyncTracker::new(
+            sample_target(1, 1, None),
+            enc,
+            LspTextDocumentSyncCapabilities::default(),
+        );
+        tracker.open_document(LspOpenDocument {
+            document_id: id,
+            path: PathBuf::from(r"E:\p\a.c"),
+            encoding: TextEncoding::Utf8 { bom: false },
+            document_version: 0,
+            text: "中".into(),
+            language_id_override: None,
+        });
+
+        // A split UTF-8 character in the middle must not replay the preceding insertion.
+        let edits = [
+            TextByteEdit::new(0, 0, "a\n"),
+            TextByteEdit::new(3, 4, "!"),
+            TextByteEdit::new(5, 5, "b"),
+        ];
+        let change = tracker.apply_byte_edits(id, 1, &edits, None).unwrap();
+        let LspSyncNotification::DidChange {
+            content_changes, ..
+        } = change
+        else {
+            panic!()
+        };
+        assert_eq!(
+            content_changes,
+            [LspTextDocumentContentChangeEvent::Full {
+                text: "a\n中b".into()
+            }]
+        );
+
+        // Replace line breaks behind a previously built index, then use it again.
+        for (version, snapshot, edits) in [
+            (2, "\n\n😀", vec![TextByteEdit::new(0, 1, "x")]),
+            (4, "中\n", vec![]),
+            (6, "one\ntwo\n三", vec![]),
+        ] {
+            if version == 6 {
+                tracker.apply_full_text_change(id, version, snapshot.into());
+            } else {
+                tracker.apply_byte_edits(id, version, &edits, Some(snapshot));
+            }
+            let mut mirror = snapshot.to_string();
+            let end = snapshot.len();
+            let batch = [
+                TextByteEdit::new(end, end, "a\n"),
+                TextByteEdit::new(end + 2, end + 2, "b"),
+            ];
+            let change = tracker
+                .apply_byte_edits(id, version + 1, &batch, None)
+                .unwrap();
+            let LspSyncNotification::DidChange {
+                content_changes, ..
+            } = change
+            else {
+                panic!()
+            };
+            assert_eq!(content_changes.len(), 2);
+            for change in content_changes {
+                apply_lsp_content_change(&mut mirror, &change, enc);
+            }
+            assert_eq!(mirror, format!("{snapshot}a\nb"));
+            assert_eq!(tracker.synced_text(id), Some(mirror.as_str()));
         }
     }
 

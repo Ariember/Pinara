@@ -15,7 +15,6 @@ use gpui_kit::{
     size,
 };
 use lsp_types::{CompletionItem, CompletionItemKind, CompletionTextEdit};
-use pinara_core::strip_line_terminator;
 
 use super::EditorAdapter;
 use super::lsp_bridge::EditorLspBridge;
@@ -602,11 +601,13 @@ fn active_ghost_suffix(
     let row = editor.cursor_position().line as usize;
     let trailing = if row < text.lines_len() {
         let line_start = text.line_start_offset(row);
-        let line_raw = text.slice_line(row).to_string();
-        let line_clean = strip_line_terminator(&line_raw);
-        let local_cursor = cursor.saturating_sub(line_start).min(line_clean.len());
-        if line_clean.is_char_boundary(local_cursor) {
-            line_clean[local_cursor..].to_string()
+        let line = text.slice_line(row);
+        // slice_line removes LF but leaves the CR of a CRLF terminator.
+        let ends_cr = line.get_byte(line.len().saturating_sub(1)) == Some(b'\r');
+        let end = line.len() - usize::from(ends_cr);
+        let local_cursor = cursor.saturating_sub(line_start).min(end);
+        if line.is_char_boundary(local_cursor) {
+            line.slice(local_cursor..end).to_string()
         } else {
             String::new()
         }
@@ -728,27 +729,28 @@ fn buffer_word_matches(
     let before = text.slice(win_start..start_offset).to_string();
     let after = text.slice(cursor_offset..win_end).to_string();
 
-    let mut hits: Vec<(usize, String)> = Vec::new();
-    collect_matching_identifiers(&before, prefix, |tok_start, tok_end, word| {
-        let abs_end = win_start + tok_end;
-        let _ = tok_start;
-        let dist = start_offset.saturating_sub(abs_end);
-        hits.push((dist, word.to_owned()));
+    // Both scans are already ordered by byte distance when read away from the cursor.
+    let mut left = Vec::new();
+    collect_matching_identifiers(&before, prefix, |_, end, word| {
+        left.push((before.len() - end, word));
     });
-    collect_matching_identifiers(&after, prefix, |tok_start, _tok_end, word| {
-        let dist = tok_start;
-        hits.push((dist, word.to_owned()));
+    let mut right = Vec::new();
+    collect_matching_identifiers(&after, prefix, |start, _, word| {
+        right.push((start, word));
     });
 
-    hits.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    let mut right = right.into_iter().peekable();
     let mut seen = HashSet::new();
     let mut ordered = Vec::new();
-    for (_, word) in hits {
-        if seen.insert(word.clone()) {
-            ordered.push(word);
-            if ordered.len() >= MAX_INLINE_CANDIDATES {
-                break;
-            }
+    while ordered.len() < MAX_INLINE_CANDIDATES {
+        let next = match (left.last(), right.peek()) {
+            (Some(a), Some(b)) if a <= b => left.pop(),
+            (_, Some(_)) => right.next(),
+            _ => left.pop(),
+        };
+        let Some((_, word)) = next else { break };
+        if seen.insert(word) {
+            ordered.push(word.to_owned());
         }
     }
     ordered
@@ -1086,6 +1088,21 @@ mod tests {
         let start = cursor - 3;
         let matches = buffer_word_matches(&rope, start, cursor, "sys");
         assert_eq!(matches, vec!["sys_near", "sys_far"]);
+    }
+
+    #[test]
+    fn buffer_words_merge_equal_distances_before_deduplication_and_limit() {
+        let before = "sys_a sys_z ";
+        let after = " sys_a sys_z ".repeat(100)
+            + &(0..100).map(|i| format!("sys_{i} ")).collect::<String>();
+        let rope = Rope::from(format!("{before}sys{after}").as_str());
+        let matches = buffer_word_matches(&rope, before.len(), before.len() + 3, "sys");
+        assert_eq!(&matches[..3], ["sys_a", "sys_z", "sys_0"]);
+        assert_eq!(matches.len(), MAX_INLINE_CANDIDATES);
+        assert_eq!(
+            matches.last().unwrap(),
+            &format!("sys_{}", MAX_INLINE_CANDIDATES - 3)
+        );
     }
 
     #[test]
