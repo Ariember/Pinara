@@ -502,6 +502,7 @@ impl PinaraWorkbench {
             },
         };
         let cancel = workflow_cancel.unwrap_or_default();
+        self.success_notice = None;
         self.flash_panel.cancel = Some(cancel.clone());
         self.flash_panel.workflow_run_id = workflow_run_id;
         self.flash_panel.stage = Some(FlashStage::VerifyingArtifact);
@@ -595,8 +596,20 @@ impl PinaraWorkbench {
                                 detail: tr!("devices.flash.status_timed_out").to_string(),
                             }),
                         };
+                        let success = outcome.record.is_verified_success().then(|| {
+                            format!(
+                                "{} · {} ({}) · {} ms",
+                                tr!("devices.flash.status_verified_success"),
+                                outcome.record.profile_display_name,
+                                outcome.record.backend_kind.label(),
+                                outcome.record.duration_ms
+                            )
+                        });
                         panel.latest = Some(outcome.record);
                         panel.warning = outcome.record_persist_warning;
+                        if let Some(message) = success {
+                            this.show_success_notice(message, cx);
+                        }
                         status_res
                     }
                     Ok(Err(early_abort)) => {
@@ -952,29 +965,20 @@ impl PinaraWorkbench {
             body = body.child(log::render_log(&panel.live_log, false, cx));
             Some((detail, palette.blue))
         } else if let Some(record) = &panel.latest {
-            let (status, color) = match record.status {
-                FlashStatus::Succeeded if record.is_verified_success() => (
-                    tr!("devices.flash.status_verified_success"),
-                    palette.success,
-                ),
-                FlashStatus::Succeeded => (
+            let status = match record.status {
+                FlashStatus::Succeeded if record.is_verified_success() => None,
+                FlashStatus::Succeeded => Some((
                     tr!("devices.flash.status_written_unverified"),
                     palette.warning,
-                ),
-                FlashStatus::Failed => (tr!("devices.flash.status_failed"), palette.danger),
-                FlashStatus::Cancelled => (tr!("devices.flash.status_cancelled"), palette.muted),
-                FlashStatus::TimedOut => (tr!("devices.flash.status_timed_out"), palette.danger),
+                )),
+                FlashStatus::Failed => Some((tr!("devices.flash.status_failed"), palette.danger)),
+                FlashStatus::Cancelled => {
+                    Some((tr!("devices.flash.status_cancelled"), palette.muted))
+                }
+                FlashStatus::TimedOut => {
+                    Some((tr!("devices.flash.status_timed_out"), palette.danger))
+                }
             };
-            let summary = tr!(
-                "devices.flash.latest_record_summary",
-                status = status,
-                profile = format!(
-                    "{} ({})",
-                    record.profile_display_name,
-                    record.backend_kind.label()
-                ),
-                duration_ms = record.duration_ms
-            );
             let metadata = v_flex()
                 .text_color(palette.muted)
                 .text_size(px(11.5))
@@ -999,6 +1003,7 @@ impl PinaraWorkbench {
             body = body
                 .child(metadata)
                 .when_some(record.failure_message.clone(), |body, error| {
+                    let color = status.map_or(palette.danger, |(_, color)| color);
                     body.child(div().text_color(color).child(error))
                 })
                 .child(log::render_log(
@@ -1006,7 +1011,19 @@ impl PinaraWorkbench {
                     record.backend_log_truncated,
                     cx,
                 ));
-            Some((summary, color))
+            status.map(|(status, color)| {
+                let summary = tr!(
+                    "devices.flash.latest_record_summary",
+                    status = status,
+                    profile = format!(
+                        "{} ({})",
+                        record.profile_display_name,
+                        record.backend_kind.label()
+                    ),
+                    duration_ms = record.duration_ms
+                );
+                (summary, color)
+            })
         } else {
             None
         };

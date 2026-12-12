@@ -83,6 +83,7 @@ impl PinaraWorkbench {
         self.flash_panel.cancel = Some(cancel.clone());
         self.flash_panel.workflow_run_id = None;
         self.flash_panel.live_log = format!("idf.py -p {} flash\n", port.port_name);
+        self.success_notice = None;
         self.flash_panel.esp_result = None;
         let locks = self.runtime.build_dir_locks();
         let serial_release_timeout = self.serial_release_timeout;
@@ -148,19 +149,28 @@ impl PinaraWorkbench {
                     return;
                 }
             }
-            let status = match job.await {
-                Ok(Ok(ProcessExitStatus::Exited(0))) => tr!("devices.flash.esp_done").to_owned(),
+            let error = match job.await {
+                Ok(Ok(ProcessExitStatus::Exited(0))) => None,
                 Ok(Ok(ProcessExitStatus::Cancelled)) => {
-                    tr!("devices.flash.status_cancelled").into()
+                    Some(tr!("devices.flash.status_cancelled").into())
                 }
-                Ok(Ok(ProcessExitStatus::TimedOut)) => tr!("devices.flash.status_timed_out").into(),
-                Ok(Ok(other)) => format!("{} ({other:?})", tr!("devices.flash.status_failed")),
-                Ok(Err(err)) => err,
-                Err(err) => tr!("devices.flash.task_exited_abnormally", err = err),
+                Ok(Ok(ProcessExitStatus::TimedOut)) => {
+                    Some(tr!("devices.flash.status_timed_out").into())
+                }
+                Ok(Ok(other)) => Some(format!(
+                    "{} ({other:?})",
+                    tr!("devices.flash.status_failed")
+                )),
+                Ok(Err(err)) => Some(err),
+                Err(err) => Some(tr!("devices.flash.task_exited_abnormally", err = err)),
             };
             let _ = this.update(cx, |this, cx| {
                 if this.workspace_epoch == epoch {
-                    this.flash_panel.esp_result = Some(status);
+                    if let Some(error) = error {
+                        this.flash_panel.esp_result = Some(error);
+                    } else {
+                        this.show_success_notice(tr!("devices.flash.esp_done").to_owned(), cx);
+                    }
                     this.flash_panel.cancel = None;
                     this.flash_panel.workflow_run_id = None;
                     if let Some(lease) = &suspended_lease {
@@ -240,6 +250,7 @@ impl PinaraWorkbench {
             port.port_name,
             manifest.entries.len()
         );
+        self.success_notice = None;
         self.flash_panel.esp_result = None;
         let locks = self.runtime.build_dir_locks();
         let serial_release_timeout = self.serial_release_timeout;
@@ -379,7 +390,11 @@ impl PinaraWorkbench {
                 };
             let _ = this.update(cx, |this, cx| {
                 if this.workspace_epoch == epoch {
-                    this.flash_panel.esp_result = Some(display_status);
+                    if wf_res.is_ok() {
+                        this.show_success_notice(display_status, cx);
+                    } else {
+                        this.flash_panel.esp_result = Some(display_status);
+                    }
                     // Clear cancel first so `esp_flash_running()` is false before resuming serial!
                     this.flash_panel.cancel = None;
                     this.flash_panel.workflow_run_id = None;

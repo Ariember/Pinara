@@ -552,6 +552,18 @@ fn render_results_header(
             .xsmall()
             .compact()
             .label(label)
+            .when(kind == ResultsTab::Output, |btn| {
+                if let Some(last) = wb
+                    .build_panel
+                    .last_run
+                    .as_ref()
+                    .filter(|run| is_plain_success(run))
+                {
+                    btn.tooltip(build_success_details(last))
+                } else {
+                    btn
+                }
+            })
             .when(kind == ResultsTab::Problems, |btn| {
                 let badge = if errors > 0 {
                     Some((errors.to_string(), cx.theme().danger))
@@ -798,6 +810,95 @@ fn render_output_body(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -
         .into_any_element()
 }
 
+pub(crate) fn is_plain_success(run: &BuildRunSummary) -> bool {
+    matches!(run.status, BuildStatus::Succeeded)
+        && !run.source_modified_during_build
+        && run
+            .artifact
+            .as_ref()
+            .is_none_or(|a| a.debug_unavailable_reason().is_none())
+}
+
+fn build_success_details(last: &BuildRunSummary) -> String {
+    let with_warnings = matches!(last.status, BuildStatus::SucceededWithWarnings);
+    let elf_text = last
+        .verified_elf
+        .as_ref()
+        .map(|e| {
+            format!(
+                " | ELF: {} ({} B, {}-bit {})",
+                e.path.display(),
+                e.byte_len,
+                if e.is_64bit { 64 } else { 32 },
+                e.machine_name
+            )
+        })
+        .unwrap_or_default();
+    let artifact_text = last
+        .artifact
+        .as_ref()
+        .map(|a| {
+            let debug_warn = match a.debug_unavailable_reason() {
+                None | Some(DebugUnavailableReason::ModifiedDuringBuild) => "",
+                Some(DebugUnavailableReason::SplitDebugReference) => {
+                    tr!("panels.build_output.debug_warn_split")
+                }
+                Some(DebugUnavailableReason::MissingDebugLine) => {
+                    tr!("panels.build_output.debug_warn_no_line")
+                }
+                Some(DebugUnavailableReason::UnsupportedCompressedDebug) => {
+                    tr!("panels.build_output.debug_warn_compressed")
+                }
+                Some(_) => tr!("panels.build_output.debug_warn_missing"),
+            };
+            tr!(
+                "panels.build_output.artifact_snapshot_sha",
+                sha = &a.elf_sha256[..12],
+                debug_warn = debug_warn
+            )
+        })
+        .unwrap_or_default();
+    let dirty_warn = if last.source_modified_during_build {
+        tr!("panels.build_output.dirty_source_warn")
+    } else {
+        ""
+    };
+    let target = last
+        .target_name
+        .as_deref()
+        .unwrap_or_else(|| tr!("panels.build_output.default_target"));
+    let configure_note = if last.configured_this_run {
+        tr!("panels.build_output.configure_included")
+    } else {
+        tr!("panels.build_output.configure_skipped")
+    };
+    if with_warnings {
+        tr!(
+            "panels.build_output.summary_succeeded_warnings",
+            action = last.action.label(),
+            preset = last.preset_name,
+            target = target,
+            duration_ms = last.duration_ms,
+            configure_note = configure_note,
+            elf_text = elf_text,
+            artifact_text = artifact_text,
+            dirty_warn = dirty_warn
+        )
+    } else {
+        tr!(
+            "panels.build_output.summary_succeeded",
+            action = last.action.label(),
+            preset = last.preset_name,
+            target = target,
+            duration_ms = last.duration_ms,
+            configure_note = configure_note,
+            elf_text = elf_text,
+            artifact_text = artifact_text,
+            dirty_warn = dirty_warn
+        )
+    }
+}
+
 #[inline(never)]
 fn render_build_status_banner(
     wb: &PinaraWorkbench,
@@ -807,7 +908,6 @@ fn render_build_status_banner(
     let border_color = cx.theme().border;
     let warn_bg = cx.theme().warning.opacity(0.10);
     let danger_bg = cx.theme().danger.opacity(0.10);
-    let success_bg = cx.theme().success.opacity(0.08);
     let muted_fg = cx.theme().muted_foreground;
 
     if let Some(pending_action) = bp.trust_gate_pending_action {
@@ -858,85 +958,10 @@ fn render_build_status_banner(
     let mut summary_line: Option<(gpui_kit::Hsla, String)> = None;
     if let Some(last) = &bp.last_run {
         match &last.status {
-            BuildStatus::Succeeded | BuildStatus::SucceededWithWarnings => {
-                let with_warnings = matches!(last.status, BuildStatus::SucceededWithWarnings);
-                let elf_text = last
-                    .verified_elf
-                    .as_ref()
-                    .map(|e| {
-                        format!(
-                            " | ELF: {} ({} B, {}-bit {})",
-                            e.path.display(),
-                            e.byte_len,
-                            if e.is_64bit { 64 } else { 32 },
-                            e.machine_name
-                        )
-                    })
-                    .unwrap_or_default();
-                let artifact_text = last
-                    .artifact
-                    .as_ref()
-                    .map(|a| {
-                        let debug_warn = match a.debug_unavailable_reason() {
-                            None | Some(DebugUnavailableReason::ModifiedDuringBuild) => "",
-                            Some(DebugUnavailableReason::SplitDebugReference) => {
-                                tr!("panels.build_output.debug_warn_split")
-                            }
-                            Some(DebugUnavailableReason::MissingDebugLine) => {
-                                tr!("panels.build_output.debug_warn_no_line")
-                            }
-                            Some(DebugUnavailableReason::UnsupportedCompressedDebug) => {
-                                tr!("panels.build_output.debug_warn_compressed")
-                            }
-                            Some(_) => tr!("panels.build_output.debug_warn_missing"),
-                        };
-                        tr!(
-                            "panels.build_output.artifact_snapshot_sha",
-                            sha = &a.elf_sha256[..12],
-                            debug_warn = debug_warn
-                        )
-                    })
-                    .unwrap_or_default();
-                let dirty_warn = if last.source_modified_during_build {
-                    tr!("panels.build_output.dirty_source_warn")
-                } else {
-                    ""
-                };
-                let target = last
-                    .target_name
-                    .as_deref()
-                    .unwrap_or_else(|| tr!("panels.build_output.default_target"));
-                let configure_note = if last.configured_this_run {
-                    tr!("panels.build_output.configure_included")
-                } else {
-                    tr!("panels.build_output.configure_skipped")
-                };
-                let banner_msg = if with_warnings {
-                    tr!(
-                        "panels.build_output.summary_succeeded_warnings",
-                        action = last.action.label(),
-                        preset = last.preset_name,
-                        target = target,
-                        duration_ms = last.duration_ms,
-                        configure_note = configure_note,
-                        elf_text = elf_text,
-                        artifact_text = artifact_text,
-                        dirty_warn = dirty_warn
-                    )
-                } else {
-                    tr!(
-                        "panels.build_output.summary_succeeded",
-                        action = last.action.label(),
-                        preset = last.preset_name,
-                        target = target,
-                        duration_ms = last.duration_ms,
-                        configure_note = configure_note,
-                        elf_text = elf_text,
-                        artifact_text = artifact_text,
-                        dirty_warn = dirty_warn
-                    )
-                };
-                summary_line = Some((if with_warnings { warn_bg } else { success_bg }, banner_msg));
+            BuildStatus::Succeeded | BuildStatus::SucceededWithWarnings
+                if !is_plain_success(last) =>
+            {
+                summary_line = Some((warn_bg, build_success_details(last)));
             }
             BuildStatus::Failed { kind, headline } => {
                 let preserved = bp

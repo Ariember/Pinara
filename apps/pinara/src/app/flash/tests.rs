@@ -1343,6 +1343,10 @@ for raw in sys.stdin:
     let flash_rec = wb.read_with(vcx, |w, _| w.flash_panel.latest.clone().unwrap());
     assert_eq!(flash_rec.status, FlashStatus::Succeeded, "{flash_rec:?}");
     assert!(flash_rec.is_verified_success());
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(window.find("build-flash-success").visible());
+    });
 
     // GPUI Debug Launch on Pack-only STM32U575ZITx -> spawns pyocd gdbserver with exact target & pack!
     vcx.update(|window, cx| {

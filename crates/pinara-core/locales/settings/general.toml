@@ -615,6 +615,14 @@ en = "Auto-scroll build output"
 zh = "有新输出时自动滚动到底部"
 en = "Automatically scroll to the bottom as new build output arrives"
 
+[item_build_flash_success_label]
+zh = "构建和烧录成功提示"
+en = "Build and flash success notifications"
+
+[item_build_flash_success_desc]
+zh = "成功后在右下角显示 2 秒。关闭后仍会显示警告和错误。"
+en = "Show a notification in the bottom right for 2 seconds. Warnings and errors remain visible when off."
+
 [item_build_errors_only_label]
 zh = "仅显示告警和错误"
 en = "Show warnings and errors only"
