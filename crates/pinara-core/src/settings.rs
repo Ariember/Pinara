@@ -241,6 +241,48 @@ impl CommitAiSettings {
     }
 }
 
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NetworkProxy {
+    #[default]
+    System,
+    Direct,
+    Custom {
+        host: String,
+        port: u16,
+    },
+}
+
+impl NetworkProxy {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        let Self::Custom { host, port } = self else {
+            return Ok(());
+        };
+        // Only a host is allowed here. A URL could contain credentials or override the port.
+        if host.parse::<std::net::IpAddr>().is_err() {
+            let name = host.strip_suffix('.').unwrap_or(host);
+            if name.len() > 253
+                || name
+                    .split('.')
+                    .all(|part| part.bytes().all(|b| b.is_ascii_digit()))
+                || name.split('.').any(|part| {
+                    part.is_empty()
+                        || part.len() > 63
+                        || part.starts_with('-')
+                        || part.ends_with('-')
+                        || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                })
+            {
+                return Err(crate::tr!("settings.general.proxy_invalid_host"));
+            }
+        }
+        if *port == 0 {
+            return Err(crate::tr!("settings.general.proxy_invalid_port"));
+        }
+        Ok(())
+    }
+}
+
 /// User-level application settings persisted in `%APPDATA%\Pinara\config\settings.toml`.
 ///
 /// Pure domain schema with zero GPUI or I/O dependencies; every field maps to a live,
@@ -252,6 +294,7 @@ pub struct AppSettings {
 
     // General (通用)
     pub language: crate::LanguagePreference,
+    pub network_proxy: NetworkProxy,
     pub auto_update: bool,
     pub installer_auto_update: bool,
     pub auto_save: AutoSaveMode,
@@ -411,6 +454,7 @@ impl Default for AppSettings {
         Self {
             schema_version: APP_SETTINGS_SCHEMA_VERSION,
             language: crate::LanguagePreference::System,
+            network_proxy: NetworkProxy::default(),
             auto_update: false,
             installer_auto_update: true,
             auto_save: AutoSaveMode::Off,
@@ -626,6 +670,9 @@ impl AppSettings {
                 supported: APP_SETTINGS_SCHEMA_VERSION,
             });
         }
+        self.network_proxy
+            .validate()
+            .map_err(|message| PinaraError::InvalidState(message.into()))?;
         self.custom_themes.validate()?;
         self.sanitize();
         Ok(())

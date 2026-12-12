@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use pinara_core::settings::{AiEndpoint, CommitAiSettings};
+use pinara_core::settings::{AiEndpoint, CommitAiSettings, NetworkProxy};
 use pinara_engine::git::ai_commit::{CommitScope, endpoint_url, generate};
 use pinara_engine::process::CancelToken;
 use serde_json::{Value, json};
@@ -65,9 +65,20 @@ async fn exchange(
     endpoint: AiEndpoint,
     status: u16,
     reply: Value,
+    via_proxy: bool,
 ) -> (Result<String, String>, String, Value) {
     let socket = TcpListener::bind("127.0.0.1:0").unwrap();
-    let base = format!("http://{}/custom/v1/", socket.local_addr().unwrap());
+    let addr = socket.local_addr().unwrap();
+    let base = if via_proxy {
+        pinara_engine::network::set_proxy(NetworkProxy::Custom {
+            host: addr.ip().to_string(),
+            port: addr.port(),
+        });
+        "http://127.0.0.1:1/custom/v1/".to_owned()
+    } else {
+        pinara_engine::network::set_proxy(NetworkProxy::Direct);
+        format!("http://{addr}/custom/v1/")
+    };
     let server = std::thread::spawn(move || {
         let (mut stream, _) = socket.accept().unwrap();
         stream
@@ -126,6 +137,7 @@ async fn ai_commit_uses_real_index_and_selected_paths_without_mutation() {
         ChatCompletions,
         200,
         json!({"choices":[{"message":{"content":" initial commit\n"}}]}),
+        false,
     )
     .await;
     assert_eq!(result.unwrap(), "initial commit");
@@ -157,9 +169,9 @@ async fn ai_commit_uses_real_index_and_selected_paths_without_mutation() {
         unborn: false,
     };
     let (result, headers, body) = exchange(root, scope.clone(), Responses, 200,
-        json!({"output":[{"type":"reasoning"},{"type":"message","content":[{"type":"output_text","text":"update"}]}]})).await;
+        json!({"output":[{"type":"reasoning"},{"type":"message","content":[{"type":"output_text","text":"update"}]}]}), true).await;
     assert_eq!(result.unwrap(), "update");
-    assert!(headers.starts_with("post /custom/v1/responses "));
+    assert!(headers.starts_with("post http://127.0.0.1:1/custom/v1/responses "));
     let diff = body["input"].as_str().unwrap();
     assert!(diff.contains("working_line") && !diff.contains("other.c"));
 
@@ -172,6 +184,7 @@ async fn ai_commit_uses_real_index_and_selected_paths_without_mutation() {
         AnthropicMessages,
         200,
         json!({"content":[{"type":"text","text":"add file"}]}),
+        false,
     )
     .await;
     assert_eq!(result.unwrap(), "add file");
@@ -181,8 +194,15 @@ async fn ai_commit_uses_real_index_and_selected_paths_without_mutation() {
     assert!(
         diff.contains("other.c") && !diff.contains("excluded") && !diff.contains("working_line")
     );
-    let (result, _, _) =
-        exchange(root, scope, Responses, 401, json!({"error":"fixture-key"})).await;
+    let (result, _, _) = exchange(
+        root,
+        scope,
+        Responses,
+        401,
+        json!({"error":"fixture-key"}),
+        false,
+    )
+    .await;
     let error = result.unwrap_err();
     assert!(error.contains("401") && !error.contains("fixture-key"));
     assert_eq!(git(root, &["status", "--porcelain"]), before);

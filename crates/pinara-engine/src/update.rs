@@ -142,7 +142,7 @@ async fn run(
 }
 
 fn curl(system: &Path, dir: &Path, url: &str) -> ProcessRequest {
-    ProcessRequest::new(TaskId(0), system.join("curl.exe"), dir).args([
+    let mut request = ProcessRequest::new(TaskId(0), system.join("curl.exe"), dir).args([
         "--disable",
         "--fail",
         "--silent",
@@ -156,7 +156,9 @@ fn curl(system: &Path, dir: &Path, url: &str) -> ProcessRequest {
         "--user-agent",
         concat!("Pinara/", env!("CARGO_PKG_VERSION")),
         url,
-    ])
+    ]);
+    crate::network::proxy().configure_process(&mut request);
+    request
 }
 
 pub async fn check(cancel: &CancelToken) -> Result<Update, UpdateError> {

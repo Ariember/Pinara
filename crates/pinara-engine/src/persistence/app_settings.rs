@@ -203,6 +203,10 @@ mod tests {
         assert_eq!(loaded.settings, AppSettings::default());
 
         let mut cfg = loaded.settings;
+        cfg.network_proxy = pinara_core::settings::NetworkProxy::Custom {
+            host: "127.0.0.1".into(),
+            port: 7890,
+        };
         cfg.language = pinara_core::LanguagePreference::English;
         assert!(!cfg.auto_update);
         assert!(cfg.installer_auto_update);
@@ -242,12 +246,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn proxy_settings_reject_invalid_hosts_and_ports_before_saving() {
+        use pinara_core::settings::NetworkProxy;
+        let dir = tempfile::tempdir().unwrap();
+        let store = AppSettingsStore::new(dir.path().to_owned());
+        for (host, port) in [
+            ("", 8080),
+            ("user@proxy", 80),
+            ("proxy:80", 80),
+            ("proxy/path", 80),
+            ("999.0.0.1", 80),
+            ("localhost", 0),
+        ] {
+            let settings = AppSettings {
+                network_proxy: NetworkProxy::Custom {
+                    host: host.into(),
+                    port,
+                },
+                ..AppSettings::default()
+            };
+            assert!(store.save(&Handle::current(), &settings).await.is_err());
+            assert!(!store.config_path().exists());
+        }
+    }
+
+    #[tokio::test]
     async fn existing_settings_without_language_follow_the_system() {
         let dir = unique_dir("legacy-language");
         let store = AppSettingsStore::new(dir.clone());
         std::fs::write(store.config_path(), "theme = \"dark\"\n").unwrap();
         let settings = store.load().await.unwrap().settings;
         assert_eq!(settings.language, pinara_core::LanguagePreference::System);
+        assert_eq!(
+            settings.network_proxy,
+            pinara_core::settings::NetworkProxy::System
+        );
         assert_eq!(settings.theme, AppThemePreference::Dark);
         std::fs::remove_dir_all(dir).unwrap();
     }

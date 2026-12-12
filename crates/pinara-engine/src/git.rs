@@ -165,6 +165,7 @@ async fn run_git_raw(
     }
 
     let mut cmd = Command::new(git_exe);
+    crate::network::proxy().configure_git(&mut cmd);
     cmd.arg("-c")
         .arg("core.quotepath=false")
         .args(args)

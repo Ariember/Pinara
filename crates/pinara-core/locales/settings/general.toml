@@ -54,6 +54,54 @@ zh = "关于"
 en = "About"
 
 # Group titles
+[group_network]
+zh = "网络"
+en = "Network"
+
+[item_proxy_label]
+zh = "网络代理"
+en = "Network proxy"
+
+[item_proxy_desc]
+zh = "用于更新、AI 提交信息、Git 和工具安装的 HTTP/HTTPS 请求。更改从下次连接起生效。"
+en = "Applies to new HTTP and HTTPS connections for updates, AI commit messages, Git and tool installation."
+
+[proxy_direct]
+zh = "不使用代理"
+en = "No proxy"
+
+[proxy_system]
+zh = "系统代理"
+en = "System proxy"
+
+[proxy_custom]
+zh = "自定义代理"
+en = "Custom proxy"
+
+[proxy_host]
+zh = "HTTP 代理地址"
+en = "HTTP proxy host"
+
+[proxy_port]
+zh = "端口"
+en = "Port"
+
+[proxy_apply]
+zh = "应用"
+en = "Apply"
+
+[proxy_pending]
+zh = "填写地址和端口后点击“应用”。在此之前，当前代理设置保持不变。"
+en = "Enter the host and port, then select Apply. Your current proxy stays active until then."
+
+[proxy_invalid_host]
+zh = "请输入有效的代理 IP 地址或主机名，不含账号、端口或路径。"
+en = "Enter a proxy IP address or hostname without credentials, port or path."
+
+[proxy_invalid_port]
+zh = "代理端口必须是 1 到 65535 之间的整数。"
+en = "Proxy port must be an integer from 1 to 65535."
+
 [group_language]
 zh = "语言"
 en = "Language"

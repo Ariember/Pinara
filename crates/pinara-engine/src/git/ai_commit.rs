@@ -189,7 +189,15 @@ fn message(endpoint: AiEndpoint, body: &Value) -> Option<String> {
 async fn request(config: &CommitAiSettings, key: &[u8], diff: &str) -> Result<String, String> {
     let network = tr!("git.panel.ai_network_error");
     let invalid = tr!("git.panel.ai_response_error");
-    let client = Client::builder()
+    let builder = Client::builder();
+    let builder = match crate::network::proxy() {
+        crate::network::Proxy::System => builder,
+        crate::network::Proxy::Direct => builder.no_proxy(),
+        crate::network::Proxy::Custom(url) => {
+            builder.proxy(gpui_pre_reqwest::Proxy::all(url).map_err(|_| network)?)
+        }
+    };
+    let client = builder
         .redirect_policy(redirect::Policy::none())
         .timeout(Duration::from_secs(45))
         .build()

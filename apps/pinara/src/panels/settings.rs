@@ -3,6 +3,7 @@ mod background;
 mod custom_theme;
 mod file_preferences;
 mod preferences;
+mod proxy;
 mod shortcuts;
 
 use std::path::PathBuf;
@@ -181,6 +182,7 @@ impl SettingsPage {
 pub enum SettingItem {
     // General
     Language,
+    NetworkProxy,
     AutoSave,
     ConfirmCloseDirty,
     OfferExitDrafts,
@@ -324,6 +326,7 @@ pub enum SettingItem {
 impl SettingItem {
     pub const SEARCHABLE: &'static [SettingItem] = &[
         Self::Language,
+        Self::NetworkProxy,
         Self::AutoSave,
         Self::ConfirmCloseDirty,
         Self::OfferExitDrafts,
@@ -498,6 +501,7 @@ impl SettingItem {
                 SettingsPage::Terminal
             }
             Self::Language
+            | Self::NetworkProxy
             | Self::AutoSave
             | Self::ConfirmCloseDirty
             | Self::OfferExitDrafts
@@ -619,6 +623,7 @@ impl SettingItem {
             | Self::NewFileOnDoubleClick
             | Self::MaxTabs => tr!("settings.preferences.tabs"),
             Self::Language => tr!("settings.general.group_language"),
+            Self::NetworkProxy => tr!("settings.general.group_network"),
             Self::AutoSave | Self::ConfirmCloseDirty | Self::OfferExitDrafts => {
                 tr!("settings.general.group_save_and_exit")
             }
@@ -756,6 +761,7 @@ impl SettingItem {
             Self::TerminalFontWeight => tr!("settings.preferences.terminal_font_weight"),
             Self::TerminalFontLigatures => tr!("settings.preferences.terminal_font_ligatures"),
             Self::Language => tr!("settings.general.item_language_label"),
+            Self::NetworkProxy => tr!("settings.general.item_proxy_label"),
             Self::AutoSave => tr!("settings.general.item_auto_save_label"),
             Self::ConfirmCloseDirty => tr!("settings.general.item_confirm_close_dirty_label"),
             Self::OfferExitDrafts => tr!("settings.preferences.offer_exit_drafts"),
@@ -901,6 +907,7 @@ impl SettingItem {
             | Self::TerminalFontWeight
             | Self::TerminalFontLigatures => None,
             Self::Language => Some(tr!("settings.general.item_language_desc")),
+            Self::NetworkProxy => Some(tr!("settings.general.item_proxy_desc")),
             Self::AutoSave => Some(tr!("settings.general.item_auto_save_desc")),
             Self::ConfirmCloseDirty => Some(tr!("settings.general.item_confirm_close_dirty_desc")),
             Self::OfferExitDrafts => Some(tr!("settings.preferences.offer_exit_drafts_help")),
@@ -1012,6 +1019,9 @@ impl SettingItem {
                 "会话 恢复 启动 restore session tabs workspace"
             }
             Self::OfferExitDrafts => "草稿 恢复 未保存 退出 draft recovery exit unsaved",
+            Self::NetworkProxy => {
+                "网络代理 系统代理 不使用代理 自定义代理 地址 端口 直连 network system proxy direct no proxy custom host port"
+            }
             Self::RememberRecentFiles | Self::RememberRecentFolders => "最近 历史 recent history",
             Self::RememberWindowPosition => "窗口 位置 大小 最大化 window position size maximize",
             Self::TreeExcludePatterns => "隐藏 排除 路径 glob exclude ignore",
@@ -1251,6 +1261,7 @@ pub struct SettingsModalState {
     pub(crate) return_focus: Option<gpui_kit::FocusHandle>,
     pub terminal_custom_shell_input: Entity<InputState>,
     pub(crate) ai: ai_commit::AiForm,
+    proxy: proxy::ProxyForm,
     pub ruler_input: Entity<InputState>,
     tree_exclude_input: Entity<gpui_kit::component::input::TextareaState>,
     pub font_picker_open: bool,
@@ -1366,6 +1377,7 @@ impl SettingsModalState {
             return_focus: None,
             terminal_custom_shell_input,
             ai: ai_commit::AiForm::new(window, cx),
+            proxy: proxy::ProxyForm::new(window, cx),
             ruler_input,
             tree_exclude_input,
             font_picker_open: false,
@@ -1937,6 +1949,7 @@ fn render_item_row(
         SettingItem::BackgroundImage
         | SettingItem::BackgroundOpacity
         | SettingItem::BackgroundFit => background::render_row(item, wb, cx),
+        SettingItem::NetworkProxy => proxy::render(wb, cx),
         SettingItem::AutoSave
         | SettingItem::VimClipboard
         | SettingItem::StartupView
@@ -4105,6 +4118,11 @@ fn render_general_page(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) 
             cx,
         ),
         render_group(
+            Some(tr!("settings.general.group_network")),
+            vec![render_item_row(SettingItem::NetworkProxy, wb, cx)],
+            cx,
+        ),
+        render_group(
             Some(tr!("settings.general.group_save_and_exit")),
             vec![
                 render_item_row(SettingItem::AutoSave, wb, cx),
@@ -5315,6 +5333,12 @@ mod tests {
                     && items.contains(&SettingItem::AutoTrustNewWorkspaces)),
             "expected AutoTrustNewWorkspaces under General"
         );
+
+        for query in ["系统代理", "不使用代理", "自定义代理", "proxy", "port"] {
+            assert!(search_setting_items(query).iter().any(|(page, items)| {
+                *page == SettingsPage::General && items.contains(&SettingItem::NetworkProxy)
+            }));
+        }
 
         let lang_hits = search_setting_items(SettingItem::Language.label());
         assert!(

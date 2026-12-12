@@ -9,6 +9,7 @@ pub mod install;
 pub mod keil;
 pub mod lsp;
 pub mod makefile;
+pub mod network;
 pub mod packs;
 pub mod persistence;
 pub mod platform;

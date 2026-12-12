@@ -217,6 +217,18 @@ pub async fn run_quick_install(
         max_stderr_bytes: MAX_INSTALL_STDERR_BYTES,
     });
 
+    let proxy = crate::network::proxy();
+    proxy.configure_process(&mut request);
+    if resolved_manager.manager == PackageManagerKind::Winget {
+        match proxy {
+            crate::network::Proxy::System => {}
+            crate::network::Proxy::Direct => request.args.push("--no-proxy".into()),
+            crate::network::Proxy::Custom(url) => {
+                request.args.extend(["--proxy".into(), url.into()])
+            }
+        }
+    }
+
     // Reduce unnecessary interactive prompts or ANSI formatting when supported.
     request.environment_overrides.insert(
         OsString::from("PIP_DISABLE_PIP_VERSION_CHECK"),

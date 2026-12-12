@@ -4464,6 +4464,7 @@ impl PinaraWorkbench {
         if !self.settings_ui.open {
             self.settings_ui.return_focus = window.focused(cx);
             self.settings_ui.sync_ai(window, cx);
+            self.settings_ui.sync_proxy(window, cx);
         }
         self.settings_ui.sync_rulers(window, cx);
         self.settings_ui.sync_exclusions(window, cx);
@@ -4606,14 +4607,12 @@ impl PinaraWorkbench {
                         this.settings_ui.last_save_error = None;
                         this.settings_ui.config = loaded.settings;
                         this.settings_ui.sync_ai(window, cx);
+                        this.settings_ui.sync_proxy(window, cx);
                         if let Some(err) = this.settings_ui.exclusion_error() {
                             this.notices.error(pinara_core::tr!(
                                 "workbench.file_preferences.exclusion_error",
                                 reason = err
                             ));
-                        }
-                        if this.auto_update_enabled() {
-                            this.start_update(true, window, cx);
                         }
                         if loaded.existed_on_disk {
                             this.sidebar_visible = this.settings_ui.config.show_sidebar_on_startup;
@@ -4621,6 +4620,9 @@ impl PinaraWorkbench {
                                 this.settings_ui.config.show_bottom_panel_on_startup;
                         }
                         this.apply_app_settings_live(window, cx);
+                        if this.auto_update_enabled() {
+                            this.start_update(true, window, cx);
+                        }
                         if allow_startup_view && this.tabs.is_empty() {
                             use pinara_core::settings::StartupView;
                             match this.settings_ui.config.startup_view {
@@ -4695,6 +4697,9 @@ impl PinaraWorkbench {
             return;
         }
         let previous = std::mem::replace(&mut self.settings_ui.config, next);
+        if self.settings_ui.config.network_proxy != previous.network_proxy {
+            self.settings_ui.sync_proxy(window, cx);
+        }
         if self.settings_ui.config.editor_rulers != previous.editor_rulers {
             self.settings_ui.sync_rulers(window, cx);
         }
@@ -4965,6 +4970,7 @@ impl PinaraWorkbench {
     }
 
     fn apply_app_settings_live(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        pinara_engine::network::set_proxy(self.settings_ui.config.network_proxy.clone());
         self.refresh_display_language(window, cx);
         self.sync_vim_mode(window, cx);
         self.refresh_background(window, cx);
