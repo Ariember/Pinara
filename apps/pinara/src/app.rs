@@ -19,6 +19,7 @@ mod quick_open;
 mod serial;
 mod serial_view;
 mod ssh;
+pub(crate) mod updates;
 mod vim;
 pub mod workflow;
 mod workspace_search;
@@ -361,6 +362,7 @@ pub struct PinaraWorkbench {
 
     // Settings Modal & Persisted User Preferences (`settings.toml`)
     pub(crate) settings_ui: SettingsModalState,
+    pub(crate) updates: updates::UpdateState,
     settings_save_request: u64,
     zoom_remainder: f32,
     quick_open: quick_open::QuickOpen,
@@ -459,6 +461,7 @@ fn suggested_save_name_for_untitled(display_name: &str, language_id: &str) -> St
 
 impl Drop for PinaraWorkbench {
     fn drop(&mut self) {
+        self.updates.cancel();
         self.workflow_state.cancel_active();
         self.flash_panel.cancel();
         self.serial_panel.shutdown();
@@ -691,6 +694,7 @@ impl PinaraWorkbench {
             editor_context: EditorContextState::new(),
             format_tasks: HashMap::new(),
             settings_ui,
+            updates: Default::default(),
             settings_save_request: 0,
             zoom_remainder: 0.,
             quick_open: quick_open::QuickOpen::default(),
@@ -3973,6 +3977,7 @@ impl PinaraWorkbench {
     }
 
     fn shutdown_background_services(&mut self) {
+        self.updates.cancel();
         self.exit_drafts.cancel();
         self.drag_edit.cancel();
         self.preference_transfer.cancel();
@@ -4411,6 +4416,9 @@ impl PinaraWorkbench {
                         this.settings_ui.config_load_error = None;
                         this.settings_ui.last_save_error = None;
                         this.settings_ui.config = loaded.settings;
+                        if this.settings_ui.config.auto_update {
+                            this.start_update(true, window, cx);
+                        }
                         if loaded.existed_on_disk {
                             this.sidebar_visible = this.settings_ui.config.show_sidebar_on_startup;
                             this.terminal_panel_visible =

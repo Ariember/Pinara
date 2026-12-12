@@ -204,6 +204,8 @@ mod tests {
 
         let mut cfg = loaded.settings;
         cfg.language = pinara_core::LanguagePreference::English;
+        assert!(!cfg.auto_update);
+        cfg.auto_update = true;
         cfg.theme = AppThemePreference::Dark;
         cfg.editor_font_size = 15;
         cfg.tab_width = 2;

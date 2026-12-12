@@ -20,6 +20,8 @@ Pinara 是一款面向 **Windows 11 x64** 的原生嵌入式 IDE，使用 Rust �
 
 从 [Releases](https://github.com/Ariember/Pinara/releases) 下载 Windows x64 便携包，用同名 `.zip.sha256` 文件核对校验值，解压后运行 `pinara.exe`。若暂无发行版，可从成功的 [Windows CI 运行记录](https://github.com/Ariember/Pinara/actions/workflows/windows.yml) 下载 `pinara-windows-x64` 构建产物。
 
+在 **设置 → 关于** 检查更新，或开启默认关闭的自动更新。开启后，Pinara 启动时从 GitHub Releases 获取新版，校验 SHA-256 后更新完整的 Windows x64 便携包，重启生效。稳定版只接收稳定版，预发布版也接收预发布更新。上一版保存在程序目录的 `.pinara-backup-<版本>` 中。
+
 ### 选择工具链
 
 Pinara 使用本机工具。请按工程类型单独安装构建工具，代码补全和跳转还需要 **clangd**。

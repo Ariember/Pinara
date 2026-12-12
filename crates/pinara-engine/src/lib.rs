@@ -19,6 +19,7 @@ pub mod serial_recording;
 pub mod ssh;
 pub mod terminal;
 pub mod tools;
+pub mod update;
 pub mod watcher;
 pub mod workspace;
 

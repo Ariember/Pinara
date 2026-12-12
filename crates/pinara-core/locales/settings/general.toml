@@ -859,57 +859,125 @@ zh = "重新扫描 PATH、uv、pip、WinGet 与常见安装目录"
 en = "Rescan PATH, uv, pip, WinGet, and common installation directories"
 
 # About page
-[about_version_line]
-zh = "版本 {version} ({arch})"
-en = "Version {version} ({arch})"
+[about_description]
+zh = "面向 STM32 和 ESP-IDF 的嵌入式开发环境"
+en = "Embedded IDE for STM32 and ESP-IDF"
 
 [about_copied_version]
-zh = "已复制版本信息到剪贴板"
-en = "Copied version info to clipboard"
-
-[about_config_dir_label]
-zh = "用户配置目录"
-en = "Config directory"
+zh = "已复制版本信息"
+en = "Version copied"
 
 [about_copy_config_dir_tooltip]
 zh = "复制配置目录路径"
-en = "Copy config directory path"
+en = "Copy config path"
 
 [about_copied_config_dir]
 zh = "已复制配置目录路径"
-en = "Copied config directory path"
+en = "Config path copied"
 
-[about_footer]
-zh = "Pinara · 嵌入式固件开发工作台 · 开源许可：{license}"
-en = "Pinara · Embedded Firmware Development Workbench · License: {license}"
+[about_author]
+zh = "作者"
+en = "Author"
 
-[about_group_tech_baseline]
-zh = "技术基线"
-en = "Technical Baseline"
+[about_license]
+zh = "开源许可"
+en = "License"
 
-[about_ui_framework_label]
-zh = "界面框架"
-en = "UI Framework"
+[about_repo]
+zh = "代码仓库"
+en = "Repository"
 
-[about_target_platform_label]
-zh = "目标平台"
-en = "Target Platform"
+[about_releases]
+zh = "发行说明"
+en = "Release notes"
 
-[about_target_platform_value]
-zh = "STM32 / Cortex-M CMake 工程"
-en = "STM32 / Cortex-M CMake Projects"
+[about_updates]
+zh = "软件更新"
+en = "Software updates"
 
-[about_hardware_status_label]
-zh = "硬件链路状态"
-en = "Hardware Status"
+[about_channel]
+zh = "从 GitHub Releases 获取新版本"
+en = "Get new versions from GitHub Releases."
 
-[about_hardware_status_value]
-zh = "已验证 STM32F103 中容量 + ST-LINK/V2 烧录与校验"
-en = "Verified on STM32F103 Medium-Density + ST-LINK/V2 flash & verify"
+[about_auto]
+zh = "自动更新"
+en = "Automatic updates"
 
-[about_group_local_files]
-zh = "本地文件"
-en = "Local Files"
+[about_auto_hint]
+zh = "启动时检查并安装新版便携包，重启后生效。"
+en = "Check and install portable updates at startup. Restart to apply."
+
+[about_check]
+zh = "检查更新"
+en = "Check for updates"
+
+[about_checking]
+zh = "正在检查更新…"
+en = "Checking for updates…"
+
+[about_cancel]
+zh = "取消"
+en = "Cancel"
+
+[about_cancelled]
+zh = "已取消更新"
+en = "Update cancelled."
+
+[about_install]
+zh = "下载并安装"
+en = "Download and install"
+
+[about_installing]
+zh = "正在下载、校验并安装更新…"
+en = "Downloading, verifying and installing…"
+
+[about_ready]
+zh = "已安装"
+en = "Installed"
+
+[about_installed]
+zh = "已安装 v{version}，重启 Pinara 后生效。"
+en = "Restart Pinara to use v{version}."
+
+[about_current]
+zh = "已是最新版本"
+en = "Pinara is up to date."
+
+[about_no_release]
+zh = "暂无适用的发行版"
+en = "No releases are available for this channel."
+
+[about_available]
+zh = "发现新版本 v{version}"
+en = "Version {version} is available."
+
+[about_check_failed]
+zh = "无法获取版本信息，请检查网络后重试。"
+en = "Could not check for updates. Check your connection and retry."
+
+[about_missing]
+zh = "新版缺少可校验的便携包，请查看发行说明。"
+en = "No verifiable package for this release. See release notes."
+
+[about_not_portable]
+zh = "仅完整的 Windows x64 便携包支持安装，请从发行说明下载。"
+en = "Installation requires a complete Windows x64 portable package. See release notes."
+
+[about_download_failed]
+zh = "下载失败，请检查网络和可用空间。"
+en = "Download failed. Check your connection and disk space."
+
+[about_verify_failed]
+zh = "更新包校验或解压失败，未安装。"
+en = "Verification or extraction failed. Update skipped."
+
+[about_install_failed]
+zh = "安装失败，请检查目录权限、备份和文件占用。"
+en = "Installation failed. Check folder permissions, backups and open files."
+
+[about_rollback_failed]
+zh = "回滚失败，请从程序目录中的 .pinara-backup 备份恢复。"
+en = "Rollback failed. Restore the .pinara-backup folder in the app directory."
 
 # Search results
 [search_toolchain_keywords]

@@ -5469,7 +5469,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pinara"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "embed-resource",
  "globset",
@@ -5490,7 +5490,7 @@ dependencies = [
 
 [[package]]
 name = "pinara-core"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "flate2",
@@ -5504,7 +5504,7 @@ dependencies = [
 
 [[package]]
 name = "pinara-engine"
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
  "globset",
@@ -5512,8 +5512,10 @@ dependencies = [
  "pinara-core",
  "regex",
  "rusb",
+ "semver",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "toml 0.8.23",
  "tracing",

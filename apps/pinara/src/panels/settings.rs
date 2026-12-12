@@ -4919,31 +4919,30 @@ fn render_shortcuts_page(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>
 
 #[inline(never)]
 fn render_about_page(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> AnyElement {
+    use crate::app::updates::UpdateState;
+    use pinara_engine::update::Update;
+
     let theme = cx.theme();
-    let version = env!("CARGO_PKG_VERSION");
     let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
         "aarch64" => "arm64",
         other => other,
     };
-    let version_line = tr!(
-        "settings.general.about_version_line",
-        version = version,
-        arch = arch
+    let version = format!(
+        "v{} · {} {arch}",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS
     );
-    let version_for_copy = version_line.clone();
-    let config_dir = wb.settings_ui.store.root_dir().display().to_string();
-    let config_dir_copy = config_dir.clone();
-    let license = env!("CARGO_PKG_LICENSE");
-
-    let hero = v_flex()
+    let copy_version = version.clone();
+    let hero = h_flex()
         .w_full()
-        .py(px(16.))
+        .p(px(16.))
+        .gap(px(16.))
         .items_center()
-        .gap(px(8.))
         .child(
             div()
-                .size(px(64.))
-                .rounded(px(16.))
+                .size(px(60.))
+                .rounded(px(14.))
                 .bg(theme.primary)
                 .flex()
                 .items_center()
@@ -4955,154 +4954,191 @@ fn render_about_page(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) ->
                 ),
         )
         .child(
-            div()
-                .text_size(settings_hero_title_size())
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.foreground)
-                .child("Pinara"),
-        )
-        .child(
-            h_flex()
-                .id("btn-about-copy-version")
-                .px(px(10.))
-                .py(px(3.))
-                .gap(px(5.))
-                .items_center()
-                .rounded(px(ROW_RADIUS))
-                .cursor_pointer()
-                .hover(|s| s.bg(theme.accent))
-                .on_click(cx.listener(move |this, _, _window, cx| {
-                    this.copy_text_to_clipboard(
-                        version_for_copy.clone(),
-                        tr!("settings.general.about_copied_version"),
-                        cx,
-                    );
-                }))
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .text_size(settings_hero_title_size())
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Pinara"),
+                )
                 .child(
                     div()
                         .text_size(settings_row_text_size())
                         .text_color(theme.muted_foreground)
-                        .child(version_line),
+                        .child(tr!("settings.general.about_description")),
                 )
                 .child(
-                    PinaraIcon::Copy
-                        .sized(14.5)
-                        .text_color(theme.muted_foreground),
-                ),
-        )
-        .into_any_element();
-
-    let info_row = |id: &'static str, key: &'static str, val: String| -> AnyElement {
-        h_flex()
-            .id(id)
-            .w_full()
-            .min_h(px(40.))
-            .px(px(14.))
-            .py(px(6.))
-            .gap(px(12.))
-            .items_center()
-            .justify_between()
-            .child(
-                div()
-                    .text_size(settings_row_text_size())
-                    .text_color(theme.foreground)
-                    .child(key),
-            )
-            .child(
-                div()
-                    .text_size(settings_row_text_size())
-                    .text_color(theme.muted_foreground)
-                    .truncate()
-                    .child(val),
-            )
-            .into_any_element()
-    };
-
-    let config_row = h_flex()
-        .id("about-config-dir")
-        .w_full()
-        .min_h(px(42.))
-        .px(px(14.))
-        .py(px(6.))
-        .gap(px(12.))
-        .items_center()
-        .justify_between()
-        .child(
-            div()
-                .text_size(settings_row_text_size())
-                .text_color(theme.foreground)
-                .child(tr!("settings.general.about_config_dir_label")),
-        )
-        .child(
-            h_flex()
-                .gap(px(6.))
-                .items_center()
-                .min_w_0()
-                .child(
-                    div()
+                    h_flex()
+                        .id("btn-about-copy-version")
+                        .gap(px(6.))
+                        .items_center()
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .max_w(px(280.))
-                        .truncate()
-                        .child(config_dir),
-                )
-                .child(
-                    Button::new("btn-about-copy-config-dir")
-                        .ghost()
-                        .with_size(px(ui::ICON_BTN_COMPACT))
-                        .icon(PinaraIcon::Copy)
-                        .tooltip(tr!("settings.general.about_copy_config_dir_tooltip"))
-                        .on_click(cx.listener(move |this, _, _window, cx| {
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(theme.primary))
+                        .on_click(cx.listener(move |this, _, _, cx| {
                             this.copy_text_to_clipboard(
-                                config_dir_copy.clone(),
-                                tr!("settings.general.about_copied_config_dir"),
+                                copy_version.clone(),
+                                tr!("settings.general.about_copied_version"),
                                 cx,
                             );
-                        })),
+                        }))
+                        .child(version)
+                        .child(PinaraIcon::Copy.sized(13.)),
                 ),
         )
         .into_any_element();
 
-    let footer = div()
-        .w_full()
-        .pt(px(8.))
-        .text_center()
-        .text_xs()
-        .text_color(theme.muted_foreground)
-        .child(tr!("settings.general.about_footer", license = license))
-        .into_any_element();
+    let busy = matches!(
+        wb.updates,
+        UpdateState::Checking(_) | UpdateState::Installing(_)
+    );
+    let installed = matches!(wb.updates, UpdateState::Done(Ok(Update::Installed(_))));
+    let (icon, action) = match &wb.updates {
+        UpdateState::Checking(_) | UpdateState::Installing(_) => {
+            (PinaraIcon::Close, tr!("settings.general.about_cancel"))
+        }
+        UpdateState::Done(Ok(Update::Available(_))) => {
+            (PinaraIcon::Download, tr!("settings.general.about_install"))
+        }
+        UpdateState::Done(Ok(Update::Installed(_))) => {
+            (PinaraIcon::Check, tr!("settings.general.about_ready"))
+        }
+        _ => (PinaraIcon::Refresh, tr!("settings.general.about_check")),
+    };
+    let check = Button::new("about-check")
+        .small()
+        .icon(icon)
+        .label(action)
+        .disabled(installed)
+        .on_click(cx.listener(move |this, _, window, cx| {
+            if busy {
+                this.updates.cancel();
+            } else {
+                this.start_update(false, window, cx);
+            }
+        }));
+    let automatic = Switch::new("about-auto-update")
+        .checked(wb.settings_ui.config.auto_update)
+        .on_click(cx.listener(|this, checked: &bool, window, cx| {
+            this.update_app_settings(|s| s.auto_update = *checked, window, cx);
+            if !*checked {
+                this.updates.cancel();
+            }
+        }));
+    let updates = render_group(
+        None,
+        vec![
+            render_setting_row(
+                "about-update-row",
+                tr!("settings.general.about_updates"),
+                Some(&wb.updates.message()),
+                None,
+                check.into_any_element(),
+                cx,
+            ),
+            render_setting_row(
+                "about-auto-row",
+                tr!("settings.general.about_auto"),
+                Some(tr!("settings.general.about_auto_hint")),
+                None,
+                automatic.into_any_element(),
+                cx,
+            ),
+        ],
+        cx,
+    );
 
-    let sections = vec![
-        render_group(None, vec![hero], cx),
-        render_group(
-            Some(tr!("settings.general.about_group_tech_baseline")),
-            vec![
-                info_row(
-                    "about-ui-engine",
-                    tr!("settings.general.about_ui_framework_label"),
-                    "Rust + GPUI Kit 0.13.0".to_string(),
+    let link = |id: &'static str, label: &'static str, url: &'static str| {
+        Button::new(id)
+            .small()
+            .ghost()
+            .icon(PinaraIcon::External)
+            .label(label)
+            .on_click(cx.listener(move |this, _, _, cx| this.open_external_url(url, cx)))
+            .into_any_element()
+    };
+    let author = env!("CARGO_PKG_AUTHORS")
+        .split('<')
+        .next()
+        .unwrap_or_default()
+        .trim();
+    let repo = env!("CARGO_PKG_REPOSITORY");
+    let info = render_group(
+        None,
+        vec![
+            render_setting_row(
+                "about-author",
+                tr!("settings.general.about_author"),
+                None,
+                None,
+                div()
+                    .text_size(settings_row_text_size())
+                    .child(format!("© 2026 {author}"))
+                    .into_any_element(),
+                cx,
+            ),
+            render_setting_row(
+                "about-license",
+                tr!("settings.general.about_license"),
+                None,
+                None,
+                link(
+                    "about-license-link",
+                    env!("CARGO_PKG_LICENSE"),
+                    concat!(env!("CARGO_PKG_REPOSITORY"), "/blob/main/LICENSE"),
                 ),
-                info_row(
-                    "about-target",
-                    tr!("settings.general.about_target_platform_label"),
-                    tr!("settings.general.about_target_platform_value").to_string(),
+                cx,
+            ),
+            render_setting_row(
+                "about-repo",
+                tr!("settings.general.about_repo"),
+                None,
+                None,
+                link(
+                    "about-repo-link",
+                    repo.trim_start_matches("https://github.com/"),
+                    repo,
                 ),
-                info_row(
-                    "about-hardware-note",
-                    tr!("settings.general.about_hardware_status_label"),
-                    tr!("settings.general.about_hardware_status_value").to_string(),
-                ),
-            ],
-            cx,
-        ),
-        render_group(
-            Some(tr!("settings.general.about_group_local_files")),
-            vec![config_row],
-            cx,
-        ),
-        footer,
-    ];
-    scrollable_page("settings-page-about", sections)
+                cx,
+            ),
+        ],
+        cx,
+    );
+    let config_dir = wb.settings_ui.store.root_dir().display().to_string();
+    let shortcuts = h_flex()
+        .w_full()
+        .flex_wrap()
+        .justify_center()
+        .gap(px(8.))
+        .child(link(
+            "about-releases",
+            tr!("settings.general.about_releases"),
+            concat!(env!("CARGO_PKG_REPOSITORY"), "/releases"),
+        ))
+        .child(
+            Button::new("btn-about-copy-config-dir")
+                .small()
+                .ghost()
+                .icon(PinaraIcon::Copy)
+                .label(tr!("settings.general.about_copy_config_dir_tooltip"))
+                .tooltip(config_dir.clone())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.copy_text_to_clipboard(
+                        config_dir.clone(),
+                        tr!("settings.general.about_copied_config_dir"),
+                        cx,
+                    );
+                })),
+        )
+        .into_any_element();
+    scrollable_page(
+        "settings-page-about",
+        vec![render_group(None, vec![hero], cx), updates, info, shortcuts],
+    )
 }
 
 #[inline(never)]

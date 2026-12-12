@@ -3,6 +3,7 @@ name = "pinara-engine"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+repository.workspace = true
 license.workspace = true
 publish.workspace = true
 
@@ -17,6 +18,10 @@ rusb = { version = "=0.9.4", features = ["vendored"] }
 pinara-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Compare GitHub release tags with Cargo's version, including prerelease precedence.
+semver = "=1.0.28"
+# Isolate and clean up downloads on the same volume as the portable installation.
+tempfile = "=3.27.0"
 tokio.workspace = true
 toml.workspace = true
 tracing.workspace = true
