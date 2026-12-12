@@ -235,6 +235,15 @@ const SIDEBAR_CARD_RADIUS_PX: f32 = 10.0;
 const SIDEBAR_SEAM_FUSED_PX: f32 = 38.0;
 const SIDEBAR_SEAM_MERGE_SPAN_PX: f32 = 20.0;
 
+// GPUI sizes each Windows caption button to TITLE_BAR_HEIGHT, even on a taller bar.
+fn caption_width() -> Pixels {
+    if cfg!(windows) {
+        gpui_kit::component::TITLE_BAR_HEIGHT * 3.
+    } else {
+        px(0.)
+    }
+}
+
 fn inspection_width_for(requested: Pixels, available: Pixels) -> Pixels {
     let max = (available - px(280. + INSPECTION_GAP)).clamp(px(MIN_INSPECTION_WIDTH), px(720.));
     requested.clamp(px(MIN_INSPECTION_WIDTH), max)
@@ -11354,6 +11363,8 @@ impl PinaraWorkbench {
             });
         let tabs = self.render_file_tabs(cx);
         TitleBar::new()
+            .window_controls(!cfg!(windows))
+            .overflow_hidden()
             .h(px(TITLEBAR_HEIGHT_PX))
             .pl(px(TITLEBAR_LEFT_PAD_PX))
             .border_b_0()
@@ -12178,7 +12189,7 @@ impl PinaraWorkbench {
         left: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> (Pixels, Option<AnyElement>) {
         let open = self.debug_inspection_open();
         let available = window.viewport_size().width - px(ACTIVITY_BAR_WIDTH_PX + 6.) - left;
         let width = inspection_width_for(self.inspection_width, available);
@@ -12191,40 +12202,41 @@ impl PinaraWorkbench {
             cx,
         );
         if !self.debug_inspection_available() || (!open && extent <= px(motion::PANEL_UNMOUNT_PX)) {
-            return None;
+            return (px(0.), None);
         }
-        // Clip a full-width panel during motion so tabs and register columns stay put.
+        // Clip a full-width panel during motion so register columns stay put.
+        let extent = extent.min(available.max(px(0.)));
+        let header_width = (extent - px(INSPECTION_GAP) - caption_width()).clamp(px(0.), width);
         let view_drag = cx.entity();
         let view_reset = cx.entity();
-        Some(
-            div()
-                .id("workbench-inspection-slot")
-                .relative()
-                .flex_none()
-                .w(extent.min(available.max(px(0.))))
-                .h_full()
-                .overflow_hidden()
-                .child(self.render_debug_inspection(width, window, cx))
-                .when(open, |slot| {
-                    slot.child(
-                        resize_handle("inspection-resize-handle", Axis::Horizontal)
-                            .inside(HandleEdge::Leading)
-                            .on_drag(InspectionResizeDrag, move |drag, _, _, cx| {
-                                cx.stop_propagation();
-                                view_drag.update(cx, |this, _| this.dragging_inspection = true);
-                                cx.new(|_| drag.clone())
-                            })
-                            .on_double_click(move |_, _, cx| {
-                                view_reset.update(cx, |this, cx| {
-                                    this.dragging_inspection = false;
-                                    this.inspection_width = px(DEFAULT_INSPECTION_WIDTH);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                })
-                .into_any_element(),
-        )
+        let slot = div()
+            .id("workbench-inspection-slot")
+            .relative()
+            .flex_none()
+            .w(extent)
+            .h_full()
+            .overflow_hidden()
+            .child(self.render_debug_inspection(width, header_width, window, cx))
+            .when(open, |slot| {
+                slot.child(
+                    resize_handle("inspection-resize-handle", Axis::Horizontal)
+                        .inside(HandleEdge::Leading)
+                        .on_drag(InspectionResizeDrag, move |drag, _, _, cx| {
+                            cx.stop_propagation();
+                            view_drag.update(cx, |this, _| this.dragging_inspection = true);
+                            cx.new(|_| drag.clone())
+                        })
+                        .on_double_click(move |_, _, cx| {
+                            view_reset.update(cx, |this, cx| {
+                                this.dragging_inspection = false;
+                                this.inspection_width = px(DEFAULT_INSPECTION_WIDTH);
+                                cx.notify();
+                            });
+                        }),
+                )
+            })
+            .into_any_element();
+        (extent, Some(slot))
     }
 
     #[inline(never)]
@@ -14397,7 +14409,15 @@ impl Render for PinaraWorkbench {
         let (results_occupied_h, results_slot) = self.render_results_panel_slot(window, cx);
         let (sidebar_occupied_w, sidebar_slot) = self.render_sidebar_slot(window, cx);
         let activity_bar = self.render_activity_bar(cx);
-        let title_bar = self.render_title_bar(cx);
+        let (inspection_w, debug_inspection) =
+            self.render_inspection_slot(sidebar_occupied_w, window, cx);
+        // During a sidebar transition the caption can straddle both cards.
+        let title_bar = div()
+            .flex_shrink_0()
+            .w_full()
+            .pr((caption_width() - inspection_w).max(px(0.)))
+            .child(self.render_title_bar(cx))
+            .into_any_element();
         let pending_banner = self
             .render_pending_close_action(cx)
             .map(|banner| motion::enter_fade_slide("pending-close-banner-enter", 10., 160, banner));
@@ -14417,7 +14437,6 @@ impl Render for PinaraWorkbench {
         let main_view = self.render_editor_area(window, cx);
         let editor_card =
             self.render_editor_card_shell(sidebar_occupied_w, title_bar, main_view, cx);
-        let debug_inspection = self.render_inspection_slot(sidebar_occupied_w, window, cx);
         let bottom_slot = self.render_bottom_panel_slot(results_occupied_h, window, cx);
         let status_bar_view = motion::collapsible_reveal(
             "workbench-status-bar",
@@ -14646,7 +14665,24 @@ impl Render for PinaraWorkbench {
                                             .child(editor_card)
                                             .children(bottom_slot),
                                     )
-                                    .children(debug_inspection),
+                                    .children(debug_inspection)
+                                    .when(cfg!(windows), |split| {
+                                        split.child(
+                                            div()
+                                                .id("workbench-caption")
+                                                .absolute()
+                                                .top_0()
+                                                .right_0()
+                                                .w(caption_width())
+                                                .child(
+                                                    TitleBar::new()
+                                                        .pl_0()
+                                                        .h(px(TITLEBAR_HEIGHT_PX))
+                                                        .border_b_0()
+                                                        .bg(cx.theme().transparent),
+                                                ),
+                                        )
+                                    }),
                             )
                             .children(results_slot),
                     )

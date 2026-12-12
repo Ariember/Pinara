@@ -69,10 +69,14 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
         assert!(pc.top() < r0.top());
         assert_eq!(window.find("debug-register-r1").bounds().top(), r0.top());
         assert!(window.find("debug-register-r2").bounds().top() > r0.top());
-        assert_eq!(
-            window.find("debug-tab-watch").bounds().top(),
-            window.find("debug-tab-live-rtt").bounds().top()
-        );
+        #[cfg(windows)]
+        let caption = {
+            let controls = window.find("window-controls").bounds();
+            assert_eq!(controls.right(), initial.right());
+            assert_eq!(controls.top(), initial.top());
+            assert!(window.find("debug-inspection-collapse").bounds().right() <= controls.left());
+            controls
+        };
         assert!(
             window.find("debug-watch-add").visible(),
             "{initial:?}, {:?}",
@@ -82,6 +86,14 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
         window.drag(start, start - point(px(300.), px(0.)), cx);
         window.render_frame(cx);
         let wide = window.find("debug-inspection").bounds();
+        assert_eq!(
+            window.find("debug-tab-watch").bounds().top(),
+            window.find("debug-tab-live-rtt").bounds().top()
+        );
+        assert!(
+            window.find("debug-tab-live-rtt").bounds().right()
+                <= window.find("debug-inspection-collapse").bounds().left()
+        );
         assert!(
             wide.size.width > initial.size.width + px(280.),
             "{initial:?} -> {wide:?}"
@@ -103,6 +115,11 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
         window.click("debug-inspection-collapse", cx);
         window.render_frame(cx);
         assert!(window.find_all("debug-inspection").is_empty());
+        #[cfg(windows)]
+        {
+            assert_eq!(window.find("window-controls").bounds(), caption);
+            assert!(window.find("btn-toolbar-more").bounds().right() <= caption.left());
+        }
         window.click("debug-inspection-expand", cx);
         window.render_frame(cx);
         assert_eq!(window.find("debug-inspection").bounds(), wide);
@@ -117,10 +134,52 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
             window.find("debug-register-r1").bounds().top()
                 > window.find("debug-register-r0").bounds().top()
         );
+        #[cfg(windows)]
+        {
+            assert_eq!(window.find("window-controls").bounds(), caption);
+            assert!(window.find_all("debug-tab-watch").is_empty());
+            window.click("debug-inspection-menu", cx);
+            window.render_frame(cx);
+            window.within("popup-menu").click(1usize, cx);
+            window.render_frame(cx);
+            assert_eq!(
+                wb.read(cx).debug_panel.inspection.section,
+                inspection::InspectionSection::Memory
+            );
+        }
         window.double_click("inspection-resize-handle", cx);
         window.render_frame(cx);
         assert_eq!(window.find("debug-inspection").bounds(), initial);
     });
+    #[cfg(windows)]
+    {
+        vcx.simulate_resize(size(px(820.), px(640.)));
+        vcx.update(|window, cx| {
+            for collapsed in [false, true] {
+                wb.update(cx, |w, cx| {
+                    w.debug_panel.inspection_collapsed = collapsed;
+                    cx.notify();
+                });
+                window.render_frame(cx);
+                let mut right = window.viewport_size().width - px(6.);
+                for id in ["close", "maximize", "minimize"] {
+                    let button = window.within("window-controls").find(id);
+                    assert!(button.visible());
+                    assert_eq!(button.bounds().right(), right);
+                    right = button.bounds().left();
+                }
+                let serial = window.find("btn-toolbar-serial").bounds();
+                for id in [
+                    "btn-toolbar-build",
+                    "btn-toolbar-flash-run",
+                    "btn-toolbar-debug-run",
+                ] {
+                    assert_eq!(window.find(id).bounds().size, serial.size);
+                }
+                assert!(window.find("btn-toolbar-more").bounds().right() <= right);
+            }
+        });
+    }
 }
 
 #[test]

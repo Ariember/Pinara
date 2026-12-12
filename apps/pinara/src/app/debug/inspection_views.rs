@@ -1,5 +1,6 @@
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::TestSupportExt as _;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, FontWeight, Pixels, SharedString, component::input::Input, div, px, rems,
@@ -61,10 +62,11 @@ impl PinaraWorkbench {
     pub(in crate::app) fn render_debug_inspection(
         &self,
         width: Pixels,
+        header_width: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let tab_bar = self.render_inspection_tab_bar(cx);
+        let tab_bar = self.render_inspection_tab_bar(header_width, window, cx);
         let content = match self.debug_panel.inspection.section {
             InspectionSection::StackWatch => self.render_stack_and_watch_section(width, window, cx),
             InspectionSection::Memory => self.render_memory_section(cx),
@@ -101,7 +103,12 @@ impl PinaraWorkbench {
     }
 
     #[inline(never)]
-    fn render_inspection_tab_bar(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_inspection_tab_bar(
+        &self,
+        width: Pixels,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let active_sec = self.debug_panel.inspection.section;
         let has_fault = self.debug_panel.inspection.fault.detected_at_stop.is_some()
             || self
@@ -112,9 +119,7 @@ impl PinaraWorkbench {
                 .as_ref()
                 .is_some_and(|r| r.as_ref().is_ok_and(|s| !s.report.causes.is_empty()));
 
-        let mut bar = h_flex().flex_1().min_w_0().gap(px(2.)).flex_wrap();
-
-        for (id, section, label) in [
+        let tabs = [
             (
                 "debug-tab-watch",
                 InspectionSection::StackWatch,
@@ -140,45 +145,104 @@ impl PinaraWorkbench {
                 InspectionSection::LiveRtt,
                 tr!("devices.debug.tab_live_rtt"),
             ),
-        ] {
-            let is_active = active_sec == section;
-            let mut btn = Button::new(id).xsmall().compact().label(label);
-            if is_active {
-                btn = btn.primary();
-            } else if section == InspectionSection::Fault && has_fault {
-                btn = btn.danger();
-            } else {
-                btn = btn.ghost();
+        ];
+
+        // Match the compact XSmall buttons (text-xs, px-1, min-w-5) at the current UI scale.
+        let rem = window.rem_size();
+        let style = window.text_style();
+        let mut needed = px(2. * (tabs.len() - 1) as f32);
+        for (_, _, label) in tabs {
+            let line = window.text_system().shape_line(
+                label.into(),
+                rem * 0.75,
+                &[style.to_run(label.len())],
+                None,
+            );
+            needed += (line.width.ceil() + rem * 0.5).max(rem * 1.25);
+        }
+        // Panel borders, horizontal padding, gap, and the collapse button.
+        let available = (width - px(2. + 12. + 4. + ui::ICON_BTN_COMPACT)).max(px(0.));
+        let mut bar = h_flex().flex_1().min_w_0().gap(px(2.)).overflow_hidden();
+        if needed > available {
+            let (_, _, label) = tabs
+                .into_iter()
+                .find(|(_, section, _)| *section == active_sec)
+                .expect("every inspection section has a tab");
+            let view = cx.entity();
+            let trigger = Button::new("debug-inspection-menu")
+                .xsmall()
+                .compact()
+                .max_w(available)
+                .label(label)
+                .dropdown_caret(true)
+                .map(|btn| {
+                    if has_fault && active_sec != InspectionSection::Fault {
+                        btn.danger()
+                    } else {
+                        btn.primary()
+                    }
+                });
+            bar = bar.child(trigger.dropdown_menu(move |mut menu, _, _| {
+                for (_, section, label) in tabs {
+                    let view = view.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(label)
+                            .checked(section == active_sec)
+                            .on_click(move |_, window, cx| {
+                                view.update(cx, |wb, cx| {
+                                    wb.select_debug_inspection_section(section, window, cx);
+                                });
+                            }),
+                    );
+                }
+                menu
+            }));
+        } else {
+            for (id, section, label) in tabs {
+                let is_active = active_sec == section;
+                let mut btn = Button::new(id).xsmall().compact().label(label);
+                if is_active {
+                    btn = btn.primary();
+                } else if section == InspectionSection::Fault && has_fault {
+                    btn = btn.danger();
+                } else {
+                    btn = btn.ghost();
+                }
+                bar = bar.child(ui::panel_tab(
+                    btn.on_click(cx.listener(move |wb, _, window, cx| {
+                        wb.select_debug_inspection_section(section, window, cx);
+                    })),
+                    is_active,
+                    cx,
+                ));
             }
-            bar = bar.child(ui::panel_tab(
-                btn.on_click(cx.listener(move |wb, _, window, cx| {
-                    wb.select_debug_inspection_section(section, window, cx);
-                })),
-                is_active,
-                cx,
-            ));
         }
 
         h_flex()
             .w_full()
+            .h(px(crate::app::TITLEBAR_HEIGHT_PX - 1.))
             .flex_shrink_0()
             .items_center()
-            .px_1p5()
-            .py_1()
-            .gap_1()
             .border_b_1()
             .border_color(cx.theme().border)
-            .child(bar)
             .child(
-                Button::new("debug-inspection-collapse")
-                    .ghost()
-                    .with_size(px(ui::ICON_BTN_COMPACT))
-                    .icon(PinaraIcon::ChevronRight)
-                    .tooltip(tr!("devices.debug.collapse_sidebar"))
-                    .on_click(cx.listener(|wb, _, _, cx| {
-                        wb.debug_panel.inspection_collapsed = true;
-                        cx.notify();
-                    })),
+                h_flex()
+                    .w((width - px(2.)).max(px(0.)))
+                    .overflow_hidden()
+                    .px(px(6.))
+                    .gap(px(4.))
+                    .child(bar)
+                    .child(
+                        Button::new("debug-inspection-collapse")
+                            .ghost()
+                            .with_size(px(ui::ICON_BTN_COMPACT))
+                            .icon(PinaraIcon::ChevronRight)
+                            .tooltip(tr!("devices.debug.collapse_sidebar"))
+                            .on_click(cx.listener(|wb, _, _, cx| {
+                                wb.debug_panel.inspection_collapsed = true;
+                                cx.notify();
+                            })),
+                    ),
             )
             .into_any_element()
     }
