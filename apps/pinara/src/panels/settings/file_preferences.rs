@@ -166,8 +166,9 @@ fn render_separator(
         })
     });
     let view = cx.entity();
-    let control = settings_select_trigger("path-separator", separator_label(current), cx)
+    let control = settings_select_trigger("path-separator", separator_label(current))
         .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+            menu = ui::choice_menu(menu);
             for separator in [
                 PathSeparator::Native,
                 PathSeparator::Forward,

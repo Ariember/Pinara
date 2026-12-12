@@ -438,12 +438,10 @@ fn render_terminal_session_tab_bar(
     cx: &mut Context<PinaraWorkbench>,
 ) -> AnyElement {
     let theme = cx.theme();
-    let is_dark = theme.is_dark();
     let border_color = theme.border;
     let fg = theme.foreground;
     let muted_fg = theme.muted_foreground;
     let danger = theme.danger;
-    let danger_fg = theme.danger_foreground;
     let tab_hover_bg = theme.muted.opacity(0.65);
     let accent_bg = theme.accent;
     let card_bg = theme.background;
@@ -584,15 +582,7 @@ fn render_terminal_session_tab_bar(
             })
             .child(title_slot)
             .when_some(non_zero_exit, |row, code| {
-                row.child(ui::micro_badge(
-                    format!("{code}"),
-                    danger.opacity(0.16),
-                    if is_dark {
-                        danger
-                    } else {
-                        danger_fg.opacity(0.95)
-                    },
-                ))
+                row.child(ui::micro_badge(format!("{code}"), danger, theme))
             })
             .child(
                 div()
@@ -662,6 +652,7 @@ fn render_terminal_session_tab_bar(
         .icon(PinaraIcon::ChevronDown.sized(11.5))
         .tooltip(tr!("panels.terminal.shell_menu_tooltip"))
         .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+            menu = ui::choice_menu(menu);
             menu = menu.item(PopupMenuItem::label(tr!(
                 "panels.terminal.shell_menu_title"
             )));

@@ -402,6 +402,7 @@ fn render_git_worktree_control(
             .label(label)
             .tooltip(tr!("panels.status_bar.git_worktree_tooltip"))
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 menu = menu.item(PopupMenuItem::label(tr!(
                     "panels.status_bar.git_worktree_menu_title"
                 )));
@@ -529,6 +530,7 @@ fn render_eol_control(
         .label(eol_label)
         .tooltip(tr!("panels.status_bar.eol_tooltip"))
         .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
+            let menu = ui::choice_menu(menu);
             let v_crlf = view.clone();
             let v_lf = view.clone();
             menu.item(PopupMenuItem::label(tr!(
@@ -578,6 +580,7 @@ fn render_encoding_control(
             tr!("panels.status_bar.encoding_tooltip")
         })
         .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+            menu = ui::choice_menu(menu);
             if !is_untitled {
                 menu = menu.item(PopupMenuItem::label(tr!(
                     "panels.status_bar.encoding_reopen_title"
@@ -644,6 +647,7 @@ fn render_indent_control(
         .label(label)
         .tooltip(tr!("panels.status_bar.indent_tooltip"))
         .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+            menu = ui::choice_menu(menu);
             let v_sp = view.clone();
             let v_tb = view.clone();
             menu = menu

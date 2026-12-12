@@ -70,8 +70,9 @@ pub(super) fn render_row(
                 })
             });
             let view = cx.entity();
-            let control = settings_select_trigger("background-fit", fit_label(current), cx)
+            let control = settings_select_trigger("background-fit", fit_label(current))
                 .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+                    menu = ui::choice_menu(menu);
                     for fit in [
                         BackgroundFit::Cover,
                         BackgroundFit::Contain,

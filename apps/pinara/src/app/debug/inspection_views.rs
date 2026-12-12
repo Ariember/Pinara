@@ -183,6 +183,7 @@ impl PinaraWorkbench {
                     }
                 });
             bar = bar.child(trigger.dropdown_menu(move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 for (_, section, label) in tabs {
                     let view = view.clone();
                     menu = menu.item(

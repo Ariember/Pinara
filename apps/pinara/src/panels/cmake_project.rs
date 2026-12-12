@@ -691,25 +691,18 @@ fn picker_row(label: &'static str, trigger: AnyElement, cx: &App) -> AnyElement 
         .into_any_element()
 }
 
-fn picker_trigger(id: &'static str, text: String, disabled: bool, cx: &App) -> Button {
-    Button::new(id)
-        .outline()
+fn picker_trigger(id: &'static str, text: String, disabled: bool) -> Button {
+    ui::select_button(id)
         .small()
         .w_full()
         .disabled(disabled)
         .child(
-            h_flex()
-                .w_full()
+            div()
+                .flex_1()
                 .min_w_0()
-                .gap_1()
-                .items_center()
-                .justify_between()
-                .child(div().min_w_0().truncate().text_size(px(12.)).child(text))
-                .child(
-                    PinaraIcon::ChevronsUpDown
-                        .sized(13.)
-                        .text_color(cx.theme().muted_foreground),
-                ),
+                .truncate()
+                .text_size(px(12.))
+                .child(text),
         )
 }
 
@@ -730,9 +723,10 @@ fn render_entry_picker_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbenc
         .unwrap_or_else(|| tr!("panels.cmake.select_entry_placeholder").to_string());
     let view = cx.entity();
 
-    let trigger = picker_trigger("btn-project-entry-picker", current_text, st.inspecting, cx)
+    let trigger = picker_trigger("btn-project-entry-picker", current_text, st.inspecting)
         .tooltip(tr!("panels.cmake.entry_tooltip"))
         .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+            menu = ui::choice_menu(menu);
             for entry in &entries {
                 let v = view.clone();
                 let entry_click = entry.clone();
@@ -843,29 +837,26 @@ fn render_keil_controls_section(
         .unwrap_or_else(|| tr!("panels.cmake.keil_select_target").to_string());
 
     let view_tgt = cx.entity();
-    let target_trigger = picker_trigger(
-        "btn-keil-target-picker",
-        current_label,
-        targets.is_empty(),
-        cx,
-    )
-    .tooltip(target_tooltip)
-    .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
-        for (name, label) in &targets {
-            let v = view_tgt.clone();
-            let click_name = name.clone();
-            menu = menu.item(
-                PopupMenuItem::new(label.clone())
-                    .checked(active_name.as_deref() == Some(name.as_str()))
-                    .on_click(move |_, window, cx| {
-                        v.update(cx, |this, cx| {
-                            this.select_keil_target(click_name.clone(), window, cx);
-                        });
-                    }),
-            );
-        }
-        menu
-    });
+    let target_trigger =
+        picker_trigger("btn-keil-target-picker", current_label, targets.is_empty())
+            .tooltip(target_tooltip)
+            .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
+                for (name, label) in &targets {
+                    let v = view_tgt.clone();
+                    let click_name = name.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(label.clone())
+                            .checked(active_name.as_deref() == Some(name.as_str()))
+                            .on_click(move |_, window, cx| {
+                                v.update(cx, |this, cx| {
+                                    this.select_keil_target(click_name.clone(), window, cx);
+                                });
+                            }),
+                    );
+                }
+                menu
+            });
 
     let backend = st.active_keil_backend_mode();
     let view_be = cx.entity();
@@ -873,10 +864,10 @@ fn render_keil_controls_section(
         "btn-keil-backend-picker",
         backend.label().to_string(),
         false,
-        cx,
     )
     .tooltip(tr!("panels.cmake.keil_backend_tooltip"))
     .dropdown_menu_with_anchor(Anchor::TopLeft, move |menu, _, _| {
+        let menu = ui::choice_menu(menu);
         let v_uv4 = view_be.clone();
         let v_ninja = view_be.clone();
         menu.item(
@@ -971,9 +962,10 @@ fn render_makefile_controls_section(
         .is_some_and(|p| !p.goal_produces_elf(&active_goal));
     let view = cx.entity();
     let checked_goal = active_goal.clone();
-    let goal_trigger = picker_trigger("btn-makefile-goal-picker", active_goal.clone(), false, cx)
+    let goal_trigger = picker_trigger("btn-makefile-goal-picker", active_goal.clone(), false)
         .tooltip(tooltip)
         .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+            menu = ui::choice_menu(menu);
             for g in &goals {
                 let v = view.clone();
                 let click_goal = g.clone();
@@ -1416,7 +1408,6 @@ fn render_preset_picker_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkben
         "btn-cmake-preset-picker",
         current,
         !has_workspace || configuring,
-        cx,
     )
     .tooltip(
         st.active_configure_preset()
@@ -1439,6 +1430,7 @@ fn render_preset_picker_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkben
             .unwrap_or_else(|| "CMake configurePreset".to_string()),
     )
     .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+        menu = ui::choice_menu(menu);
         for (name, label, selectable) in &visible {
             let v = view.clone();
             let name_click = name.clone();
@@ -1521,9 +1513,10 @@ fn render_target_picker_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkben
         .unwrap_or_else(|| tr!("panels.cmake.target_default_tooltip").to_string());
     let view = cx.entity();
 
-    let trigger = picker_trigger("btn-cmake-target-picker", current, targets.is_empty(), cx)
+    let trigger = picker_trigger("btn-cmake-target-picker", current, targets.is_empty())
         .tooltip(tooltip)
         .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+            menu = ui::choice_menu(menu);
             for name in &targets {
                 let v = view.clone();
                 let name_click = name.clone();
@@ -1575,10 +1568,10 @@ fn render_chip_picker_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench
         "btn-cmake-chip-picker",
         current,
         !has_workspace || wb.cmake_project.inspecting,
-        cx,
     )
     .tooltip(tr!("panels.cmake.chip_tooltip"))
     .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+        menu = ui::choice_menu(menu);
         for chip in builtin_target_chips() {
             let v = view.clone();
             let cid = chip.chip_id.clone();
@@ -1681,10 +1674,10 @@ fn render_toolchain_profile_picker_row(
         "btn-cmake-toolchain-picker",
         current_label,
         !has_workspace || st.configuring,
-        cx,
     )
     .tooltip(tr!("panels.cmake.toolchain_picker_tooltip"))
     .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+        menu = ui::choice_menu(menu);
         let v_auto = view.clone();
         let target_for_auto = active_target.clone();
         menu = menu.item(
@@ -1889,47 +1882,22 @@ fn render_cmake_status_summary(
     let st = &wb.cmake_project;
     let bp = &wb.build_panel;
 
-    let status_pill = match bp.current_status() {
-        BuildStatus::Idle => ui::status_pill(
-            tr!("panels.cmake.pill_idle"),
-            muted_fg.opacity(0.6),
-            muted_fg.opacity(0.11),
-            muted_fg,
-        ),
-        BuildStatus::Running { stage } => ui::status_pill(
+    let (label, color) = match bp.current_status() {
+        BuildStatus::Idle => (tr!("panels.cmake.pill_idle").to_string(), muted_fg),
+        BuildStatus::Running { stage } => (
             tr!("panels.cmake.pill_running", stage = stage.label()),
             info,
-            info.opacity(0.14),
-            info,
         ),
-        BuildStatus::Succeeded => ui::status_pill(
-            tr!("panels.cmake.pill_succeeded"),
-            success,
-            success.opacity(0.14),
-            success,
-        ),
-        BuildStatus::SucceededWithWarnings => ui::status_pill(
-            tr!("panels.cmake.pill_succeeded_warnings"),
-            warning,
-            warning.opacity(0.14),
+        BuildStatus::Succeeded => (tr!("panels.cmake.pill_succeeded").to_string(), success),
+        BuildStatus::SucceededWithWarnings => (
+            tr!("panels.cmake.pill_succeeded_warnings").to_string(),
             warning,
         ),
-        BuildStatus::Failed { kind, .. } => {
-            ui::status_pill(kind.label(), danger, danger.opacity(0.14), danger)
-        }
-        BuildStatus::Cancelled { .. } => ui::status_pill(
-            tr!("panels.cmake.pill_cancelled"),
-            warning,
-            warning.opacity(0.14),
-            warning,
-        ),
-        BuildStatus::TimedOut { .. } => ui::status_pill(
-            tr!("panels.cmake.pill_timed_out"),
-            danger,
-            danger.opacity(0.14),
-            danger,
-        ),
+        BuildStatus::Failed { kind, .. } => (kind.label().to_string(), danger),
+        BuildStatus::Cancelled { .. } => (tr!("panels.cmake.pill_cancelled").to_string(), warning),
+        BuildStatus::TimedOut { .. } => (tr!("panels.cmake.pill_timed_out").to_string(), danger),
     };
+    let status_pill = ui::status_pill(label, color, theme);
 
     let provider_kind = st.active_provider_kind();
     let provider_label = provider_kind.map(|k| k.display_name().to_string());

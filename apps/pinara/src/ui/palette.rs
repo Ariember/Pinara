@@ -131,10 +131,22 @@ pub(super) fn customize(config: &mut ThemeConfig, scheme: ColorScheme, italic: b
     let syntax = &mut style.syntax;
     syntax.comment = token(subtle, italic);
     syntax.comment_doc = syntax.comment;
+    let c = &mut config.colors;
+    // Keep the solid accent for focus rings, switches and progress. Compact
+    // actions and dropdowns use tinted surfaces with contrasting text.
+    let tint = |light, deep| Some(hex(mix(paper, accent, if dark { deep } else { light })));
+    c.button_primary = tint(10, 16);
+    c.button_primary_hover = tint(15, 22);
+    c.button_primary_active = tint(20, 28);
+    c.button_primary_foreground = Some(hex(mix(ink, accent, if dark { 60 } else { 48 })));
+    c.button = Some(hex(mix(paper, ink, if dark { 5 } else { 0 })));
+    c.button_hover = tint(5, 10);
+    c.button_active = tint(9, 16);
+    c.accent = tint(6, 12);
+    c.secondary_active = c.button_active.clone();
     if scheme == Pinara {
         return;
     }
-    let c = &mut config.colors;
     let raised = mix(paper, ink, 9);
     let edge = if scheme == Contrast {
         subtle
@@ -209,7 +221,6 @@ pub(super) fn customize(config: &mut ThemeConfig, scheme: ColorScheme, italic: b
     for field in [
         &mut c.secondary,
         &mut c.list_hover,
-        &mut c.accent,
         &mut c.sidebar_accent,
         &mut c.table_hover,
     ] {
@@ -220,7 +231,6 @@ pub(super) fn customize(config: &mut ThemeConfig, scheme: ColorScheme, italic: b
         &mut c.list_active,
         &mut c.table_active,
         &mut c.secondary_hover,
-        &mut c.secondary_active,
     ] {
         *field = Some(hex(selected));
     }

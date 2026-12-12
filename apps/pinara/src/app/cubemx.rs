@@ -1461,6 +1461,7 @@ impl PinaraWorkbench {
             .dropdown_caret(true)
             .tooltip(tr!("workbench.workflow.cubemx_select_ioc"))
             .dropdown_menu_with_anchor(Anchor::BottomRight, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 menu = menu.item(PopupMenuItem::label(tr!(
                     "workbench.workflow.cubemx_select_ioc"
                 )));
@@ -1518,8 +1519,7 @@ impl PinaraWorkbench {
         let view = cx.entity();
 
         let ioc_row = if multi_ioc {
-            Button::new("btn-sidebar-cubemx-ioc-picker")
-                .outline()
+            ui::select_button("btn-sidebar-cubemx-ioc-picker")
                 .disabled(
                     self.flash_panel.is_running()
                         || self.is_workflow_running()
@@ -1527,9 +1527,9 @@ impl PinaraWorkbench {
                 )
                 .xsmall()
                 .w_full()
-                .dropdown_caret(true)
                 .label(ioc_display.clone())
                 .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                    menu = ui::choice_menu(menu);
                     for rel in &choices {
                         let v = view.clone();
                         let rel_clone = rel.clone();

@@ -711,11 +711,9 @@ impl PinaraWorkbench {
 
         let view = cx.entity();
         let epoch = self.workspace_epoch;
-        let picker = Button::new("flash-profile")
-            .outline()
+        let picker = ui::select_button("flash-profile")
             .small()
             .compact()
-            .dropdown_caret(true)
             .disabled(
                 running
                     || self.is_workflow_running()
@@ -725,6 +723,7 @@ impl PinaraWorkbench {
             )
             .label(chip_label)
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 let backend_for_badge = match backend_pref {
                     DeviceBackendPreference::Auto | DeviceBackendPreference::OpenOcd => {
                         DeviceBackendKind::OpenOcd
@@ -755,11 +754,9 @@ impl PinaraWorkbench {
             });
 
         let view_backend = cx.entity();
-        let backend_picker = Button::new("flash-backend-pref")
-            .outline()
+        let backend_picker = ui::select_button("flash-backend-pref")
             .small()
             .compact()
-            .dropdown_caret(true)
             .disabled(
                 running
                     || self.is_workflow_running()
@@ -768,6 +765,7 @@ impl PinaraWorkbench {
             )
             .label(backend_pref.label())
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 for &pref in DeviceBackendPreference::ALL {
                     let view = view_backend.clone();
                     menu = menu.item(

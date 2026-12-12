@@ -74,25 +74,14 @@ fn settings_row_text_size() -> Rems {
 /// Popup width cap for settings dropdowns so long labels ellipsize instead of stretching the menu.
 const SELECT_MENU_MAX_WIDTH: f32 = 300.0;
 
-/// Shared trigger for settings dropdowns: compact label + up/down chevron, truncated when long.
-fn settings_select_trigger(id: &'static str, label: impl Into<SharedString>, cx: &App) -> Button {
-    Button::new(id).ghost().small().child(
-        h_flex()
-            .gap(px(6.))
-            .items_center()
-            .child(
-                div()
-                    .text_size(settings_row_text_size())
-                    .text_color(cx.theme().foreground)
-                    .max_w(px(200.))
-                    .truncate()
-                    .child(label.into()),
-            )
-            .child(
-                PinaraIcon::ChevronsUpDown
-                    .sized(14.5)
-                    .text_color(cx.theme().muted_foreground),
-            ),
+/// Compact settings selector with a bounded label for paths and font names.
+fn settings_select_trigger(id: &'static str, label: impl Into<SharedString>) -> Button {
+    ui::select_button(id).small().child(
+        div()
+            .text_size(settings_row_text_size())
+            .max_w(px(200.))
+            .truncate()
+            .child(label.into()),
     )
 }
 
@@ -2032,10 +2021,9 @@ fn render_item_row(
             let control = settings_select_trigger(
                 "setting-language-choice",
                 language_preference_label(current),
-                cx,
             )
             .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
-                menu = menu.max_w(px(SELECT_MENU_MAX_WIDTH));
+                menu = ui::choice_menu(menu).max_w(px(SELECT_MENU_MAX_WIDTH));
                 for pref in [
                     LanguagePreference::System,
                     LanguagePreference::Chinese,
@@ -2613,9 +2601,9 @@ fn render_item_row(
             };
             let v_save = view.clone();
             let v_skip = view;
-            let control = settings_select_trigger("setting-unsaved-policy-choice", short_label, cx)
+            let control = settings_select_trigger("setting-unsaved-policy-choice", short_label)
                 .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-                    let menu = menu.max_w(px(SELECT_MENU_MAX_WIDTH));
+                    let menu = ui::choice_menu(menu).max_w(px(SELECT_MENU_MAX_WIDTH));
                     let v1 = v_save.clone();
                     let v2 = v_skip.clone();
                     menu.item(
@@ -2940,9 +2928,9 @@ fn render_item_row(
             let display = crate::editor::find_language_spec(&current).display;
             let view = cx.entity();
             let current_for_menu = current.clone();
-            let control = settings_select_trigger("select-default-lang", display, cx)
+            let control = settings_select_trigger("select-default-lang", display)
                 .dropdown_menu_with_anchor(Anchor::BottomRight, move |mut menu, _, _| {
-                    menu = menu.max_w(px(SELECT_MENU_MAX_WIDTH));
+                    menu = ui::choice_menu(menu).max_w(px(SELECT_MENU_MAX_WIDTH));
                     for spec in crate::editor::ALL_LANGUAGES {
                         let v = view.clone();
                         menu = menu.item(
@@ -3010,9 +2998,9 @@ fn render_item_row(
         SettingItem::TreeSortOrder => {
             let current = cfg.tree_sort_order;
             let view = cx.entity();
-            let control = settings_select_trigger("select-tree-sort", current.label(), cx)
+            let control = settings_select_trigger("select-tree-sort", current.label())
                 .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
-                    let menu = menu.max_w(px(SELECT_MENU_MAX_WIDTH));
+                    let menu = ui::choice_menu(menu).max_w(px(SELECT_MENU_MAX_WIDTH));
                     let v1 = view.clone();
                     let v2 = view.clone();
                     menu.item(
@@ -3216,15 +3204,12 @@ fn render_item_row(
             });
             let v_menu = view.clone();
             let configured_for_menu = configured.clone();
-            let dropdown =
-                settings_select_trigger("setting-terminal-shell-choice", current_label, cx)
-                    .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
-                        menu = menu.max_w(px(SELECT_MENU_MAX_WIDTH));
-                        let v_auto = v_menu.clone();
-                        menu = menu.item(
-                            PopupMenuItem::new(tr!(
-                                "settings.general.terminal_auto_powershell_menu"
-                            ))
+            let dropdown = settings_select_trigger("setting-terminal-shell-choice", current_label)
+                .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+                    menu = ui::choice_menu(menu).max_w(px(SELECT_MENU_MAX_WIDTH));
+                    let v_auto = v_menu.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(tr!("settings.general.terminal_auto_powershell_menu"))
                             .checked(configured_for_menu.is_none())
                             .on_click(move |_, window, cx| {
                                 v_auto.update(cx, |this, cx| {
@@ -3235,58 +3220,57 @@ fn render_item_row(
                                     );
                                 });
                             }),
-                        );
-                        menu = menu.separator();
-                        if !detected.is_empty() {
-                            for shell in &detected {
-                                let cmd = shell.command.clone();
-                                let is_sel = configured_for_menu
-                                    .as_deref()
-                                    .is_some_and(|c| shell_commands_equal(c, &cmd));
-                                let name = SharedString::from(shell.name.clone());
-                                let command = SharedString::from(shell.command.clone());
-                                let v_item = v_menu.clone();
-                                // Name stays readable; the (possibly long) command is muted and ellipsized.
-                                let item = PopupMenuItem::element(move |_, cx| {
-                                    h_flex()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .gap_2()
-                                        .child(div().flex_shrink_0().child(name.clone()))
-                                        .child(
-                                            div()
-                                                .min_w_0()
-                                                .truncate()
-                                                .text_xs()
-                                                .text_color(cx.theme().muted_foreground)
-                                                .child(command.clone()),
-                                        )
-                                })
-                                .accessibility_label(format!("{} ({})", shell.name, shell.command));
-                                menu = menu.item(item.checked(is_sel).on_click(
-                                    move |_, window, cx| {
-                                        let chosen = cmd.clone();
-                                        v_item.update(cx, |this, cx| {
-                                            this.update_app_settings(
-                                                |s| s.terminal_shell = Some(chosen.clone()),
-                                                window,
-                                                cx,
-                                            );
-                                        });
-                                    },
-                                ));
-                            }
-                        } else if shells_detecting {
-                            menu = menu.item(PopupMenuItem::label(tr!(
-                                "settings.general.terminal_scanning_shells"
-                            )));
-                        } else {
-                            menu = menu.item(PopupMenuItem::label(tr!(
-                                "settings.general.terminal_no_shells_found"
-                            )));
+                    );
+                    menu = menu.separator();
+                    if !detected.is_empty() {
+                        for shell in &detected {
+                            let cmd = shell.command.clone();
+                            let is_sel = configured_for_menu
+                                .as_deref()
+                                .is_some_and(|c| shell_commands_equal(c, &cmd));
+                            let name = SharedString::from(shell.name.clone());
+                            let command = SharedString::from(shell.command.clone());
+                            let v_item = v_menu.clone();
+                            // Name stays readable; the (possibly long) command is muted and ellipsized.
+                            let item = PopupMenuItem::element(move |_, cx| {
+                                h_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap_2()
+                                    .child(div().flex_shrink_0().child(name.clone()))
+                                    .child(
+                                        div()
+                                            .min_w_0()
+                                            .truncate()
+                                            .text_xs()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child(command.clone()),
+                                    )
+                            })
+                            .accessibility_label(format!("{} ({})", shell.name, shell.command));
+                            menu =
+                                menu.item(item.checked(is_sel).on_click(move |_, window, cx| {
+                                    let chosen = cmd.clone();
+                                    v_item.update(cx, |this, cx| {
+                                        this.update_app_settings(
+                                            |s| s.terminal_shell = Some(chosen.clone()),
+                                            window,
+                                            cx,
+                                        );
+                                    });
+                                }));
                         }
-                        menu
-                    });
+                    } else if shells_detecting {
+                        menu = menu.item(PopupMenuItem::label(tr!(
+                            "settings.general.terminal_scanning_shells"
+                        )));
+                    } else {
+                        menu = menu.item(PopupMenuItem::label(tr!(
+                            "settings.general.terminal_no_shells_found"
+                        )));
+                    }
+                    menu
+                });
             let refresh_btn = Button::new("setting-terminal-shell-refresh")
                 .ghost()
                 .with_size(px(ui::ICON_BTN_TOOLBAR))
@@ -3542,7 +3526,7 @@ fn render_font_family_row(
         })
     });
 
-    let trigger = settings_select_trigger(choice_id, active_label, cx);
+    let trigger = settings_select_trigger(choice_id, active_label);
 
     let view_open = cx.entity();
     let view_body = cx.entity();
@@ -3695,9 +3679,9 @@ fn render_font_picker_popover_body(
     let border_color = theme.border;
     let muted_fg = theme.muted_foreground;
     let fg = theme.foreground;
-    let primary_fg = theme.primary;
+    let primary_fg = theme.button_primary_foreground;
     let hover_bg = theme.accent;
-    let active_bg = theme.secondary;
+    let active_bg = theme.button_primary;
 
     let query = wb.settings_ui.font_search_query.trim().to_string();
     let configured = target.family(&wb.settings_ui.config).clone();
@@ -4705,29 +4689,28 @@ fn render_terminal_cursor_style_row(
         })
     });
     let v_menu = cx.entity();
-    let control =
-        settings_select_trigger("setting-terminal-cursor-style-choice", current.label(), cx)
-            .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
-                menu = menu.max_w(px(SELECT_MENU_MAX_WIDTH));
-                for style in TerminalCursorStyle::ALL {
-                    let v = v_menu.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(style.label())
-                            .checked(current == style)
-                            .on_click(move |_, window, cx| {
-                                v.update(cx, |this, cx| {
-                                    this.update_app_settings(
-                                        |s| s.terminal_cursor_style = style,
-                                        window,
-                                        cx,
-                                    );
-                                });
-                            }),
-                    );
-                }
-                menu
-            })
-            .into_any_element();
+    let control = settings_select_trigger("setting-terminal-cursor-style-choice", current.label())
+        .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+            menu = ui::choice_menu(menu).max_w(px(SELECT_MENU_MAX_WIDTH));
+            for style in TerminalCursorStyle::ALL {
+                let v = v_menu.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(style.label())
+                        .checked(current == style)
+                        .on_click(move |_, window, cx| {
+                            v.update(cx, |this, cx| {
+                                this.update_app_settings(
+                                    |s| s.terminal_cursor_style = style,
+                                    window,
+                                    cx,
+                                );
+                            });
+                        }),
+                );
+            }
+            menu
+        })
+        .into_any_element();
     render_setting_row(
         "row-terminal-cursor-style",
         item.label(),

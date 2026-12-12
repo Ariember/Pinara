@@ -622,14 +622,14 @@ impl PinaraWorkbench {
         let view = cx.entity();
         let epoch = self.workspace_epoch;
         row = row.child(
-            Button::new("flash-probe")
-                .outline()
+            ui::select_button("flash-probe")
                 .small()
                 .compact()
                 .dropdown_caret(can_choose)
                 .disabled(!can_choose || self.flash_panel.cancel.is_some())
                 .label(label)
                 .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                    menu = ui::choice_menu(menu);
                     for (conn, usable) in &choices {
                         let view = view.clone();
                         let selector = conn.selector.clone();

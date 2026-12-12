@@ -5,7 +5,8 @@ pub mod palette;
 
 use gpui_kit::base::{ReduceMotionPreference, TypographyTokens, set_reduce_motion_preference};
 use gpui_kit::component::{
-    ActiveTheme as _, Icon, Theme, ThemeMode, ThemeRegistry, h_flex, v_flex,
+    ActiveTheme as _, Icon, Side, Theme, ThemeMode, ThemeRegistry, button::Button, h_flex,
+    menu::PopupMenu, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -24,6 +25,16 @@ pub const ICON_BTN_TOOLBAR: f32 = 24.0;
 pub const ICON_BTN_COMPACT: f32 = 23.0;
 /// 标签页关闭按钮等紧凑图标按钮尺寸（图标 `15px`）。
 pub const ICON_BTN_TINY: f32 = 20.0;
+
+/// 下拉选择器统一沿用普通按钮的细边框和展开底色。
+pub fn select_button(id: impl Into<gpui_kit::ElementId>) -> Button {
+    Button::new(id).rounded(px(6.)).dropdown_caret(true)
+}
+
+/// 勾选放在右侧，避免选中时替换选项图标或挤动左侧文字。
+pub fn choice_menu(menu: PopupMenu) -> PopupMenu {
+    menu.check_side(Side::Right).min_w(px(152.))
+}
 
 const PINARA_THEME_SET: &str = include_str!("../assets/themes/pinara.json");
 const LIGHT_THEME: &str = "Pinara Light";
@@ -465,52 +476,22 @@ pub fn resolve_tag_palette(
     warning: Hsla,
     danger: Hsla,
 ) -> (Hsla, Hsla, Hsla) {
-    match tone {
-        TagTone::Secondary => {
-            if is_dark {
-                (
-                    foreground.opacity(0.09),
-                    foreground.opacity(0.16),
-                    foreground.opacity(0.82),
-                )
-            } else {
-                (
-                    muted_foreground.opacity(0.11),
-                    muted_foreground.opacity(0.18),
-                    muted_foreground,
-                )
-            }
-        }
-        TagTone::Primary | TagTone::Info => {
-            if is_dark {
-                (link.opacity(0.15), link.opacity(0.24), link)
-            } else {
-                (info.opacity(0.11), info.opacity(0.20), link)
-            }
-        }
-        TagTone::Success => {
-            if is_dark {
-                (success.opacity(0.15), success.opacity(0.24), success)
-            } else {
-                (success.opacity(0.11), success.opacity(0.20), success)
-            }
-        }
-        TagTone::Warning => {
-            if is_dark {
-                (warning.opacity(0.15), warning.opacity(0.24), warning)
-            } else {
-                let fg: Hsla = rgb(0x9a6700).into();
-                (warning.opacity(0.13), warning.opacity(0.22), fg)
-            }
-        }
-        TagTone::Danger => {
-            if is_dark {
-                (danger.opacity(0.15), danger.opacity(0.24), danger)
-            } else {
-                (danger.opacity(0.11), danger.opacity(0.20), danger)
-            }
-        }
-    }
+    let (tint, text) = match tone {
+        TagTone::Secondary => (muted_foreground, muted_foreground),
+        TagTone::Primary | TagTone::Info => (if is_dark { link } else { info }, link),
+        TagTone::Success => (success, success),
+        TagTone::Warning => (warning, warning),
+        TagTone::Danger => (danger, danger),
+    };
+    badge_colors(tint, text, foreground, is_dark)
+}
+
+fn badge_colors(tint: Hsla, text: Hsla, foreground: Hsla, is_dark: bool) -> (Hsla, Hsla, Hsla) {
+    (
+        tint.opacity(if is_dark { 0.12 } else { 0.075 }),
+        tint.opacity(if is_dark { 0.19 } else { 0.14 }),
+        foreground.blend(text.opacity(if is_dark { 0.60 } else { 0.50 })),
+    )
 }
 
 /// 根据当前 `Theme` 解析标签配色。
@@ -618,7 +599,8 @@ impl RenderOnce for Tag {
 }
 
 /// 紧凑数字/状态微胶囊（用于底部面板标签计数等轻量信息展示）。
-pub fn micro_badge(text: impl Into<SharedString>, bg: Hsla, fg: Hsla) -> AnyElement {
+pub fn micro_badge(text: impl Into<SharedString>, color: Hsla, theme: &Theme) -> AnyElement {
+    let (bg, border, fg) = badge_colors(color, color, theme.foreground, theme.is_dark());
     div()
         .h(px(17.))
         .min_w(px(17.))
@@ -626,7 +608,7 @@ pub fn micro_badge(text: impl Into<SharedString>, bg: Hsla, fg: Hsla) -> AnyElem
         .rounded_full()
         .bg(bg)
         .border_1()
-        .border_color(fg.opacity(0.18))
+        .border_color(border)
         .flex()
         .flex_shrink_0()
         .items_center()
@@ -639,12 +621,8 @@ pub fn micro_badge(text: impl Into<SharedString>, bg: Hsla, fg: Hsla) -> AnyElem
 }
 
 /// 带状态圆点的紧凑状态胶囊。
-pub fn status_pill(
-    label: impl Into<SharedString>,
-    dot_color: Hsla,
-    bg: Hsla,
-    fg: Hsla,
-) -> AnyElement {
+pub fn status_pill(label: impl Into<SharedString>, dot_color: Hsla, theme: &Theme) -> AnyElement {
+    let (bg, border, fg) = badge_colors(dot_color, dot_color, theme.foreground, theme.is_dark());
     h_flex()
         .h(px(20.))
         .px(px(8.5))
@@ -652,7 +630,7 @@ pub fn status_pill(
         .rounded_full()
         .bg(bg)
         .border_1()
-        .border_color(fg.opacity(0.18))
+        .border_color(border)
         .items_center()
         .flex_shrink_0()
         .child(div().size(px(6.)).rounded_full().bg(dot_color))

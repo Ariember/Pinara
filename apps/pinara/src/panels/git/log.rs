@@ -171,9 +171,10 @@ fn render_log_header(
         tr!("git.log.pill_branch"),
         branch_val,
         branch_active,
-        cx,
     )
+    .dropdown_caret(true)
     .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+        menu = ui::choice_menu(menu);
         let v_all = v_br.clone();
         let v_loc = v_br.clone();
         let v_rem = v_br.clone();
@@ -251,9 +252,10 @@ fn render_log_header(
         tr!("git.log.pill_author"),
         author_val,
         author_active,
-        cx,
     )
+    .dropdown_caret(true)
     .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+        menu = ui::choice_menu(menu);
         let v_clear = v_au.clone();
         menu = menu.item(
             PopupMenuItem::new(tr!("git.log.all_authors"))
@@ -295,9 +297,10 @@ fn render_log_header(
         tr!("git.log.pill_date"),
         cur_date.label().to_string(),
         date_active,
-        cx,
     )
+    .dropdown_caret(true)
     .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+        menu = ui::choice_menu(menu);
         for preset in GitLogDateFilter::ALL {
             let vd = v_dt.clone();
             menu = menu.item(
@@ -328,7 +331,6 @@ fn render_log_header(
         tr!("git.log.pill_path"),
         path_val,
         path_active,
-        cx,
     )
     .on_click(cx.listener(|this, _, window, cx| {
         this.git_open_modal(GitModalDialog::LogPathFilter, window, cx);
@@ -350,6 +352,7 @@ fn render_log_header(
         .icon(PinaraIcon::More)
         .tooltip(tr!("git.log.columns_settings"))
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+            let menu = ui::choice_menu(menu);
             let v1 = v_col.clone();
             let v2 = v_col.clone();
             let v3 = v_col.clone();
@@ -561,16 +564,10 @@ fn render_filter_pill_button(
     name: &'static str,
     value: String,
     active: bool,
-    cx: &Context<PinaraWorkbench>,
 ) -> Button {
     let label = format!("{name}: {value}");
-    let btn = Button::new(id).ghost().xsmall().label(label);
-    if active {
-        btn.bg(cx.theme().primary.opacity(0.14))
-            .text_color(cx.theme().primary)
-    } else {
-        btn
-    }
+    let btn = Button::new(id).xsmall().label(label);
+    if active { btn.primary() } else { btn }
 }
 
 // ---------------------------------------------------------------------------

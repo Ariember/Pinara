@@ -700,16 +700,15 @@ impl PinaraWorkbench {
         let ports_for_menu = panel.ports.clone();
         let selected_for_menu = panel.selected.clone();
         let view_port = cx.entity();
-        let port_picker = Button::new("btn-serial-port")
-            .outline()
+        let port_picker = ui::select_button("btn-serial-port")
             .xsmall()
             .compact()
-            .dropdown_caret(true)
             .disabled(panel.state != SerialState::Disconnected || self.esp_flash_running())
             .icon(PinaraIcon::Serial.sized(14.))
             .label(port_label)
             .tooltip(port_tooltip)
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 menu = menu.item(PopupMenuItem::label(tr!("devices.serial.menu_local_ports")));
                 if ports_for_menu.is_empty() {
                     menu = menu.item(
@@ -761,15 +760,14 @@ impl PinaraWorkbench {
 
         let current_baud = panel.settings.baud_rate;
         let view_baud = view.clone();
-        let baud_picker = Button::new("btn-serial-baud")
-            .outline()
+        let baud_picker = ui::select_button("btn-serial-baud")
             .xsmall()
             .compact()
-            .dropdown_caret(true)
             .disabled(!disconnected)
             .label(format!("{current_baud} bps"))
             .tooltip(tr!("devices.serial.tooltip_baud", baud = current_baud))
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 menu = menu.item(PopupMenuItem::label(tr!(
                     "devices.serial.menu_common_bauds"
                 )));
@@ -798,11 +796,9 @@ impl PinaraWorkbench {
         let stop_bits = panel.settings.stop_bits;
         let frame_tag = frame_format_tag(data_bits, &parity, stop_bits);
         let view_frame = view.clone();
-        let frame_picker = Button::new("btn-serial-frame")
-            .outline()
+        let frame_picker = ui::select_button("btn-serial-frame")
             .xsmall()
             .compact()
-            .dropdown_caret(true)
             .disabled(!disconnected)
             .label(frame_tag.clone())
             .tooltip(tr!(
@@ -813,6 +809,7 @@ impl PinaraWorkbench {
                 stop_bits = stop_bits
             ))
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 menu = menu.item(PopupMenuItem::label(tr!("devices.serial.menu_data_bits")));
                 for &bits in DATA_BITS_OPTIONS {
                     let v = view_frame.clone();
@@ -906,18 +903,13 @@ impl PinaraWorkbench {
                 this.serial_reconnect(cx);
             }));
 
-        let (state_dot, state_fg) = match panel.state {
-            SerialState::Disconnected => (theme.muted_foreground, theme.muted_foreground),
-            SerialState::Connecting => (theme.info, theme.info),
-            SerialState::Connected => (theme.success, theme.success),
-            SerialState::Closing | SerialState::Reconnecting => (theme.warning, theme.warning),
+        let state_color = match panel.state {
+            SerialState::Disconnected => theme.muted_foreground,
+            SerialState::Connecting => theme.info,
+            SerialState::Connected => theme.success,
+            SerialState::Closing | SerialState::Reconnecting => theme.warning,
         };
-        let state_pill = ui::status_pill(
-            serial_state_label(panel.state),
-            state_dot,
-            state_fg.opacity(0.14),
-            state_fg,
-        );
+        let state_pill = ui::status_pill(serial_state_label(panel.state), state_color, theme);
 
         h_flex()
             .w_full()
@@ -970,8 +962,7 @@ impl PinaraWorkbench {
                 row.child(ui::status_pill(
                     tr!("devices.serial.pill_recording"),
                     theme.danger,
-                    theme.danger.opacity(0.16),
-                    theme.danger,
+                    theme,
                 ))
             })
             .child(state_pill)
@@ -981,7 +972,7 @@ impl PinaraWorkbench {
     #[inline(never)]
     fn render_serial_view_toolbar(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let primary = theme.primary;
+        let primary = theme.button_primary_foreground;
         let muted_fg = theme.muted_foreground;
         let panel = &self.serial_panel;
         let sv = &self.serial_view;
@@ -1043,7 +1034,7 @@ impl PinaraWorkbench {
                     .ghost()
                     .xsmall()
                     .compact()
-                    .when(rx_text_active, |b| b.bg(primary.opacity(0.14)))
+                    .when(rx_text_active, |b| b.bg(theme.button_primary))
                     .label(tr!("devices.serial.format_text"))
                     .text_color(if rx_text_active { primary } else { muted_fg })
                     .tooltip(tr!("devices.serial.tooltip_rx_text"))
@@ -1056,7 +1047,7 @@ impl PinaraWorkbench {
                     .ghost()
                     .xsmall()
                     .compact()
-                    .when(rx_hex_active, |b| b.bg(primary.opacity(0.14)))
+                    .when(rx_hex_active, |b| b.bg(theme.button_primary))
                     .label("HEX")
                     .text_color(if rx_hex_active { primary } else { muted_fg })
                     .tooltip(tr!("devices.serial.tooltip_rx_hex"))
@@ -1070,7 +1061,7 @@ impl PinaraWorkbench {
                     .ghost()
                     .xsmall()
                     .compact()
-                    .when(sv.show_timestamps, |b| b.bg(primary.opacity(0.12)))
+                    .when(sv.show_timestamps, |b| b.bg(theme.button_primary))
                     .label(tr!("devices.serial.action_timestamps"))
                     .text_color(if sv.show_timestamps {
                         primary
@@ -1087,7 +1078,7 @@ impl PinaraWorkbench {
                     .ghost()
                     .xsmall()
                     .compact()
-                    .when(sv.follow_scroll, |b| b.bg(primary.opacity(0.12)))
+                    .when(sv.follow_scroll, |b| b.bg(theme.button_primary))
                     .when(!sv.follow_scroll, |b| b.bg(theme.warning.opacity(0.14)))
                     .icon(
                         PinaraIcon::FollowScroll
@@ -1254,8 +1245,8 @@ impl PinaraWorkbench {
                     "devices.serial.badge_display_gap",
                     bytes = log.missing_bytes
                 ),
-                theme.danger.opacity(0.16),
                 theme.danger,
+                theme,
             ));
         }
         if panel.recording_dropped > 0 {
@@ -1264,8 +1255,8 @@ impl PinaraWorkbench {
                     "devices.serial.badge_recording_gap",
                     bytes = panel.recording_dropped
                 ),
-                theme.danger.opacity(0.16),
                 theme.danger,
+                theme,
             ));
         }
         if log.evicted_lines > 0 {
@@ -1275,8 +1266,8 @@ impl PinaraWorkbench {
                     lines = log.evicted_lines,
                     size = format_byte_size(log.evicted_bytes)
                 ),
-                theme.warning.opacity(0.14),
                 theme.warning,
+                theme,
             ));
         }
 
@@ -1402,7 +1393,7 @@ impl PinaraWorkbench {
     #[inline(never)]
     fn render_serial_send_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let primary = theme.primary;
+        let primary = theme.button_primary_foreground;
         let muted_fg = theme.muted_foreground;
         let panel = &self.serial_panel;
         let sv = &self.serial_view;
@@ -1412,17 +1403,16 @@ impl PinaraWorkbench {
         let current_nl = sv.tx_newline;
         let view = cx.entity();
 
-        let newline_picker = Button::new("btn-serial-tx-newline")
-            .outline()
+        let newline_picker = ui::select_button("btn-serial-tx-newline")
             .xsmall()
             .compact()
-            .dropdown_caret(true)
             .label(newline_short_label(current_nl))
             .tooltip(tr!(
                 "devices.serial.tooltip_tx_newline",
                 newline = newline_long_label(current_nl)
             ))
             .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 menu = menu.item(PopupMenuItem::label(tr!("devices.serial.menu_tx_newline")));
                 for nl in [
                     SerialNewline::None,
@@ -1461,7 +1451,7 @@ impl PinaraWorkbench {
                     .ghost()
                     .xsmall()
                     .compact()
-                    .when(tx_text_active, |b| b.bg(primary.opacity(0.14)))
+                    .when(tx_text_active, |b| b.bg(theme.button_primary))
                     .label(tr!("devices.serial.format_text"))
                     .text_color(if tx_text_active { primary } else { muted_fg })
                     .tooltip(tr!("devices.serial.tooltip_tx_text"))
@@ -1474,7 +1464,7 @@ impl PinaraWorkbench {
                     .ghost()
                     .xsmall()
                     .compact()
-                    .when(tx_hex_active, |b| b.bg(primary.opacity(0.14)))
+                    .when(tx_hex_active, |b| b.bg(theme.button_primary))
                     .label("HEX")
                     .text_color(if tx_hex_active { primary } else { muted_fg })
                     .tooltip(tr!("devices.serial.tooltip_tx_hex"))

@@ -417,15 +417,14 @@ pub fn render_parallel_jobs_button(
     let max_opt = options.last().copied().unwrap_or(1);
     let view = cx.entity();
 
-    Button::new(id)
-        .outline()
+    ui::select_button(id)
         .xsmall()
         .compact()
-        .dropdown_caret(true)
         .icon(PinaraIcon::Chip.sized(14.))
         .label(tr!("panels.build_output.jobs_label", jobs = current))
         .tooltip(tr!("panels.build_output.jobs_tooltip", jobs = current))
         .dropdown_menu_with_anchor(anchor, move |mut menu, _, _| {
+            menu = ui::choice_menu(menu);
             menu = menu.item(PopupMenuItem::label(tr!(
                 "panels.build_output.jobs_menu_title"
             )));
@@ -576,12 +575,12 @@ fn render_results_header(
                 };
                 btn.tooltip(wb.build_panel.diagnostics.status_bar_label())
                     .when_some(badge, |btn, (text, color)| {
-                        btn.child(ui::micro_badge(text, color.opacity(0.16), color))
+                        btn.child(ui::micro_badge(text, color, cx.theme()))
                     })
             })
             .when(kind == ResultsTab::Serial, |btn| {
                 btn.when_some(serial_badge.clone(), |btn, (text, color)| {
-                    btn.child(ui::micro_badge(text, color.opacity(0.16), color))
+                    btn.child(ui::micro_badge(text, color, cx.theme()))
                 })
             })
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -637,7 +636,8 @@ fn render_results_header(
 fn render_output_toolbar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> AnyElement {
     let theme = cx.theme();
     let muted_fg = theme.muted_foreground;
-    let primary = theme.primary;
+    let primary = theme.button_primary_foreground;
+    let primary_bg = theme.button_primary;
     let danger = theme.danger;
     let bp = &wb.build_panel;
     let is_running = bp.running || bp.pending_build_after_save.is_some();
@@ -709,7 +709,7 @@ fn render_output_toolbar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>
                 .ghost()
                 .xsmall()
                 .compact()
-                .when(auto_save_on, |b| b.bg(primary.opacity(0.12)))
+                .when(auto_save_on, |b| b.bg(primary_bg))
                 .icon(PinaraIcon::Save.sized(14.).text_color(if auto_save_on {
                     primary
                 } else {
@@ -761,7 +761,7 @@ fn render_output_toolbar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>
                 .ghost()
                 .xsmall()
                 .compact()
-                .when(bp.auto_scroll, |b| b.bg(primary.opacity(0.12)))
+                .when(bp.auto_scroll, |b| b.bg(primary_bg))
                 .icon(
                     PinaraIcon::FollowScroll
                         .sized(14.)

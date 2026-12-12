@@ -77,6 +77,12 @@ pub fn apply(config: &mut ThemeConfig, theme: &CustomTheme, italic_comments: boo
     set!("tab.inactiveBackground", tab_bar);
     set!("tab.inactiveForeground", tab_foreground);
     set!("focusBorder", ring);
+    // A custom fill needs the theme's matching text and interaction colors.
+    if colors.contains_key("button.background") {
+        c.button_primary_foreground = c.primary_foreground.clone();
+        c.button_primary_hover = c.primary_hover.clone();
+        c.button_primary_active = c.primary_active.clone();
+    }
     set!("button.background", primary, button_primary);
     set!(
         "button.foreground",

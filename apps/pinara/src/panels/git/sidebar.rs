@@ -550,7 +550,7 @@ fn render_git_header_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>
                         let v_lc = v_view.clone();
                         let v_exp = v_view.clone();
                         let v_col = v_view.clone();
-                        sub = sub
+                        sub = ui::choice_menu(sub)
                             .item(
                                 PopupMenuItem::new(tr!("git.panel.mode_changelist"))
                                     .checked(!staging_area)
@@ -2418,8 +2418,9 @@ fn render_git_compose_card(
     let theme = cx.theme();
     let border_color = theme.border;
     let card_bg = theme.muted.opacity(0.55);
-    let primary = theme.primary;
-    let primary_fg = theme.primary_foreground;
+    let primary = theme.button_primary;
+    let primary_fg = theme.button_primary_foreground;
+    let primary_hover = theme.button_primary_hover;
     let muted_fg = theme.muted_foreground;
     let warning_fg = theme.warning;
     let danger_fg = theme.danger;
@@ -2466,7 +2467,7 @@ fn render_git_compose_card(
     let (btn_bg, btn_fg) = if ready || busy {
         (primary, primary_fg)
     } else {
-        (primary.opacity(0.14), primary.opacity(0.65))
+        (theme.muted, muted_fg.opacity(0.65))
     };
 
     let commit_main_btn = div()
@@ -2483,7 +2484,7 @@ fn render_git_compose_card(
         .text_color(btn_fg)
         .when(ready, |b| {
             b.cursor_pointer()
-                .hover(move |s| s.bg(primary.opacity(0.9)))
+                .hover(move |s| s.bg(primary_hover))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.git_commit_from_sidebar(false, false, window, cx);
                 }))
@@ -2529,6 +2530,7 @@ fn render_git_compose_card(
         .icon(PinaraIcon::ChevronDown)
         .tooltip(tr!("git.panel.commit_options"))
         .dropdown_menu_with_anchor(Anchor::BottomRight, move |mut menu, window, cx| {
+            menu = ui::choice_menu(menu);
             let v1 = view.clone();
             let v2 = view.clone();
             let v3 = view.clone();

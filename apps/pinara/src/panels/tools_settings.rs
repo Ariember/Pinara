@@ -669,12 +669,11 @@ fn render_project_resolution_card(
         let profiles_for_req = profiles.clone();
         let current_family = selection.requirement.family;
         let current_prefix = selection.requirement.preferred_version_prefix.clone();
-        Button::new("btn-tools-project-req-menu")
-            .ghost()
+        ui::select_button("btn-tools-project-req-menu")
             .xsmall()
-            .dropdown_caret(true)
             .label(req_text)
             .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 menu = menu.item(PopupMenuItem::label(tr!(
                     "settings.tools.resolution_req_menu_title"
                 )));
@@ -769,12 +768,11 @@ fn render_project_resolution_card(
             .filter(|p| p.family == selection.requirement.family)
             .cloned()
             .collect();
-        Button::new("btn-tools-local-profile-menu")
-            .ghost()
+        ui::select_button("btn-tools-local-profile-menu")
             .xsmall()
-            .dropdown_caret(true)
             .label(local_label)
             .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+                menu = ui::choice_menu(menu);
                 menu = menu.item(PopupMenuItem::label(tr!(
                     "settings.tools.resolution_local_menu_title"
                 )));
@@ -1759,15 +1757,14 @@ fn render_esp_version(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -
             )
         });
     let view = cx.entity();
-    let button = Button::new("esp-idf-version")
+    let button = ui::select_button("esp-idf-version")
         .small()
-        .dropdown_caret(true)
         .min_w(px(84.))
         .max_w(px(128.))
         .label(current)
         .disabled(ts.saving || !ts.config_loaded)
         .dropdown_menu_with_anchor(Anchor::TopLeft, move |mut menu, _, _| {
-            menu = menu.min_w(px(96.)).max_w(px(144.));
+            menu = ui::choice_menu(menu).min_w(px(96.)).max_w(px(144.));
             for (id, label) in &choices {
                 let view = view.clone();
                 let choice = id.clone();
@@ -2102,14 +2099,14 @@ fn render_extra_search_dirs_bar(
                 .items_center()
                 .flex_shrink_0()
                 .child(
-                    Button::new("btn-tools-timeout-menu")
-                        .ghost()
+                    ui::select_button("btn-tools-timeout-menu")
                         .xsmall()
                         .tooltip(tr!("settings.tools.timeout_tooltip"))
                         .label(tr!("settings.tools.timeout_label", secs = timeout_secs))
                         .dropdown_menu_with_anchor(
                             Anchor::TopRight,
                             move |mut menu, _window, _cx| {
+                                menu = ui::choice_menu(menu);
                                 menu = menu.item(PopupMenuItem::label(tr!(
                                     "settings.tools.timeout_tooltip"
                                 )));
@@ -2356,14 +2353,14 @@ fn render_tool_row(
         let active_path_cmp = active_cand.map(|c| c.path.clone());
         let menu_candidates = candidates.clone();
         Some(
-            Button::new(SharedString::from(format!("btn-tool-cands-{}", kind.id())))
-                .ghost()
+            ui::select_button(SharedString::from(format!("btn-tool-cands-{}", kind.id())))
                 .xsmall()
                 .label(tr!(
                     "settings.tools.btn_switch_version",
                     count = candidate_count
                 ))
                 .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _window, _cx| {
+                    menu = ui::choice_menu(menu);
                     menu = menu.item(PopupMenuItem::label(tr!(
                         "settings.tools.menu_select_version",
                         tool = kind.display_name()

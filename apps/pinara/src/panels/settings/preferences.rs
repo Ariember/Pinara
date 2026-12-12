@@ -58,9 +58,10 @@ fn choice<T: Copy + Eq + 'static>(
     cx: &mut Context<PinaraWorkbench>,
 ) -> AnyElement {
     let wb = cx.entity();
-    let control = settings_select_trigger("choice", label(current), cx).dropdown_menu_with_anchor(
+    let control = settings_select_trigger("choice", label(current)).dropdown_menu_with_anchor(
         Anchor::TopRight,
         move |mut menu, _, _| {
+            menu = ui::choice_menu(menu);
             for &value in choices {
                 let wb = wb.clone();
                 menu = menu.item(
