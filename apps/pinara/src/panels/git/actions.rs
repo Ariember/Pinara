@@ -990,11 +990,14 @@ impl PinaraWorkbench {
         if let Some(oid) = focus_oid {
             self.git_select_log_commit(oid, false, window, cx);
         }
-        if self.git_panel.log.commits.is_empty() {
-            self.git_panel.log.query.skip = 0;
+        self.ensure_git_log_loaded(window, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn ensure_git_log_loaded(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.git_panel.log.commits.is_empty() && !self.git_panel.log.loading {
             self.reload_git_log(false, window, cx);
         }
-        cx.notify();
     }
 
     pub(crate) fn close_git_log_view(&mut self, cx: &mut Context<Self>) {

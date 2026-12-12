@@ -584,10 +584,9 @@ fn render_results_header(
                 })
             })
             .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_results_tab(kind, cx);
                 if kind == ResultsTab::GitHistory {
-                    this.open_git_log_view(None, window, cx);
-                } else {
-                    this.open_results_tab(kind, cx);
+                    this.ensure_git_log_loaded(window, cx);
                 }
             }));
         tabs = tabs.child(ui::panel_tab(btn, tab == kind, cx));

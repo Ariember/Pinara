@@ -20204,6 +20204,10 @@ while ($true) {
                 wb.sidebar_view == SidebarView::Git && !wb.git_panel.loading
             })
         });
+        workbench.update(vcx, |wb, cx| {
+            wb.settings_ui.config.git_log_in_editor = true;
+            wb.open_results_tab(ResultsTab::Output, cx);
+        });
         for _ in 0..10 {
             vcx.executor().advance_clock(Duration::from_millis(16));
             VisualTestContext::update(vcx, |window, cx| {
@@ -20213,12 +20217,15 @@ while ($true) {
         // Exercise Git Log open (independent full-width bottom dock -> editor placement -> back),
         // verify dual-bottom-panel geometry (sidebar + center/terminal split above full-width Git dock),
         // staging/flat toggles, modal open/close, and history drawer collapse/expand inside Git view.
-        workbench.update(vcx, |wb, cx| {
-            wb.open_results_tab(ResultsTab::Output, cx);
-        });
         VisualTestContext::update(vcx, |window, cx| {
-            window.click("git-header-log", cx);
+            // An explicit bottom tab click takes precedence over the sidebar preference.
+            window.click("tab-results-history", cx);
             window.render_frame(cx);
+            workbench.read_with(cx, |wb, _| {
+                assert_eq!(wb.results_tab, Some(ResultsTab::GitHistory));
+                assert!(!wb.git_panel.log.open_in_editor);
+                assert!(wb.settings_ui.config.git_log_in_editor);
+            });
         });
         pump_until(vcx, 400, |vcx| {
             workbench.read_with(vcx, |wb, _| {
