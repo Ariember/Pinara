@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::ResultsTab;
 use gpui_kit::{FontWeight, MouseButton, SharedString, Window, px, rems};
 use pinara_core::{
     ConnectedProbe, DeviceBackendPreference, LocalProjectConfig, ProbeKind, WorkspaceEpoch,
@@ -6,6 +7,7 @@ use pinara_core::{
 use pinara_engine::debug::DebugMode;
 use pinara_engine::flash::{ActiveDeviceLease, ProbeInventory, ProbeResolution, enumerate_probes};
 use pinara_engine::persistence::LocalProjectConfigStore;
+use std::time::Duration;
 use tokio::sync::oneshot;
 
 use crate::icons::PinaraIcon;
@@ -42,7 +44,7 @@ pub(in crate::app) struct ProbePickerModalState {
 pub(super) struct BoardIdentity {
     pub device_id: Option<String>,
     pub flash_kib: Option<u32>,
-    name: Option<String>,
+    pub(super) name: Option<String>,
 }
 
 impl BoardIdentity {
@@ -96,6 +98,7 @@ pub(in crate::app) struct ProbeList {
     pub(in crate::app) inventory: Option<ProbeInventory>,
     boards: Vec<(ProbeSelector, BoardIdentity)>,
     waiters: Vec<oneshot::Sender<Result<(), String>>>,
+    watch: Option<Task<()>>,
     #[cfg(test)]
     enumerator_override: Option<ProbeEnumeratorOverride>,
     pub(super) local_config: LocalProjectConfig,
@@ -195,6 +198,7 @@ impl PinaraWorkbench {
                         this.flash_panel.warning = Some(msg);
                     }
                 }
+                this.auto_detect_board(cx);
                 cx.notify();
             });
         })
@@ -365,6 +369,7 @@ impl PinaraWorkbench {
                 for waiter in list.waiters.drain(..) {
                     let _ = waiter.send(notify_res.clone());
                 }
+                this.auto_detect_board(cx);
                 cx.notify();
             });
         })
@@ -374,7 +379,88 @@ impl PinaraWorkbench {
     }
 
     pub(in crate::app) fn refresh_probes(&mut self, cx: &mut Context<Self>) {
+        self.watch_stlink_connections(cx);
+        if self.flash_panel.probe_check.cancel.is_some()
+            || self.flash_panel.is_running()
+            || self.debug_panel.has_active_session()
+            || self.flash_panel.maintenance_modal.is_some()
+        {
+            return;
+        }
+        if let Ok(probe) = self.active_probe_selector() {
+            self.flash_panel.probes.forget_board(&probe);
+        }
         drop(self.refresh_probes_shared(cx));
+    }
+
+    fn watch_stlink_connections(&mut self, cx: &mut Context<Self>) {
+        if self.flash_panel.probes.watch.is_some()
+            || !matches!(
+                self.results_tab,
+                Some(ResultsTab::Flash | ResultsTab::Debug)
+            )
+        {
+            return;
+        }
+        #[cfg(test)]
+        if self.flash_panel.probes.enumerator_override.is_some() {
+            return;
+        }
+        let runtime = self.runtime.handle();
+        let epoch = self.workspace_epoch;
+        self.flash_panel.probes.watch = Some(cx.spawn(async move |this, cx| {
+            let mut previous = None;
+            loop {
+                let snapshot = runtime
+                    .spawn(pinara_engine::flash::usb_probes::stlink_usb_addresses())
+                    .await;
+                let keep =
+                    this.update(cx, |this, cx| {
+                        if this.workspace_epoch != epoch {
+                            return false;
+                        }
+                        if !matches!(
+                            this.results_tab,
+                            Some(ResultsTab::Flash | ResultsTab::Debug)
+                        ) || this.cmake_project.project_config.build.is_esp_idf()
+                            || !this.settings_ui.config.embedded_module_enabled
+                        {
+                            this.flash_panel.probes.watch = None;
+                            return false;
+                        }
+                        if let Ok(Ok(current)) = snapshot
+                            && !this.probe_selection_locked()
+                            && this.flash_panel.maintenance_modal.is_none()
+                            && this.flash_panel.probes.cancel.is_none()
+                            && this.cmake_project.trust_state.is_trusted()
+                        {
+                            let changed =
+                                match &previous {
+                                    Some(old) => old != &current,
+                                    None => this.flash_panel.probes.inventory.as_ref().is_some_and(
+                                        |inv| {
+                                            inv.probes
+                                                .iter()
+                                                .filter(|p| p.probe_kind == ProbeKind::StLink)
+                                                .count()
+                                                != current.len()
+                                        },
+                                    ),
+                                };
+                            previous = Some(current);
+                            if changed {
+                                this.flash_panel.probes.boards.clear();
+                                this.refresh_probes(cx);
+                            }
+                        }
+                        true
+                    });
+                if !matches!(keep, Ok(true)) {
+                    break;
+                }
+                cx.background_executor().timer(Duration::from_secs(2)).await;
+            }
+        }));
     }
 
     pub(in crate::app) fn is_single_probe_of_kind(&self, kind: ProbeKind) -> bool {
@@ -632,6 +718,15 @@ impl PinaraWorkbench {
         }
     }
 
+    pub(super) fn active_board(&self) -> Option<&BoardIdentity> {
+        let probe = self.active_probe_selector().ok()?;
+        self.flash_panel
+            .probes
+            .boards
+            .iter()
+            .find_map(|(p, board)| (*p == probe).then_some(board))
+    }
+
     pub(super) fn detected_boards(&self) -> Vec<(ProbeSelector, String)> {
         let list = &self.flash_panel.probes;
         let Some(inventory) = &list.inventory else {
@@ -678,6 +773,18 @@ impl PinaraWorkbench {
                     tr!("devices.flash.select_board").to_owned()
                 }
             });
+        let hint = if boards.is_empty()
+            && self
+                .flash_panel
+                .probes
+                .inventory
+                .as_ref()
+                .is_some_and(|inv| inv.has_unavailable(ProbeKind::StLink))
+        {
+            tr!("devices.flash.stlink_unavailable_hint")
+        } else {
+            tr!("devices.flash.board_hint")
+        };
         let view = cx.entity();
         let epoch = self.workspace_epoch;
         ui::select_button("flash-board")
@@ -687,7 +794,7 @@ impl PinaraWorkbench {
             .dropdown_caret(!boards.is_empty())
             .disabled(boards.is_empty() || self.probe_selection_locked())
             .label(label)
-            .tooltip(tr!("devices.flash.board_hint"))
+            .tooltip(hint)
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
                 menu = ui::choice_menu(menu);
                 for (selector, name) in &boards {
@@ -720,7 +827,7 @@ impl PinaraWorkbench {
         let refresh = Button::new("flash-refresh-probes")
             .small()
             .label(tr!("devices.flash.refresh_probes"))
-            .disabled(list.cancel.is_some() || self.flash_panel.probe_check.cancel.is_some())
+            .disabled(list.cancel.is_some() || self.probe_selection_locked())
             .on_click(cx.listener(|this, _, _, cx| {
                 this.flash_panel.probes.boards.clear();
                 this.refresh_probes(cx);
@@ -816,6 +923,7 @@ impl PinaraWorkbench {
                                     view.update(cx, |wb, cx| {
                                         if wb.workspace_epoch == epoch {
                                             wb.bind_workspace_probe(sel, Some(window), cx);
+                                            wb.auto_detect_board(cx);
                                         }
                                     })
                                 }),

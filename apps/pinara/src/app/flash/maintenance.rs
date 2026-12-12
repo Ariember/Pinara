@@ -30,8 +30,8 @@ use pinara_engine::flash::{CubeProbeRequest, ProbeResolution, run_cube_probe_che
 
 #[derive(Default)]
 pub(in crate::app) struct ProbeCheckUiState {
-    pub(super) cancel: Option<CancelToken>,
-    pub(super) task: Option<Task<()>>,
+    pub(in crate::app) cancel: Option<CancelToken>,
+    pub(in crate::app) task: Option<Task<()>>,
 }
 
 impl Drop for ProbeCheckUiState {
@@ -73,9 +73,10 @@ impl PinaraWorkbench {
             || (pref == DeviceBackendPreference::Auto
                 && probe.probe_kind == ProbeKind::StLink
                 && self.ready_cube_programmer_path().is_some()
-                && chip
-                    .as_ref()
-                    .is_none_or(|c| self.validate_openocd_target(c).is_err()));
+                && (self.flash_profile_id().is_none()
+                    || chip
+                        .as_ref()
+                        .is_none_or(|c| self.validate_openocd_target(c).is_err())));
         let backend = if cube {
             if probe.probe_kind != ProbeKind::StLink || probe.raw_serial_str().is_none() {
                 return Err(tr!(
@@ -110,7 +111,7 @@ impl PinaraWorkbench {
         }
     }
 
-    /// Explicit target connection only. USB refresh never halts or touches a board.
+    /// Only the explicit action may use OpenOCD, which can halt a running MCU.
     pub(in crate::app) fn start_probe_check(
         &mut self,
         _window: &mut Window,
@@ -119,16 +120,14 @@ impl PinaraWorkbench {
         if self.flash_panel.probe_check.cancel.is_some() || self.flash_panel.cancel.is_some() {
             return;
         }
-        let Some(ws) = self.workspace.as_ref() else {
+        if self.workspace.is_none() {
             return;
-        };
+        }
         if !self.cmake_project.trust_state.is_trusted() {
             self.flash_panel.warning = Some(tr!("devices.flash.err_trust_workspace").to_owned());
             cx.notify();
             return;
         }
-        let ws_id = ws.workspace_id;
-        let working_dir = ws.root_path.clone();
         let Some(probe_selector) = self.ensure_probe_or_prompt(PendingProbeAction::ProbeCheck, cx)
         else {
             return;
@@ -141,6 +140,58 @@ impl PinaraWorkbench {
                 return;
             }
         };
+        self.read_probe_target(probe_selector, backend, cx);
+    }
+
+    pub(in crate::app) fn auto_detect_board(&mut self, cx: &mut Context<Self>) {
+        if self.is_workflow_running() || self.active_board().is_some() {
+            return;
+        }
+        self.try_hotplug_check(cx);
+    }
+
+    pub(in crate::app) fn try_hotplug_check(&mut self, cx: &mut Context<Self>) {
+        let list = &self.flash_panel.probes;
+        if !self.settings_ui.config.embedded_module_enabled
+            || self.workspace.is_none()
+            || !self.cmake_project.trust_state.is_trusted()
+            || self.cmake_project.project_config.build.is_esp_idf()
+            || !list.local_config_loaded
+            || list.local_config_blocked_error.is_some()
+            || self.flash_panel.probe_check.cancel.is_some()
+            || self.flash_panel.is_running()
+            || self.debug_panel.has_active_session()
+            || self.flash_panel.maintenance_modal.is_some()
+            || self.ready_cube_programmer_path().is_none()
+        {
+            return;
+        }
+        let Ok(probe) = self.active_probe_selector() else {
+            return;
+        };
+        if probe.probe_kind != ProbeKind::StLink
+            || probe.raw_serial_str().is_none()
+            || !list.inventory.as_ref().is_some_and(|inv| {
+                inv.validate_unique_addressing(&probe, DeviceBackendKind::CubeProgrammerCli, true)
+                    .is_ok()
+            })
+        {
+            return;
+        }
+        self.read_probe_target(probe, DeviceBackendKind::CubeProgrammerCli, cx);
+    }
+
+    fn read_probe_target(
+        &mut self,
+        probe_selector: ProbeSelector,
+        backend: DeviceBackendKind,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ws) = self.workspace.as_ref() else {
+            return;
+        };
+        let ws_id = ws.workspace_id;
+        let working_dir = ws.root_path.clone();
         let chip = self.active_target_chip();
         let epoch = self.workspace_epoch;
         let task_id = TaskId(self.next_task_id);
@@ -198,7 +249,8 @@ impl PinaraWorkbench {
             })
         };
         self.flash_panel.probes.forget_board(&probe_selector);
-        self.flash_panel.probe_check.cancel = Some(cancel);
+        let configured = self.active_target_chip();
+        self.flash_panel.probe_check.cancel = Some(cancel.clone());
         self.flash_panel.warning = None;
 
         self.flash_panel.probe_check.task = Some(cx.spawn(async move |this, cx| {
@@ -209,8 +261,11 @@ impl PinaraWorkbench {
                 }
                 this.flash_panel.probe_check.cancel = None;
                 this.flash_panel.probe_check.task = None;
-                if this.active_probe_selector().ok().as_ref() == Some(&probe_selector)
-                    && this.active_target_chip() == chip
+                if !cancel.is_cancelled()
+                    && this.cmake_project.trust_state.is_trusted()
+                    && this.active_probe_selector().ok().as_ref() == Some(&probe_selector)
+                    && (backend == DeviceBackendKind::CubeProgrammerCli
+                        || this.active_target_chip() == configured)
                 {
                     this.finish_probe_check(res.map_err(|err| err.to_string()).and_then(|r| r));
                 }

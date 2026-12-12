@@ -34,7 +34,9 @@ pub(in crate::app) fn open_fixture_panel(
     }
     pump_until(vcx, 1200, |cx| {
         wb.read_with(cx, |w, _| {
-            w.active_target_chip().is_some() && w.active_probe_selector().is_ok()
+            w.active_target_chip().is_some()
+                && w.active_probe_selector().is_ok()
+                && w.flash_panel.probe_check.cancel.is_none()
         })
     });
 }

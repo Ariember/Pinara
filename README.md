@@ -47,7 +47,7 @@ Pinara uses your local tools. Install the tools for your project separately, plu
 
 Open your own STM32 project and build it with debug symbols. These steps assume a 64 KiB STM32F103 and ST-LINK/V2.
 
-1. In the Flash panel, refresh and select the probe. Open **Configure…** to check the target and download options, then connect and detect the target. Confirm that the board and firmware match before flashing and verifying the image. Flashing replaces the firmware on the board.
+1. Open **Flash**. With STM32CubeProgrammer CLI available, Pinara automatically reads the selected ST-LINK target and matches the STM32F1 script and flash size. If no match appears, select the probe and set the target in **Configure…**. Confirm that the board and firmware match before flashing and verifying the image. Flashing replaces the firmware on the board.
 2. Press **F9** on a line inside the main loop to set a breakpoint.
 3. Start source debugging. When execution stops, add a variable in scope to Watch. Continue to the next stop to compare its value.
 

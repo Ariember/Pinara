@@ -207,20 +207,35 @@ impl PinaraWorkbench {
         Ok(())
     }
 
+    fn detected_target_chip(&self) -> Option<TargetChipSpec> {
+        let board = self.active_board()?;
+        pinara_core::flash::target_from_stm32_reading(
+            board.device_id.as_deref()?,
+            board.name.as_deref(),
+            board.flash_kib?,
+        )
+    }
+
     pub(crate) fn active_target_chip(&self) -> Option<TargetChipSpec> {
-        let id_or_part = self.flash_profile_id()?;
         let device = self.cmake_project.project_config.device.as_ref();
-        let mut chip = pinara_core::flash::resolve_toolchain_target(
-            id_or_part,
-            device
-                .and_then(|d| d.pack.as_deref())
-                .map(|path| self.resolve_device_asset_path(path)),
-            device
-                .and_then(|d| d.external_loader.as_deref())
-                .map(|path| self.resolve_external_loader_path(path)),
-            device.and_then(|d| d.openocd_target.as_deref()),
-            self.installed_openocd_targets().unwrap_or_default(),
-        )?;
+        let loader = device
+            .and_then(|d| d.external_loader.as_deref())
+            .map(|path| self.resolve_external_loader_path(path));
+        let mut chip = if let Some(id_or_part) = self.flash_profile_id() {
+            pinara_core::flash::resolve_toolchain_target(
+                id_or_part,
+                device
+                    .and_then(|d| d.pack.as_deref())
+                    .map(|path| self.resolve_device_asset_path(path)),
+                loader,
+                device.and_then(|d| d.openocd_target.as_deref()),
+                self.installed_openocd_targets().unwrap_or_default(),
+            )?
+        } else {
+            let mut detected = self.detected_target_chip()?;
+            detected.external_loader = loader;
+            detected
+        };
         if let Some(speed) = device.and_then(|d| d.adapter_speed_khz) {
             chip.adapter_speed_khz = Some(speed);
         }
@@ -352,9 +367,7 @@ impl PinaraWorkbench {
         }
     }
 
-    pub(in crate::app) fn flash_device_preflight(
-        &self,
-    ) -> Result<(TargetChipSpec, DeviceBackendPreference), &'static str> {
+    pub(in crate::app) fn flash_project_preflight(&self) -> Result<(), &'static str> {
         let project = &self.cmake_project;
         if self.workspace.is_none() {
             return Err(tr!("devices.flash.err_open_cmake_project"));
@@ -373,6 +386,16 @@ impl PinaraWorkbench {
         }
         if !self.active_target_is_executable() {
             return Err(self.non_executable_target_error());
+        }
+        Ok(())
+    }
+
+    pub(in crate::app) fn flash_device_preflight(
+        &self,
+    ) -> Result<(TargetChipSpec, DeviceBackendPreference), &'static str> {
+        self.flash_project_preflight()?;
+        if self.flash_panel.probe_check.cancel.is_some() {
+            return Err(tr!("devices.flash.action_probe_checking"));
         }
         let chip = self
             .active_target_chip()
@@ -886,10 +909,11 @@ impl PinaraWorkbench {
             let mut details = Vec::new();
             let mut summary = Vec::new();
             if let Some(chip) = &active_chip {
-                summary.push(tr!(
-                    "devices.flash.configured_target",
-                    chip = &chip.chip_name
-                ));
+                summary.push(if self.flash_profile_id().is_none() {
+                    tr!("devices.flash.matched_script", script = &chip.target_script)
+                } else {
+                    tr!("devices.flash.configured_target", chip = &chip.chip_name)
+                });
             }
             if let Some(route) = &routed {
                 summary.push(route.backend.label().to_owned());

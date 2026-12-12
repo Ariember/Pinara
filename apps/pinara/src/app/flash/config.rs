@@ -90,6 +90,7 @@ impl FlashConfigDialog {
         let part_hint = wb
             .inferred_chip_name()
             .map(|chip| tr!("devices.flash.inferred_part", chip = chip))
+            .or_else(|| wb.detected_target_chip().map(|chip| chip.chip_name))
             .unwrap_or_else(|| tr!("devices.flash.part_hint").to_owned());
         let form = Self {
             chip: input(configured_part(&device), part_hint),
@@ -136,18 +137,16 @@ impl FlashConfigDialog {
 
     fn script_placeholder(&self, wb: &PinaraWorkbench, scripts: &[String], cx: &App) -> String {
         let part = text(&self.chip, cx);
-        let target = part
-            .as_deref()
-            .or_else(|| wb.inferred_chip_name())
-            .and_then(|name| {
-                pinara_core::flash::resolve_toolchain_target(
-                    name,
-                    text(&self.pack, cx).map(PathBuf::from),
-                    None,
-                    None,
-                    scripts,
-                )
-            });
+        let target = match part.as_deref().or_else(|| wb.inferred_chip_name()) {
+            Some(name) => pinara_core::flash::resolve_toolchain_target(
+                name,
+                text(&self.pack, cx).map(PathBuf::from),
+                None,
+                None,
+                scripts,
+            ),
+            None => wb.detected_target_chip(),
+        };
         match target {
             Some(chip) if scripts.contains(&chip.target_script) => {
                 tr!("devices.flash.matched_script", script = chip.target_script)

@@ -837,6 +837,42 @@ fn installed_target<'a>(name: &str, scripts: &'a [String]) -> Option<&'a str> {
         .map(|(_, script)| script)
 }
 
+/// A live STM32 reading identifies a script and flash extent, not an exact
+/// package, RAM size, pyOCD part number or hardware verification tier.
+pub fn target_from_stm32_reading(
+    device_id: &str,
+    name: Option<&str>,
+    flash_kib: u32,
+) -> Option<TargetChipSpec> {
+    let id = parse_stm32_dev_id(device_id)?;
+    let reported = name.and_then(extract_stm32_family_from_text);
+    let family = match (id, flash_kib) {
+        (0x412, 16 | 32) | (0x410, 64 | 128) | (0x414, 256 | 384 | 512) | (0x430, 768 | 1024) => {
+            Stm32FamilyKind::Stm32F1
+        }
+        (0x412 | 0x410 | 0x414 | 0x430 | 0 | 0xfff, _) | (_, 0) => return None,
+        _ => reported?,
+    };
+    if reported.is_some_and(|other| other != family) {
+        return None;
+    }
+    let script = family.openocd_target_script()?;
+    let stem = script.strip_prefix("target/")?.strip_suffix(".cfg")?;
+    let mut chip = generic_tool_target(&stem.to_ascii_uppercase(), None, None);
+    chip.family = family;
+    chip.set_openocd_target(script);
+    chip.cpu_tap_name = family.default_cpu_tap_name()?.into();
+    chip.pyocd_target = None;
+    chip.expected_device_id = Some(format!("0x{id:03x}"));
+    chip.memory_regions.push(MemoryRegionSpec {
+        name: "FLASH".into(),
+        kind: MemoryRegionKind::Flash,
+        origin: 0x0800_0000,
+        capacity_bytes: Some(u64::from(flash_kib) * 1024),
+    });
+    Some(chip)
+}
+
 /// Resolve the part independently from the installed backend. Keep the memory map and
 /// expected device ID of known parts even when the user chooses a different target script.
 pub fn resolve_toolchain_target(
@@ -3295,6 +3331,19 @@ pub fn validate_flash_record(record: &FlashRecord) -> Result<(), PinaraError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detected_target_uses_only_consistent_observed_identity_and_capacity() {
+        let chip = target_from_stm32_reading("0x00006410", None, 64).unwrap();
+        assert_eq!(chip.target_script, "target/stm32f1x.cfg");
+        assert_eq!(chip.expected_device_id.as_deref(), Some("0x410"));
+        assert_eq!(chip.flash_size_kib(), Some(64));
+        assert!(chip.ram_size_kib().is_none() && chip.pyocd_target.is_none());
+        assert!(target_from_stm32_reading("0x410", Some("STM32F4"), 64).is_none());
+        assert!(target_from_stm32_reading("0x410", None, 512).is_none());
+        assert!(target_from_stm32_reading("0x123", None, 64).is_none());
+        assert!(target_from_stm32_reading("0x410", None, 0).is_none());
+    }
 
     #[test]
     fn toolchain_targets_match_installed_scripts_and_preserve_known_limits() {

@@ -44,7 +44,9 @@ fn flash_workspace<'a>(
     });
     pump_until(vcx, 1200, |cx| {
         wb.read_with(cx, |w, _| {
-            w.can_configure_flash() && w.cmake_project.presets.is_some()
+            w.can_configure_flash()
+                && w.cmake_project.presets.is_some()
+                && w.flash_panel.probes.local_config_loaded
         })
     });
     vcx.update(|_, cx| {
@@ -305,9 +307,11 @@ print("Flash size  : 64 KBytes")
     assert!(!log.exists());
     for probe in [&first, &second] {
         vcx.update(|_, cx| wb.update(cx, |w, cx| w.bind_workspace_probe(probe.clone(), None, cx)));
-        click(vcx, "flash-probe-check");
+        vcx.update(|_, cx| wb.update(cx, |w, cx| w.open_results_tab(ResultsTab::Flash, cx)));
         pump_until(vcx, 1200, |cx| {
-            wb.read_with(cx, |w, _| w.flash_panel.probe_check.task.is_none())
+            wb.read_with(cx, |w, _| {
+                w.flash_panel.probes.inventory.is_some() && w.flash_panel.probe_check.task.is_none()
+            })
         });
     }
     let commands = std::fs::read_to_string(&log).unwrap();
@@ -325,7 +329,18 @@ print("Flash size  : 64 KBytes")
             assert_eq!(boards[0].0, first);
             assert_eq!(boards[1].0, second);
             assert!(boards[0].1.contains("STM32F103") && boards[0].1.contains("64 KiB"));
-            assert!(w.active_target_chip().is_none());
+            let chip = w.active_target_chip().unwrap();
+            assert_eq!(chip.target_script, "target/stm32f1x.cfg");
+            assert_eq!(chip.flash_size_kib(), Some(64));
+            assert_eq!(chip.expected_device_id.as_deref(), Some("0x410"));
+            assert!(chip.pyocd_target.is_none() && chip.ram_size_kib().is_none());
+            assert!(w.cmake_project.project_config.device.is_none());
+            w.cmake_project.project_config.device = Some(pinara_core::ProjectDeviceConfig {
+                chip: Some("STM32F103CBTx".into()),
+                ..Default::default()
+            });
+            assert_eq!(w.active_target_chip().unwrap().flash_size_kib(), Some(128));
+            w.cmake_project.project_config.device = None;
             w.store_probe_inventory(inventory(vec![second.clone()]));
             assert_eq!(w.detected_boards(), boards[1..]);
             w.store_probe_inventory(inventory(vec![first.clone(), second.clone()]));
@@ -340,7 +355,47 @@ print("Flash size  : 64 KBytes")
     });
     wb.read_with(vcx, |w, _| {
         assert!(w.detected_boards().is_empty());
+        assert!(w.active_target_chip().is_none());
         assert!(w.flash_panel.warning.is_some());
         assert!(w.runtime.device_locks().active_leases().is_empty());
+    });
+}
+
+#[gpui_kit::test]
+#[ignore = "requires one ST-LINK, CubeProgrammer, OpenOCD and a 64 KiB STM32F1"]
+fn live_stlink_auto_detects_f1_without_project_configuration(cx: &mut TestAppContext) {
+    let (root, wb, vcx) = flash_workspace(cx, "live-auto-detect");
+    vcx.update(|window, cx| {
+        wb.update(cx, |w, cx| {
+            w.tools_settings.report = None;
+            w.set_test_probe_enumerator(std::sync::Arc::new(|| {
+                Box::pin(pinara_engine::flash::enumerate_probes())
+            }));
+            w.start_toolchain_probe(window, cx);
+            w.open_results_tab(ResultsTab::Flash, cx);
+        });
+    });
+    pump_until(vcx, 3000, |cx| {
+        wb.read_with(cx, |w, _| {
+            w.tools_settings.report.is_some()
+                && w.flash_panel.probes.inventory.is_some()
+                && w.flash_panel.probe_check.task.is_none()
+        })
+    });
+    wb.read_with(vcx, |w, _| {
+        assert!(w.ready_cube_programmer_path().is_some());
+        assert!(
+            w.active_probe_selector().is_ok(),
+            "ST-LINK unavailable: {:?}",
+            w.flash_panel.probes.inventory
+        );
+        let chip = w
+            .active_target_chip()
+            .unwrap_or_else(|| panic!("{:?} {:?}", w.detected_boards(), w.flash_panel.warning));
+        assert_eq!(chip.target_script, "target/stm32f1x.cfg");
+        assert_eq!(chip.flash_size_kib(), Some(64));
+        assert_eq!(chip.expected_device_id.as_deref(), Some("0x410"));
+        w.validate_openocd_target(&chip).unwrap();
+        assert!(!root.join("project/.pinara/project.toml").exists());
     });
 }

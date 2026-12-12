@@ -1544,7 +1544,7 @@ impl PinaraWorkbench {
             ResultsTab::Flash
         };
 
-        if let Err(reason) = self.flash_device_preflight() {
+        if let Err(reason) = self.flash_project_preflight() {
             self.abort_active_workflow(
                 run_id,
                 WorkflowAbortReason::DevicePreflightFailed {
@@ -1678,6 +1678,39 @@ impl PinaraWorkbench {
                 super::flash::probes::PendingProbeAction::Workflow(run_id, Box::new(artifact)),
                 cx,
             );
+            return;
+        }
+        // An unconfigured project may be launched from the toolbar without
+        // ever opening Flash. Resolve the selected probe before preflight.
+        if self.flash_profile_id().is_none() && self.active_target_chip().is_none() {
+            self.try_hotplug_check(cx);
+        }
+        if let Some(cancel) = self.flash_panel.probe_check.cancel.clone()
+            && let Some(task) = self.flash_panel.probe_check.task.take()
+        {
+            if let Some(run) = self.workflow_state.active_run.as_mut() {
+                run.register_subtask_stop(move || cancel.cancel());
+            }
+            cx.spawn_in(window, async move |this, window| {
+                task.await;
+                let _ = this.update_in(window, |this, window, cx| {
+                    if this.active_target_chip().is_none() {
+                        let detail =
+                            this.flash_panel.warning.clone().unwrap_or_else(|| {
+                                tr!("devices.flash.err_select_profile").to_owned()
+                            });
+                        this.abort_active_workflow(
+                            run_id,
+                            WorkflowAbortReason::DevicePreflightFailed { detail },
+                            target_tab,
+                            cx,
+                        );
+                        return;
+                    }
+                    this.dispatch_verified_stm32_device_step(run_id, artifact, window, cx);
+                });
+            })
+            .detach();
             return;
         }
         let artifact_id = artifact.artifact_id.clone();

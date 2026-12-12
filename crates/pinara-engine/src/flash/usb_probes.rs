@@ -746,6 +746,29 @@ fn is_better_product_name(current: Option<&str>, incoming: Option<&str>) -> bool
     is_generic(cur) && !is_generic(inc)
 }
 
+/// Cheap attachment check for the visible device panel. Never open USB handles
+/// or request serial strings while the set of ST-LINK devices is unchanged.
+pub async fn stlink_usb_addresses() -> Result<Vec<(u8, u8, u16)>, String> {
+    let job = tokio::task::spawn_blocking(|| {
+        let mut devices = Vec::new();
+        for device in rusb::devices()?.iter() {
+            if let Ok(desc) = device.device_descriptor()
+                && desc.vendor_id() == 0x0483
+                && STLINK_PRODUCTS.contains(&desc.product_id())
+            {
+                devices.push((device.bus_number(), device.address(), desc.product_id()));
+            }
+        }
+        devices.sort_unstable();
+        Ok::<_, rusb::Error>(devices)
+    });
+    tokio::time::timeout(Duration::from_secs(10), job)
+        .await
+        .map_err(|_| tr!("engine.flash.usb_enumeration_timeout").to_owned())?
+        .map_err(|err| err.to_string())?
+        .map_err(|err| err.to_string())
+}
+
 /// Only reads standard USB descriptors and read-only OS PnP properties.
 /// Never issues a debug-protocol (SWD/JTAG) command or touches target MCU state (§5.1).
 pub async fn enumerate_probes() -> Result<ProbeInventory, String> {

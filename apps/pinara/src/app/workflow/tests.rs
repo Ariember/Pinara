@@ -2671,6 +2671,42 @@ fn w201_audit_items_2_and_4_input_version_fuses_mid_build_overwrite_and_fresh_sh
     );
     assert!(read_invocations(&device_log).is_empty());
 
+    // No project profile and no prior board read. The toolbar must wait for
+    // HOTPLUG and pass the matched script to the OpenOCD spy.
+    let cube = compile_rust_test_shim(
+        &root,
+        "cube",
+        r#"fn main() {
+        assert_eq!(std::env::args().skip(1).collect::<Vec<_>>(),
+            ["-c", "port=SWD", "sn=066EFF5550558786", "mode=HOTPLUG"]);
+        println!("ST-LINK SN  : 066EFF5550558786\nDevice ID   : 0x410\nFlash size  : 64 KBytes");
+    }"#,
+    );
+    vcx.update(|_, cx| {
+        wb.update(cx, |w, _| {
+            use pinara_core::{DeviceBackendToolCandidate, DeviceBackendToolKind, ToolPathSource};
+            w.cmake_project.project_config.device = None;
+            let kind = DeviceBackendToolKind::Stm32CubeProgrammerCli;
+            w.tools_settings
+                .report
+                .as_mut()
+                .unwrap()
+                .device_backend_tools
+                .insert(
+                    kind,
+                    DeviceBackendToolCandidate {
+                        kind,
+                        executable: cube,
+                        source: ToolPathSource::ConfiguredManual,
+                        available: true,
+                        version: None,
+                        auxiliary_dir: None,
+                        error_detail: None,
+                    },
+                );
+            assert!(w.active_target_chip().is_none());
+        })
+    });
     *live_probes.lock().unwrap() = ProbeInventory {
         connected: Vec::new(),
         probes: vec![ProbeSelector {
@@ -2689,6 +2725,7 @@ fn w201_audit_items_2_and_4_input_version_fuses_mid_build_overwrite_and_fresh_sh
     assert!(outcome.succeeded, "{outcome:?}");
     let stlink_calls = read_invocations(&device_log);
     assert_eq!(stlink_calls.len(), 1);
+    assert!(stlink_calls[0].contains("target/stm32f1x.cfg"));
     assert!(
         stlink_calls[0].contains("066EFF5550558786"),
         "{stlink_calls:?}"

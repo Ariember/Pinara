@@ -78,9 +78,13 @@ en = "Flash task exited abnormally: {err}"
 zh = "尚未检测到板卡"
 en = "No board detected"
 
+[stlink_unavailable_hint]
+zh = "无法读取 ST-LINK。请检查驱动或其他调试会话是否占用探针，释放后刷新探针。"
+en = "Cannot read ST-LINK. Check its driver and other debug sessions, then refresh probes once it is available."
+
 [board_hint]
-zh = "选择探针并检测目标芯片。这里只列出实际读到的板卡，切换时会同步选择探针。"
-en = "Select a probe and detect the target. Only observed boards appear here. Choosing one selects its probe."
+zh = "使用 STM32CubeProgrammer 自动读取所选 ST-LINK 的目标。换板后请刷新探针。"
+en = "STM32CubeProgrammer automatically reads the selected ST-LINK target. Refresh probes after changing boards."
 
 [cube_check_ok]
 zh = "已检测到板卡 · {board}"
@@ -279,8 +283,8 @@ zh = "最近记录 · {status} · {profile} · {duration_ms} ms"
 en = "Latest · {status} · {profile} · {duration_ms} ms"
 
 [latest_record_artifact]
-zh = "产物 {artifact_id} · SHA-256 {sha256}"
-en = "Artifact {artifact_id} · SHA-256 {sha256}"
+zh = "上次烧录 · 产物 {artifact_id} · SHA-256 {sha256}"
+en = "Last flash · Artifact {artifact_id} · SHA-256 {sha256}"
 
 [bound_image_suffix]
 zh = " · 写入镜像 {format} ({size})"
