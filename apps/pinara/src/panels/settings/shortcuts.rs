@@ -92,11 +92,10 @@ pub(super) fn entry_control(
         return Kbd::label(entry.keys).into_any_element();
     };
     let customized = wb.settings_ui.config.keybindings.contains_key(id);
-    let assigned = !entry.keys.is_empty();
-    let key_label = if assigned {
-        entry.keys
-    } else {
+    let key_label = if entry.keys.is_empty() {
         tr!("settings.keys.unbound").to_owned()
+    } else {
+        entry.keys
     };
     h_flex()
         .gap_2()
@@ -113,19 +112,14 @@ pub(super) fn entry_control(
             }))
         })
         .child(
-            div()
-                .id("key-record")
-                .cursor_pointer()
-                .on_click(cx.listener(move |wb, _, window, cx| {
-                    wb.record_shortcut(id, entry.label, window, cx)
-                }))
-                .child(Kbd::label(key_label)),
-        )
-        .child(
-            Button::new("key-edit")
+            Button::new("key-record")
                 .ghost()
                 .xsmall()
-                .label(tr!("settings.keys.record"))
+                .cursor_pointer()
+                .debug_selector(|| id.to_owned())
+                .tooltip(tr!("settings.keys.record"))
+                .accessibility_label(format!("{} {key_label}", entry.label))
+                .child(Kbd::label(key_label))
                 .on_click(cx.listener(move |wb, _, window, cx| {
                     wb.record_shortcut(id, entry.label, window, cx)
                 })),

@@ -1,4 +1,4 @@
-record = { zh = "录制", en = "Record" }
+record = { zh = "录制快捷键", en = "Record shortcut" }
 reset = { zh = "恢复", en = "Reset" }
 clear = { zh = "移除绑定", en = "Remove shortcut" }
 cancel = { zh = "取消", en = "Cancel" }

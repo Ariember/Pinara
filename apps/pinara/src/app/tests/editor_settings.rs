@@ -401,6 +401,32 @@ fn editor_shortcuts_follow_input_focus_and_restore_after_palette(cx: &mut TestAp
     let _ = std::fs::remove_dir_all(dir);
 }
 
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn clicking_assigned_and_unassigned_shortcuts_starts_recording(cx: &mut TestAppContext) {
+    let dir = unique_test_dir("shortcut-click");
+    let (workbench, vcx) = editor_window(cx, &dir, None);
+    for cmd in [
+        commands::Command::ToggleBookmark,
+        commands::Command::ClearBookmarks,
+    ] {
+        vcx.update(|window, cx| {
+            workbench.update(cx, |wb, cx| {
+                wb.open_settings_modal(Some(SettingsPage::Shortcuts), window, cx);
+                wb.settings_ui.keys_query = cmd.label().to_owned();
+            });
+            window.draw(cx).clear(cx);
+        });
+        let key = vcx.debug_bounds(cmd.id()).expect("shortcut button");
+        vcx.simulate_click(key.center(), Default::default());
+        vcx.run_until_parked();
+        workbench.read_with(vcx, |wb, _| assert!(wb.settings_ui.recording.is_some()));
+        vcx.simulate_keystrokes("escape");
+        workbench.read_with(vcx, |wb, _| assert!(wb.settings_ui.recording.is_none()));
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[gpui_kit::test]
 fn recording_keeps_editor_safe_blocks_conflicts_and_round_trips(cx: &mut TestAppContext) {
     let dir = unique_test_dir("editor-shortcut-config");
