@@ -93,7 +93,7 @@
         "status_bar.border": "#00000000",
         "warning.background": "#bf8700",
         "warning.foreground": "#ffffff",
-        "overlay": "#0000000d",
+        "overlay": "#00000014",
         "window.border": "#e3e5e8",
         "base.red": "red-600",
         "base.red.light": "red-400",
@@ -240,7 +240,7 @@
       },
       "font.size": 13,
       "mono_font.size": 13,
-      "radius": 6,
+      "radius": 9,
       "radius.lg": 10,
       "shadow": false
     },
@@ -485,7 +485,7 @@
       },
       "font.size": 13,
       "mono_font.size": 13,
-      "radius": 6,
+      "radius": 9,
       "radius.lg": 10,
       "shadow": false
     }

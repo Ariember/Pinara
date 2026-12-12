@@ -171,10 +171,7 @@ impl PinaraWorkbench {
             tr!("workbench.editor_session.files_title")
         };
         let paths = self.recent_paths(folders);
-        let background = cx.theme().popover;
-        let foreground = cx.theme().popover_foreground;
         let accent = cx.theme().accent;
-        let border = cx.theme().border;
         let mut entries = v_flex()
             .id("recent-paths")
             .max_h(px(360.))
@@ -214,19 +211,13 @@ impl PinaraWorkbench {
             }
             entries = entries.child(row);
         }
-        let panel = v_flex()
+        let panel = crate::ui::modal_card(v_flex(), cx)
             .id("recent-panel")
             .role(Role::Dialog)
             .aria_label(title)
             .track_focus(&recent.focus)
             .w(px(640.))
             .max_w_full()
-            .rounded(px(8.))
-            .bg(background)
-            .text_color(foreground)
-            .border_1()
-            .border_color(border)
-            .shadow_lg()
             .occlude()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(

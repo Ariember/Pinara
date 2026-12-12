@@ -12,7 +12,6 @@ use gpui_kit::component::{
     h_flex,
     input::Input,
     menu::{DropdownMenu as _, PopupMenuItem},
-    popover::Popover,
     scroll::ScrollableElement as _,
     v_flex,
 };
@@ -41,9 +40,8 @@ pub fn render_git_branch_picker_popover(
     let busy = wb.git_panel.loading || wb.git_panel.busy_label.is_some();
     let _ = busy;
 
-    Popover::new(id)
+    crate::ui::popover(id, cx)
         .anchor(anchor)
-        .appearance(true)
         .trigger(trigger)
         .content(move |_, window, cx| {
             let v = view.clone();

@@ -82,8 +82,6 @@ pub fn render_git_modal_dialog(
     }
     let modal = wb.git_panel.modal.as_ref()?;
     let theme = cx.theme();
-    let bg = theme.popover;
-    let border_color = theme.border;
     let muted_fg = theme.muted_foreground;
     let danger_fg = theme.danger;
 
@@ -280,15 +278,10 @@ pub fn render_git_modal_dialog(
         ),
     };
 
-    let card = v_flex()
+    let card = crate::ui::modal_card(v_flex(), cx)
         .id("git-modal-card")
         .w(px(420.))
         .max_w(px(460.))
-        .rounded(px(12.))
-        .border_1()
-        .border_color(border_color)
-        .bg(bg)
-        .shadow_lg()
         .p_4()
         .gap_3()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -395,7 +388,7 @@ pub fn render_git_modal_dialog(
             .id("git-modal-backdrop")
             .absolute()
             .inset_0()
-            .bg(theme.background.opacity(0.55))
+            .bg(theme.overlay)
             .flex()
             .items_center()
             .justify_center()

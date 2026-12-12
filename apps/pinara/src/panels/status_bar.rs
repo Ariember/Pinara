@@ -8,7 +8,7 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
     h_flex,
     menu::{DropdownMenu as _, PopupMenuItem},
-    popover::{Popover, PopoverState},
+    popover::PopoverState,
     scroll::ScrollableElement as _,
     status_bar::StatusBar,
     v_flex,
@@ -580,7 +580,7 @@ fn render_encoding_control(
             tr!("panels.status_bar.encoding_tooltip")
         })
         .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, _| {
-            menu = ui::choice_menu(menu);
+            menu = ui::choice_menu(menu).min_w(px(144.));
             if !is_untitled {
                 menu = menu.item(PopupMenuItem::label(tr!(
                     "panels.status_bar.encoding_reopen_title"
@@ -588,16 +588,13 @@ fn render_encoding_control(
                 for &enc in TextEncoding::ALL_SUPPORTED {
                     let v = view.clone();
                     menu = menu.item(
-                        PopupMenuItem::new(tr!(
-                            "panels.status_bar.encoding_reopen_item",
-                            encoding = enc.label()
-                        ))
-                        .checked(current_encoding == Some(enc))
-                        .on_click(move |_, window, cx| {
-                            v.update(cx, |this, cx| {
-                                this.reopen_tab_with_encoding(doc_id, enc, false, window, cx);
-                            });
-                        }),
+                        PopupMenuItem::new(enc.label())
+                            .checked(current_encoding == Some(enc))
+                            .on_click(move |_, window, cx| {
+                                v.update(cx, |this, cx| {
+                                    this.reopen_tab_with_encoding(doc_id, enc, false, window, cx);
+                                });
+                            }),
                     );
                 }
                 menu = menu.separator();
@@ -608,16 +605,13 @@ fn render_encoding_control(
             for &enc in TextEncoding::ALL_SUPPORTED {
                 let v = view.clone();
                 menu = menu.item(
-                    PopupMenuItem::new(tr!(
-                        "panels.status_bar.encoding_convert_item",
-                        encoding = enc.label()
-                    ))
-                    .checked(current_encoding == Some(enc))
-                    .on_click(move |_, _, cx| {
-                        v.update(cx, |this, cx| {
-                            this.convert_tab_encoding(doc_id, enc, cx);
-                        });
-                    }),
+                    PopupMenuItem::new(enc.label())
+                        .checked(current_encoding == Some(enc))
+                        .on_click(move |_, _, cx| {
+                            v.update(cx, |this, cx| {
+                                this.convert_tab_encoding(doc_id, enc, cx);
+                            });
+                        }),
                 );
             }
             menu
@@ -706,21 +700,16 @@ fn render_language_control(
             .label(display)
             .into_any_element();
     };
-    let border_color = cx.theme().border;
     let view = cx.entity();
     let trigger = status_text_button("status-language")
         .label(display)
         .tooltip(tr!("panels.status_bar.language_tooltip"));
 
-    Popover::new("status-language-popover")
+    ui::popover("status-language-popover", cx)
         .anchor(Anchor::BottomLeft)
         .offset(px(5.))
-        .appearance(true)
         .overlay_closable(true)
         .p(px(4.))
-        .rounded(px(10.))
-        .border_1()
-        .border_color(border_color)
         .trigger(trigger)
         .content(move |_, _window, popover_cx| {
             let popover_entity = popover_cx.entity();

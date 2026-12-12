@@ -91,24 +91,16 @@ zh = "选择临时文件保存时的目标编码"
 en = "Select target encoding for saving this untitled file"
 
 [encoding_tooltip]
-zh = "按编码重新加载，或无损转换保存编码"
-en = "Reopen with encoding or convert save encoding losslessly"
+zh = "切换编码会重新读取文件，保存编码在下次保存时生效"
+en = "Reopen the file with a different encoding or choose the encoding for the next save"
 
 [encoding_reopen_title]
-zh = "按指定编码重新加载 (Reopen)"
-en = "Reopen with Encoding"
-
-[encoding_reopen_item]
-zh = "以 {encoding} 重新加载"
-en = "Reopen with {encoding}"
+zh = "切换编码"
+en = "Reopen with"
 
 [encoding_convert_title]
-zh = "转换目标保存编码 (Convert)"
-en = "Save with Encoding (Convert)"
-
-[encoding_convert_item]
-zh = "转换为 {encoding} 保存"
-en = "Save as {encoding}"
+zh = "保存编码"
+en = "Save with"
 
 [indent_spaces_label]
 zh = "空格: {width}"

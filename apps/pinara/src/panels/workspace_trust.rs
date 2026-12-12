@@ -44,7 +44,6 @@ pub fn render_workspace_trust_modal(
 ) -> Option<AnyElement> {
     let modal = wb.workspace_trust_modal.as_ref()?;
     let theme = cx.theme();
-    let bg = theme.popover;
     let border_color = theme.border;
     let muted_fg = theme.muted_foreground;
     let secondary_bg = theme.secondary;
@@ -73,15 +72,10 @@ pub fn render_workspace_trust_modal(
         tr!("panels.trust.action_trust_workspace")
     };
 
-    let card = v_flex()
+    let card = crate::ui::modal_card(v_flex(), cx)
         .id("workspace-trust-modal-card")
         .w(px(480.))
         .max_w(px(540.))
-        .rounded(px(12.))
-        .border_1()
-        .border_color(border_color)
-        .bg(bg)
-        .shadow_lg()
         .p_5()
         .gap_3()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -228,7 +222,7 @@ pub fn render_workspace_trust_modal(
             .id("workspace-trust-modal-backdrop")
             .absolute()
             .inset_0()
-            .bg(theme.background.opacity(0.55))
+            .bg(theme.overlay)
             .flex()
             .items_center()
             .justify_center()

@@ -667,7 +667,6 @@ pub fn render_bookmarks_modal(
     }
 
     let theme = cx.theme();
-    let bg = theme.popover;
     let border_color = theme.border;
     let fg = theme.foreground;
     let muted_fg = theme.muted_foreground;
@@ -763,7 +762,7 @@ pub fn render_bookmarks_modal(
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.32))
+            .bg(theme.overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
@@ -772,15 +771,10 @@ pub fn render_bookmarks_modal(
                 }),
             )
             .child(
-                v_flex()
+                crate::ui::modal_card(v_flex(), cx)
                     .id("pinara-bookmarks-modal-card")
                     .w(px(560.))
                     .max_w(px(640.))
-                    .rounded(px(10.))
-                    .bg(bg)
-                    .border_1()
-                    .border_color(border_color)
-                    .shadow_lg()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                         cx.stop_propagation();
                     })
@@ -856,7 +850,6 @@ pub fn render_selection_history_modal(
     }
 
     let theme = cx.theme();
-    let bg = theme.popover;
     let border_color = theme.border;
     let fg = theme.foreground;
     let danger = theme.danger;
@@ -1015,7 +1008,7 @@ pub fn render_selection_history_modal(
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.32))
+            .bg(theme.overlay)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
@@ -1024,15 +1017,10 @@ pub fn render_selection_history_modal(
                 }),
             )
             .child(
-                v_flex()
+                crate::ui::modal_card(v_flex(), cx)
                     .id("pinara-sel-history-modal-card")
                     .w(px(860.))
                     .max_w(px(960.))
-                    .rounded(px(10.))
-                    .bg(bg)
-                    .border_1()
-                    .border_color(border_color)
-                    .shadow_lg()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                         cx.stop_propagation();
                     })

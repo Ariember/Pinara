@@ -941,8 +941,6 @@ impl PinaraWorkbench {
     pub(crate) fn render_probe_picker_modal(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let modal = self.flash_panel.probes.modal.as_ref()?;
         let theme = cx.theme();
-        let bg = theme.popover;
-        let border_color = theme.border;
         let muted_fg = theme.muted_foreground;
         let accent_bg = theme.accent;
         let secondary_bg = theme.secondary;
@@ -1001,15 +999,10 @@ impl PinaraWorkbench {
             list = list.child(row_btn);
         }
 
-        let card = v_flex()
+        let card = crate::ui::modal_card(v_flex(), cx)
             .id("probe-picker-modal-card")
             .w(px(500.))
             .max_w(px(560.))
-            .rounded(px(12.))
-            .border_1()
-            .border_color(border_color)
-            .bg(bg)
-            .shadow_lg()
             .p_5()
             .gap_3()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -1080,7 +1073,7 @@ impl PinaraWorkbench {
                 .id("probe-picker-modal-backdrop")
                 .absolute()
                 .inset_0()
-                .bg(theme.background.opacity(0.55))
+                .bg(theme.overlay)
                 .flex()
                 .items_center()
                 .justify_center()

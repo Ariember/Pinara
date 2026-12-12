@@ -16,18 +16,18 @@ use gpui_kit::component::{
     input::{Input, InputEvent, InputState},
     kbd::Kbd,
     menu::{DropdownMenu as _, PopupMenuItem},
-    popover::{Popover, PopoverState},
+    popover::PopoverState,
     scroll::ScrollableElement as _,
     switch::Switch,
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    Anchor, AnyElement, App, AppContext as _, BoxShadow, Context, Entity, Focusable as _,
-    FontWeight, Hsla, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ListHorizontalSizingBehavior, MouseButton, ParentElement as _, Rems, ScrollStrategy,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
-    UniformListScrollHandle, Window, black, div, point, px, relative, rems, rgb, uniform_list,
+    Anchor, AnyElement, App, AppContext as _, Context, Entity, Focusable as _, FontWeight, Hsla,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ListHorizontalSizingBehavior, MouseButton,
+    ParentElement as _, Rems, ScrollStrategy, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Subscription, UniformListScrollHandle, Window, div, px, relative, rems, rgb,
+    uniform_list,
 };
 use pinara_core::settings::{
     MAX_TERMINAL_LINE_HEIGHT_PERCENT, MIN_TERMINAL_LINE_HEIGHT_PERCENT,
@@ -60,7 +60,7 @@ const MODAL_HEIGHT: f32 = 630.0;
 const NAV_WIDTH: f32 = 200.0;
 const HEADER_HEIGHT: f32 = 52.0;
 const CARD_RADIUS: f32 = 12.0;
-const INNER_CARD_RADIUS: f32 = CARD_RADIUS - 1.0;
+const INNER_CARD_RADIUS: f32 = ui::MODAL_RADIUS - 1.0;
 const ROW_RADIUS: f32 = 6.0;
 const NAV_ITEM_RADIUS: f32 = 8.0;
 const FONT_PICKER_WIDTH: f32 = 264.0;
@@ -1494,24 +1494,7 @@ pub fn render_settings_modal(
         return None;
     }
 
-    let is_dark = cx.theme().is_dark();
-    let card_bg = cx.theme().background;
-    let card_border = cx.theme().border;
-    let scrim = black().opacity((if is_dark { 0.45 } else { 0.20 }) * progress);
-    let card_shadow = BoxShadow {
-        color: black().opacity((if is_dark { 0.45 } else { 0.16 }) * progress),
-        offset: point(px(0.), px(12.)),
-        blur_radius: px(32.),
-        spread_radius: px(0.),
-        inset: false,
-    };
-    let card_ring_shadow = BoxShadow {
-        color: black().opacity((if is_dark { 0.28 } else { 0.06 }) * progress),
-        offset: point(px(0.), px(2.)),
-        blur_radius: px(6.),
-        spread_radius: px(0.),
-        inset: false,
-    };
+    let scrim = cx.theme().overlay.opacity(progress);
 
     let ui_font_family = cx.theme().font_family.clone();
     let ui_font_weight = FontWeight(wb.settings_ui.config.ui_font_weight as f32);
@@ -1540,7 +1523,7 @@ pub fn render_settings_modal(
                 )
             })
             .child(
-                h_flex()
+                ui::modal_card(h_flex(), cx)
                     .id("settings-modal-card")
                     .w(px(MODAL_WIDTH))
                     .h(px(MODAL_HEIGHT))
@@ -1548,11 +1531,7 @@ pub fn render_settings_modal(
                     .max_h(relative(1.0))
                     .mt(px((1.0 - progress) * 14.0))
                     .opacity(progress)
-                    .rounded(px(CARD_RADIUS))
-                    .bg(card_bg)
-                    .border_1()
-                    .border_color(card_border)
-                    .shadow(vec![card_shadow, card_ring_shadow])
+                    .bg(cx.theme().background)
                     .overflow_hidden()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
                         cx.stop_propagation();
@@ -3533,9 +3512,8 @@ fn render_font_family_row(
         && wb.settings_ui.font_picker_open
         && wb.settings_ui.font_picker_target == target;
 
-    let control = Popover::new(popover_id)
+    let control = ui::popover(popover_id, cx)
         .anchor(Anchor::TopRight)
-        .appearance(true)
         .overlay_closable(true)
         .p(px(6.))
         .open(picker_open)

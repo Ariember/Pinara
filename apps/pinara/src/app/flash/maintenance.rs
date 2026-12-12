@@ -575,7 +575,6 @@ impl PinaraWorkbench {
     ) -> Option<AnyElement> {
         let modal = self.flash_panel.maintenance_modal.as_ref()?;
         let theme = cx.theme();
-        let bg = theme.popover;
         let border_color = theme.border;
         let muted_fg = theme.muted_foreground;
         let secondary_bg = theme.secondary;
@@ -611,15 +610,10 @@ impl PinaraWorkbench {
             )
         });
 
-        let mut card = v_flex()
+        let mut card = crate::ui::modal_card(v_flex(), cx)
             .id("stlink-maint-modal-card")
             .w(px(560.))
             .max_w(px(620.))
-            .rounded(px(12.))
-            .border_1()
-            .border_color(border_color)
-            .bg(bg)
-            .shadow_lg()
             .p_5()
             .gap_3()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -911,7 +905,7 @@ impl PinaraWorkbench {
                 .id("stlink-maint-modal-backdrop")
                 .absolute()
                 .inset_0()
-                .bg(theme.background.opacity(0.55))
+                .bg(theme.overlay)
                 .flex()
                 .items_center()
                 .justify_center()

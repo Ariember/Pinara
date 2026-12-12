@@ -1,5 +1,4 @@
 use gpui_kit::component::{
-    ActiveTheme as _,
     button::{Button, ButtonVariants as _},
     h_flex, v_flex,
 };
@@ -32,12 +31,10 @@ impl PinaraWorkbench {
             return None;
         }
         Some(
-            v_flex()
+            crate::ui::notice_card(v_flex(), cx)
                 .p_2()
                 .gap_2()
                 .text_sm()
-                .bg(cx.theme().popover)
-                .text_color(cx.theme().popover_foreground)
                 .child(tr!("workbench.editor_session.close_failed"))
                 .child(
                     h_flex()

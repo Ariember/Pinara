@@ -3,9 +3,7 @@ use std::path::PathBuf;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _,
     button::{Button, ButtonVariants as _},
-    h_flex,
-    popover::Popover,
-    v_flex,
+    h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -188,7 +186,7 @@ pub fn render_lsp_status_button(
             lsp.status_bar_tooltip()
         ));
     let view = cx.entity();
-    Popover::new("lsp-status-popover")
+    crate::ui::popover("lsp-status-popover", cx)
         .anchor(gpui_kit::Anchor::BottomRight)
         .trigger(button)
         .open(lsp.status_open)

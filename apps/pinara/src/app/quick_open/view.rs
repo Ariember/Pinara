@@ -38,8 +38,6 @@ pub(super) fn render(
         Mode::Languages => tr!("workbench.quick_open.languages_title"),
         Mode::Line => tr!("workbench.quick_open.line_title"),
     };
-    let background = cx.theme().popover;
-    let foreground = cx.theme().popover_foreground;
     let muted = cx.theme().muted_foreground;
     let border = cx.theme().border;
     let accent = cx.theme().accent;
@@ -127,7 +125,7 @@ pub(super) fn render(
             count = state.total_matches
         )
     };
-    let panel = v_flex()
+    let panel = crate::ui::modal_card(v_flex(), cx)
         .id("pinara-quick-open")
         .role(Role::Dialog)
         .aria_label(title)
@@ -135,12 +133,6 @@ pub(super) fn render(
         .max_w_full()
         .max_h_full()
         .overflow_hidden()
-        .rounded(px(8.))
-        .border_1()
-        .border_color(border)
-        .bg(background)
-        .text_color(foreground)
-        .shadow_lg()
         .occlude()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .capture_action(cx.listener(|this, _: &Escape, window, cx| {

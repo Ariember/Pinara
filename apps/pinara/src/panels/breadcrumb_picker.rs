@@ -16,9 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gpui_kit::component::{
-    ActiveTheme as _, Selectable, h_flex,
-    popover::{Popover, PopoverState},
-    scroll::ScrollableElement as _,
+    ActiveTheme as _, Selectable, h_flex, popover::PopoverState, scroll::ScrollableElement as _,
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -489,7 +487,6 @@ pub fn render_status_breadcrumbs(
     let muted_fg = theme.muted_foreground;
     let fg = theme.foreground;
     let accent_bg = theme.accent;
-    let border_color = theme.border;
     let open_ix = wb.breadcrumb_picker.open_segment_ix;
     let view = cx.entity();
 
@@ -527,15 +524,11 @@ pub fn render_status_breadcrumbs(
 
             let view_open = view.clone();
             let view_body = view.clone();
-            let popover = Popover::new(("status-crumb-popover", seg_ix))
+            let popover = ui::popover(("status-crumb-popover", seg_ix), cx)
                 .anchor(Anchor::BottomLeft)
                 .offset(px(5.))
-                .appearance(true)
                 .overlay_closable(true)
                 .p(px(5.))
-                .rounded(px(8.))
-                .border_1()
-                .border_color(border_color)
                 .open(is_open)
                 .on_open_change(move |next_open, window, cx| {
                     let open_now = *next_open;

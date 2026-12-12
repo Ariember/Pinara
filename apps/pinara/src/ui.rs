@@ -6,13 +6,13 @@ pub mod palette;
 use gpui_kit::base::{ReduceMotionPreference, TypographyTokens, set_reduce_motion_preference};
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Side, Theme, ThemeMode, ThemeRegistry, button::Button, h_flex,
-    menu::PopupMenu, v_flex,
+    menu::PopupMenu, popover::Popover, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Div, FontWeight, Hsla, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, Pixels, Refineable as _, Rems, RenderOnce, SharedString, StyleRefinement,
-    Styled, Window, div, px, rems, rgb,
+    AnyElement, App, BoxShadow, Div, FontWeight, Hsla, InteractiveElement as _, IntoElement,
+    MouseButton, ParentElement as _, Pixels, Refineable as _, Rems, RenderOnce, SharedString,
+    StyleRefinement, Styled, Window, black, div, px, rems, rgb,
 };
 
 use crate::icons::PinaraIcon;
@@ -26,9 +26,46 @@ pub const ICON_BTN_COMPACT: f32 = 23.0;
 /// 标签页关闭按钮等紧凑图标按钮尺寸（图标 `15px`）。
 pub const ICON_BTN_TINY: f32 = 20.0;
 
+pub const MODAL_RADIUS: f32 = 16.;
+
+/// 用随主题变化的细边界区分相邻表面，投影只在下缘留一点层次。
+fn floating_surface<T: Styled>(surface: T, radius: Pixels, cx: &App) -> T {
+    let theme = cx.theme();
+    let edge = theme
+        .popover_foreground
+        .opacity(if theme.is_dark() { 0.14 } else { 0.11 });
+    let shadow = BoxShadow::new(px(0.), px(2.), black().opacity(0.055))
+        .blur_radius(px(4.))
+        .spread_radius(px(-1.));
+    surface
+        .rounded(radius)
+        .border_1()
+        .border_color(edge)
+        .bg(theme.popover)
+        .text_color(theme.popover_foreground)
+        .shadow(vec![shadow])
+}
+
+pub fn modal_card(card: Div, cx: &App) -> Div {
+    floating_surface(card, px(MODAL_RADIUS), cx)
+}
+
+pub fn notice_card(card: Div, cx: &App) -> Div {
+    floating_surface(card, cx.theme().radius_lg, cx)
+}
+
+pub fn popover(id: impl Into<gpui_kit::ElementId>, cx: &App) -> Popover {
+    // 关闭默认的外圈和投影，保留组件原有的内容间距。
+    floating_surface(
+        Popover::new(id).appearance(false).p_3(),
+        cx.theme().radius_lg,
+        cx,
+    )
+}
+
 /// 下拉选择器统一沿用普通按钮的细边框和展开底色。
 pub fn select_button(id: impl Into<gpui_kit::ElementId>) -> Button {
-    Button::new(id).rounded(px(6.)).dropdown_caret(true)
+    Button::new(id).rounded(px(7.)).dropdown_caret(true)
 }
 
 /// 勾选放在右侧，避免选中时替换选项图标或挤动左侧文字。
@@ -684,17 +721,12 @@ pub fn banner(
         BannerTone::Warning => theme.warning,
         BannerTone::Danger => theme.danger,
     };
-    h_flex()
+    notice_card(h_flex(), cx)
         .w(px(400.))
         .items_start()
         .gap_2()
         .flex_shrink_0()
         .p_3()
-        .rounded(px(8.))
-        .bg(theme.popover)
-        .border_1()
-        .border_color(theme.border)
-        .shadow_lg()
         // 吞掉点击，避免穿透到下层编辑区。
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
