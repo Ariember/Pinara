@@ -20,10 +20,10 @@
 | --- | --- |
 | Cortex-M4 最小 C 工程 | 离线交叉编译、生成 ELF 与编译数据库、GDB 加载符号 |
 | STM32F103 最小 C 工程 | 中容量 MCU，Device ID `0x410`，64 KiB Flash、20 KiB SRAM。ST-LINK/V2 固件 V2J46S7，SWD 实际协商为 950 kHz。已验证 OpenOCD 桌面烧录、校验和复位，以及 GDB 启动、附加、断点、步进、停点查看和两种断开策略。[烧录](archive/f02-verification.md) · [调试会话](archive/d02-verification.md) · [步进](archive/d03-verification.md) · [停点查看](archive/d04-verification.md) |
-| F103 混合工具链 | CubeMX 风格 Makefile、Keil UV4 的 AC5、AC6 和自定义分散加载目标。逐项结果和命令见[联调记录](validation/v02-system.md)。 |
-| F103 工程与 clangd | 基于真实编译数据库验证 Cortex-M3 宏、未保存编辑的诊断与清除、头文件跳转。[L-03](validation/l03-verification.md) |
-| Windows 串口 | 已接入工作台收发、记录与重连。独立 ST-LINK/V2 无虚拟串口，本机记录中未枚举到 COM 口。硬件链路未验证。[S-01](validation/s01-verification.md) · [S-02](validation/s02-serial-log.md) |
-| Windows x64 便携包 | 提交 `df0a816f7ce3` 的 Release ZIP 已在开发机校验、解压运行。空工作台 20 次正常启停，启动 P95 为 590.11 ms，1 次空闲采样的主进程 Private Bytes 为 86.08 MiB。[打包记录](archive/v1-01-verification.md) · [采样条件](validation/v2-01-verification.md) |
+| F103 混合工具链 | CubeMX 风格 Makefile、Keil UV4 的 AC5、AC6 和自定义分散加载目标。逐项结果和命令见[联调记录](archive/v02-system.md)。 |
+| F103 工程与 clangd | 基于真实编译数据库验证 Cortex-M3 宏、未保存编辑的诊断与清除、头文件跳转。[L-03](archive/l03-verification.md) |
+| Windows 串口 | 已接入工作台收发、记录与重连。独立 ST-LINK/V2 无虚拟串口，本机记录中未枚举到 COM 口。硬件链路未验证。[S-01](archive/s01-verification.md) · [S-02](archive/s02-serial-log.md) |
+| Windows x64 便携包 | 提交 `df0a816f7ce3` 的 Release ZIP 已在开发机校验、解压运行。空工作台 20 次正常启停，启动 P95 为 590.11 ms，1 次空闲采样的主进程 Private Bytes 为 86.08 MiB。[打包记录](archive/v1-01-verification.md) · [采样条件](archive/v2-01-verification.md) |
 
 ### STM32 探针选择与调试验收
 
@@ -33,4 +33,4 @@ F103 中容量、F4、G4 和 H7 主核配 ST-LINK 或 CMSIS-DAP 的八组配置�
 
 同一块可覆盖的 F103 测试板换用 CMSIS-DAP 后，设置 `$env:PINARA_TEST_F103_PROFILE = 'stm32f103_md_cmsis_dap'`，运行 `cargo test --locked -p pinara d02_workbench_launch_attach_and_stop -- --ignored --nocapture` 可复用工作台真板验收。默认配置使用 ST-LINK。
 
-真实 CubeMX/HAL 工程、USB-UART 和 USB 探针拔插等剩余验收统一见[开发待办](README.md)。
+真实 CubeMX/HAL 工程、USB-UART 和 USB 探针拔插等剩余验收统一见[开发待办](README.md)。历次方案、验收命令和实测数据见[归档索引](archive/README.md)。

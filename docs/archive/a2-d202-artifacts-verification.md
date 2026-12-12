@@ -1,6 +1,6 @@
 # v0.2 / A2-01、A2-02 与 D2-02（产物层、五类真样本集成与集中审查九项修复）验证与交付报告
 
-- **任务 ID**：`A2-01`、`A2-02`、`D2-02`（产物层、五类真实编译器产物对账、含中文与空格路径 GDB/MI3 兼容加固及 Codex 集中审查 9 项修复；对应 `docs/Pinara_Development_Plan_v0.2.md` §4.2、§5.2）
+- **任务 ID**：`A2-01`、`A2-02`、`D2-02`（产物层、五类真实编译器产物对账、含中文与空格路径 GDB/MI3 兼容加固及 Codex 集中审查 9 项修复；对应 `docs/archive/Pinara_Development_Plan_v0.2.md` §4.2、§5.2）
 - **验证日期**：2026-12-12
 - **验证平台**：Windows 11 x64 MSVC（独立工作树 `v02/artifacts`，`UV4.exe 5.43.1.0`，`ARMCC V5.06 update 7 (build 960)` / `armlink 5.06.0.97`，`Arm Compiler for Embedded V6.24` / `armlink 6.24.0.21`，`arm-none-eabi-gcc 15.3.1`，`mingw32-make 4.4.1`，`arm-none-eabi-gdb 16.3.90` MI3，`xPack OpenOCD 0.12.0-7`，`gpui-kit = "=0.13.0"`）
 - **硬件验证状态**：**硬件链路未验证**（按规范与主控调度要求仅执行本机离线编译、生产 `ArtifactStore`/`elf_size` 对账、GPUI 工作台联动、真实 `arm-none-eabi-gdb --interpreter=mi3` 与真实 `openocd.exe` 离线 Tcl 脚本核验，未接触开发板、USB 探针或任何 `TOOLS.INI`/许可证串）

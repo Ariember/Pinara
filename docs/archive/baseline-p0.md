@@ -2,7 +2,7 @@
 
 > 记录日期：2026-12-09（桌面烧录实测更新于 2026-12-11）
 >
-> 状态：P0 编辑器、工作区、进程管理和离线交叉编译已实测。STM32F103 + ST-LINK/V2 已验证桌面烧录、启动调试、附加并暂停、停止策略、源码断点与步进。STM32F103 示例已通过本机 clangd 联调，串口硬件收发仍待验证。见 [L-03 语言服务记录](../validation/l03-verification.md)、[F-02 烧录记录](f02-verification.md)、[D-02 调试会话记录](d02-verification.md) 和 [D-03 断点与步进记录](d03-verification.md)。
+> 状态：P0 编辑器、工作区、进程管理和离线交叉编译已实测。STM32F103 + ST-LINK/V2 已验证桌面烧录、启动调试、附加并暂停、停止策略、源码断点与步进。STM32F103 示例已通过本机 clangd 联调，串口硬件收发仍待验证。见 [L-03 语言服务记录](l03-verification.md)、[F-02 烧录记录](f02-verification.md)、[D-02 调试会话记录](d02-verification.md) 和 [D-03 断点与步进记录](d03-verification.md)。
 > 规则：任何外部工具或核心依赖升级均须独立验证并更新本文件与 `Cargo.lock`，不得隐式追随主干分支。
 
 ## 1. 主机与操作系统环境
@@ -95,9 +95,9 @@
 | STM32F103 真机 OpenOCD 烧录校验（2026-12-10） | **通过（CLI 链路）** | `openocd -f interface/stlink.cfg -c "transport select swd" -f target/stm32f1x.cfg -c "program .../pinara_f103_minimal.elf verify reset exit"` 耗时 `655 ms`，`Verified OK`，复位后成功启动运行（Pinara 内置 `flash` 模块尚未实现） |
 | STM32F103 真机 Arm GDB MI3 源码断点与变量查看（2026-12-10） | **通过（CLI 链路）** | `arm-none-eabi-gdb 16.3.90 --interpreter=mi3` 联机 OpenOCD GDB Server：`monitor reset halt` 复位至 `0x08000048`（MSP `0x20005000`）；硬件断点精准命中 `main`（`main.c:23`）与 `pinara_accumulate`（`main.c:18`）；实测 `.data` 魔数 `g_boot_magic = 0x50494E41`、`.bss` 清零、2 级调用栈、`next` 单步后局部变量 `next_val = 3` 及二次命中 `g_tick_count = 2, g_last_sum = 3`（Pinara 内置 `debug` 模块尚未实现） |
 | D-04 工作台停点查看（2026-12-11） | **通过（STM32F103 + ST-LINK/V2）** | 两级栈帧切换、参数与局部变量、表达式作用域、PC 与栈顶地址比对、运行与断开后清除停点数据。见 [D-04 真板记录](d04-verification.md) |
-| D-05 源码变化、重建与断线（2026-12-11） | **真板故障注入通过，USB 物理拔插待验** | 编辑与外部修改触发提示。重建后旧会话仍解析原符号，GDB 异常退出后清除停点数据、释放探针，重新附加使用新符号。见 [D-05 验证记录](../validation/d05-verification.md) |
+| D-05 源码变化、重建与断线（2026-12-11） | **真板故障注入通过，USB 物理拔插待验** | 编辑与外部修改触发提示。重建后旧会话仍解析原符号，GDB 异常退出后清除停点数据、释放探针，重新附加使用新符号。见 [D-05 验证记录](d05-verification.md) |
 | 串口收发验证 | **硬件链路未验证** | 当前仅接入无 VCP 的独立 ST-LINK/V2，未连接 USB-UART 串口设备 |
-| `clangd` 读取 `compile_commands.json` 跳转/诊断 | **通过（STM32F103 最小示例）** | 通过 Pinara 的 `LspService` 确认 Cortex-M3 宏、未保存编辑的诊断与清除，以及跳转到磁盘上的 `stdint.h`。真实 CubeMX/HAL 工程待验。见 [L-03](../validation/l03-verification.md) |
+| `clangd` 读取 `compile_commands.json` 跳转/诊断 | **通过（STM32F103 最小示例）** | 通过 Pinara 的 `LspService` 确认 Cortex-M3 宏、未保存编辑的诊断与清除，以及跳转到磁盘上的 `stdint.h`。真实 CubeMX/HAL 工程待验。见 [L-03](l03-verification.md) |
 
 ## 6. 已知问题与工程发现
 

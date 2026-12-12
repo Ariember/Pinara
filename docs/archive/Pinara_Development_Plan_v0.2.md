@@ -3,7 +3,7 @@
 > 文档日期：2026-12-12  
 > 项目名称：Pinara  
 > 面向对象：项目负责人、Rust 开发者、AI 编程代理（Codex / Antigravity）  
-> 前置基线：[开发待办](README.md) · [技术基线](baseline.md) · [原始开发方案 v0.1](archive/Pinara_Development_Plan_v0.1.md)  
+> 前置基线：[开发待办](../README.md) · [技术基线](../baseline.md) · [原始开发方案 v0.1](Pinara_Development_Plan_v0.1.md)<br>
 > 平台与范围：Windows x64 MSVC 优先；面向 STM32 Cortex-M 日常主力开发（兼顾已接入的 ESP-IDF），覆盖 `CubeMX (CMake / Makefile + Arm GCC)` 与 `传统 Keil (.uvprojx + AC5 / AC6)` 双工程形态，以及 `ST-LINK` 与 `CMSIS-DAP (DAPLink)` 双探针随插随用。
 
 ---
@@ -29,7 +29,7 @@ Pinara 已在 v0.1 阶段跑通原生 GPUI 编辑器、文档编码无损原子�
 
 ### 0.2 严守的仓库架构边界
 
-所有新增能力继续严格遵守 [AGENTS.md](../AGENTS.md) 规范：
+所有新增能力继续严格遵守 [AGENTS.md](../../AGENTS.md) 规范：
 
 - **包边界不变**：`apps/pinara`（GPUI 视图与交互，零阻塞 I/O、不直接起进程）→ `crates/pinara-engine`（异步 I/O、`ProcessRunner` 进程组、工具收编、构建适配、LSP、USB 探针枚举、烧录与 GDB/MI3 引擎）→ `crates/pinara-core`（纯领域模型、协议与文件格式解析、双语 `locales/`，不依赖 GPUI、进程或 USB/串口库）；`crates/pinara-markdown` 保持独立渲染职责。
 - **编译事实唯一来源**：`CMakeLists.txt`、`Makefile`、`.uvprojx` 各自保有其源文件、宏、包含目录与链接脚本的权威所有权；`.pinara/project.toml` 只存工作流引用与目标绑定，绝不复制第二份编译清单。
@@ -403,7 +403,7 @@ flowchart LR
 | **F2-01** | 三层设备模型拆分与纯 USB 探针枚举 | Codex | `crates/pinara-core/src/flash.rs`<br/>`crates/pinara-engine/src/flash/usb_probes.rs` | T2-02 | 拆分 `TargetChipSpec` 与 `ProbeSelector`；保留 `raw_serial` 原始大小写（修 DAPLink 序列号大写 Bug）；实现纯 Windows USB VID/PID/接口只读枚举与复合设备去重，将侵入式 `build_openocd_probe_plan` 彻底移出列表刷新。**验收**：单测覆盖大小写混合序列号与复合 USB 去重；刷新探针时不触碰运行中的开发板。 |
 | **F2-02** | `ST-LINK` 与 `CMSIS-DAP` 双探针自动路由与工程 UI | Codex + Antigravity | `crates/pinara-engine/src/flash/openocd.rs`<br/>`apps/pinara/src/app/flash.rs`<br/>`apps/pinara/src/panels/cmake_project.rs` | B2-01<br/>F2-01 | OpenOCD 自动携带绑定的 `-s <scripts_dir>`，按当前选中探针动态拼装 `stlink.cfg` / `cmsis-dap.cfg` + 芯片家族 `stm32*.cfg`；单探针自动使用、多探针按序列号记忆/弹窗选择；侧栏升级为通用「嵌入式工程与目标」面板（兼容 CMake / Makefile / Keil Target 选择）。**验收**：同一块 STM32 板先后插 ST-LINK 与 DAPLink，无需改工程配置即可完成烧录与校验。 |
 | **D2-01** | 解除 F103 源码调试锁死与家族参数化策略 | Codex | `crates/pinara-engine/src/debug/session.rs`<br/>`apps/pinara/src/app/debug.rs` | F2-02 | 移除 UI 与引擎两处 `profile_id == STM32F103_MD_STLINK` 硬编码拦截；将 `work-area-backup` 与 `gdb-detach` 钩子改为按 `TargetChipSpec` 家族参数化注入；对 `Experimental` 组合在 UI 明示验证等级。**验收**：原有 F103 + ST-LINK 回归全过，同时真板跑通 DAPLink（及开发者手头主力 F1/F4 板）的启动、断点、单步、附加与断开。 |
-| **D2-02** | Keil AC5 / AC6 `.axf` 烧录与 GDB/MI3 调试适配 | Codex | `crates/pinara-core/src/artifact.rs`<br/>`crates/pinara-engine/src/debug/` | B2-03<br/>D2-01 | `inspect_elf_debug_sections` 增加 DWARF 版本（2/3/4/5）与压缩调试段检测；实测并打通 AC6（DWARF-4）与 AC5（DWARF-3）真实 `.axf` 的烧录校验与 `arm-none-eabi-gdb` 符号加载、源码断点、栈帧与局部变量查看（处理 `.sct` 多段告警边界）。**验收**：四份基准样本（GCC / AC6 / AC5 / 自定义 `.sct`）离线与真板验证报告归档至 `docs/validation/`。 |
+| **D2-02** | Keil AC5 / AC6 `.axf` 烧录与 GDB/MI3 调试适配 | Codex | `crates/pinara-core/src/artifact.rs`<br/>`crates/pinara-engine/src/debug/` | B2-03<br/>D2-01 | `inspect_elf_debug_sections` 增加 DWARF 版本（2/3/4/5）与压缩调试段检测；实测并打通 AC6（DWARF-4）与 AC5（DWARF-3）真实 `.axf` 的烧录校验与 `arm-none-eabi-gdb` 符号加载、源码断点、栈帧与局部变量查看（处理 `.sct` 多段告警边界）。**验收**：四份基准样本（GCC / AC6 / AC5 / 自定义 `.sct`）离线与真板验证报告归档至 `docs/archive/`。 |
 
 ### 6.3 P1 阶段任务细化表（核心目标：追平并超越 Keil 日常编码、空间分析与外设调试体验）
 

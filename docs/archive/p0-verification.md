@@ -13,7 +13,7 @@
 - 开发文档与规范：
   - `docs/Pinara_Development_Plan_v0.1.md`（从下载目录迁入项目）
   - `docs/baseline.md`（冻结环境、工具链、依赖与验证状态）
-  - `docs/validation/p0-verification.md`（本验证报告）
+  - `docs/archive/p0-verification.md`（本验证报告）
   - `AGENTS.md`、`README.md`、`.gitignore`、`rust-toolchain.toml`、`Cargo.toml`、`Cargo.lock`
 - 三包工作区：
   - `crates/pinara-core`：`document.rs`（UTF-8/BOM/CRLF/LF/Mixed 编解码、防乱序保存版本与脏状态）、`task.rs`（`ProcessRequest`、`ProcessResult`、`OutputLimits`、`TimeoutPolicy`）、`error.rs`（`PinaraError`）

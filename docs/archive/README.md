@@ -11,3 +11,19 @@
 | 烧录 | [F-01 设备配置与探针互斥](f01-verification.md) · [F-02 工作台烧录与校验](f02-verification.md) |
 | 源码调试 | [D-01 MI3 解析](d01-verification.md) · [D-02 启动、附加与停止](d02-verification.md) · [D-03 断点与步进](d03-verification.md) · [D-04 栈帧、变量与寄存器](d04-verification.md) |
 | 便携包 | [V1-01 Windows x64 便携包打包与核验](v1-01-verification.md) |
+
+## 混合工具链与联调
+
+[开发方案 v0.2](Pinara_Development_Plan_v0.2.md) 保留架构、任务分工和验收矩阵。各模块的测试环境不同，合并后的实测范围以[系统联调记录](v02-system.md)为准。
+
+| 范围 | 记录 |
+| --- | --- |
+| 工程与工具链 | [集成进度、工程切换与本机验收命令](v02-integration.md) · [L-03 语言服务](l03-verification.md) |
+| 固件与产物 | [F103 参考固件](v02-reference-firmware.md) · [A2 / D2-02 产物与 MI](a2-d202-artifacts-verification.md) |
+| 设备与调试 | [设备后端](v02-devices.md) · [调试检查器](v02-debug-inspection.md) · [D-05 断线与重建](d05-verification.md) |
+| 串口 | [S-01 会话](s01-verification.md) · [S-02 日志](s02-serial-log.md) |
+| 发布性能 | [V2-01 测量条件](v2-01-verification.md) · [原始数据](v2-01-df0a816.json) |
+
+## 常用参考
+
+[技术基线](../baseline.md) · [编辑器与基础设置](../editor-and-settings.md) · [代码来源与发布许可](../licensing.md)

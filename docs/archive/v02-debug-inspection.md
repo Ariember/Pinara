@@ -2,8 +2,8 @@
 
 > 以下记录对应模块开发时的环境与提交。合并后的工具链、板上结果和未验证项见[联调记录](v02-system.md)。
 
-> - 对应章节：`docs/Pinara_Development_Plan_v0.2.md` §5.3、§6.3（`D2-03` / `D2-04`）、§6.4（`D2-05`）、§7.1（红线 #7、#10）
-> - 对照基准：`docs/validation/v02-reference-firmware.md` §6、§7
+> - 对应章节：`docs/archive/Pinara_Development_Plan_v0.2.md` §5.3、§6.3（`D2-03` / `D2-04`）、§6.4（`D2-05`）、§7.1（红线 #7、#10）
+> - 对照基准：`docs/archive/v02-reference-firmware.md` §6、§7
 > - 验证日期：2026-12-12
 > - 验证平台：Windows 11 专业版 x64 MSVC（build 26200），独立工作树 `v02/inspect`
 > - 硬件组合：**已真板验证** — `STM32F103` 中容量板（64 KiB Flash `0x08000000` / 20 KiB SRAM `0x20000000`，SWD `DPIDR = 0x1ba01477`，实测供电 `3.212 V`）+ `ST-LINK/V2`（`VID:PID 0483:3748`，固件 `V2J46S7`，SWD 协商速率 `950 kHz`）

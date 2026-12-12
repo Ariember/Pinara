@@ -84,4 +84,4 @@ Get-Process openocd,arm-none-eabi-gdb,STM32_Programmer_CLI,pyocd -ErrorAction Si
 
 - **硬件链路未验证**的组合包括同板物理换插 CMSIS-DAP、其他 MCU、pyOCD 配合 DFP 下载、外部存储器加载器和 USB-UART 30 分钟收发。本轮未执行整片擦除、解除读保护或修改驱动。
 - 仓库示例覆盖真实编译器和调试器。完整 CubeMX HAL 工程的无全局 PATH 验收、在 CubeMX 界面新开 UART/TIM 后生成、真实桌面 F8 跳转和慢速 Keil 工程的派生 Ninja 板上对照仍需单独验收。
-- [v0.2 方案第 7 节](../Pinara_Development_Plan_v0.2.md)中的双探针发布条件尚未全部满足。
+- [v0.2 方案第 7 节](Pinara_Development_Plan_v0.2.md)中的双探针发布条件尚未全部满足。

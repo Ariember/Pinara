@@ -34,7 +34,7 @@
 | 元数据隐私与路径隔离检查 | `pwsh` | **通过** | `VERSION.json` 与 `PORTABLE_NOTES.md` 不含开发机探针序列号、不含本机绝对路径、不含悬空相对链接 |
 | 主分支完整 Release 构建和打包 | Windows x64 MSVC | **通过** | `pinara-0.1.0-alpha.0-df0a816f7ce3-windows-x64-portable.zip` 为 20,542,488 字节。解压后的 `pinara.exe` 为 84,841,984 字节，和本次构建产物的 SHA-256 一致。 |
 
-正式 ZIP 的 SHA-256 为 `e5a8463dd120fea64e3e2908985c1f5c3e55db5655620460256154906419b7f1`。包内 `VERSION.json` 记载的提交号为 `df0a816f7ce3`，工作树干净。空工作台启停实测见 [V2-01](../validation/v2-01-verification.md)。
+正式 ZIP 的 SHA-256 为 `e5a8463dd120fea64e3e2908985c1f5c3e55db5655620460256154906419b7f1`。包内 `VERSION.json` 记载的提交号为 `df0a816f7ce3`，工作树干净。空工作台启停实测见 [V2-01](v2-01-verification.md)。
 
 ### 复现命令
 

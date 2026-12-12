@@ -16,7 +16,7 @@
 //! cargo test --locked -p pinara v02_board_ -- --ignored --nocapture --test-threads=1
 //! ```
 //!
-//! Design invariants (`AGENTS.md` & `docs/Pinara_Development_Plan_v0.2.md` §5.2, §5.4, §7):
+//! Design invariants (`AGENTS.md` & `docs/archive/Pinara_Development_Plan_v0.2.md` §5.2, §5.4, §7):
 //! - Operates strictly on isolated temporary copies of `fixtures/projects/*` (`unique_test_dir`);
 //! - Drives builds, flashing, and debug launches **exclusively** through Pinara's real top-bar UI
 //!   buttons (`btn-toolbar-flash-run` / `btn-toolbar-debug-run` / `btn-toolbar-build`), never
