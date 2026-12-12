@@ -113,6 +113,10 @@ define_pinara_icons! {
 
     // 构建、嵌入式与工具链操作
     Play => "play.svg",
+    Pause => "pause.svg",
+    StepOver => "step-over.svg",
+    StepInto => "step-into.svg",
+    StepOut => "step-out.svg",
     Rebuild => "rebuild.svg",
     Stop => "stop.svg",
     Build => "build.svg",

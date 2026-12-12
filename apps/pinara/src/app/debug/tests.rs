@@ -414,6 +414,20 @@ fn f9_toggles_source_intent_without_a_session(cx: &mut TestAppContext) {
     vcx.update(|_, cx| {
         wb.update(cx, |w, cx| w.open_results_tab(ResultsTab::Debug, cx));
     });
+    for (width, selector, line) in [
+        (720., "debug-bp-source-0", 1),
+        (1440., "debug-bp-source-1", 2),
+    ] {
+        vcx.simulate_resize(gpui_kit::size(px(width), px(900.)));
+        click(vcx, selector);
+        wb.read_with(vcx, |w, cx| {
+            assert_eq!(
+                w.active_tab().unwrap().editor.cursor_position(cx).line + 1,
+                line
+            );
+            assert_eq!(w.debug_panel.breakpoints.len(), 2);
+        });
+    }
     click(vcx, "debug-bp-enable-0");
     wb.read_with(vcx, |w, _| {
         let bp = &w.debug_panel.breakpoints[0];

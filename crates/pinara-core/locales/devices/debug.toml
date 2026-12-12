@@ -126,6 +126,26 @@ en = "Current stop has no source location · {reason}"
 zh = "详情"
 en = "Details"
 
+[session]
+zh = "调试会话"
+en = "Debug Session"
+
+[stop_breakpoint]
+zh = "命中断点"
+en = "Breakpoint hit"
+
+[stop_step]
+zh = "单步完成"
+en = "Step complete"
+
+[stop_return]
+zh = "函数已返回"
+en = "Function returned"
+
+[breakpoints_empty]
+zh = "暂无断点，点击编辑器行号旁的空白处或按 F9 添加"
+en = "No breakpoints. Click the editor gutter or press F9 to add one."
+
 [breakpoints]
 zh = "断点 ({count})"
 en = "Breakpoints ({count})"

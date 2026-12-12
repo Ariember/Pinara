@@ -468,7 +468,7 @@ pub fn render_results_panel(
         ResultsTab::References => render_references_panel_body(wb, window, cx),
         ResultsTab::GitHistory => render_git_log_view(wb, window, cx),
         ResultsTab::Flash => wb.render_flash_panel(cx),
-        ResultsTab::Debug => wb.render_debug_panel(cx),
+        ResultsTab::Debug => wb.render_debug_panel(window, cx),
         ResultsTab::Serial => wb.render_serial_panel(window, cx),
     };
     v_flex()

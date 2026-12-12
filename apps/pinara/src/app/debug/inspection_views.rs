@@ -1,5 +1,3 @@
-use gpui_kit::StatefulInteractiveElement as _;
-use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{

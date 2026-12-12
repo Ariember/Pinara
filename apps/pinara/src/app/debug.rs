@@ -1,7 +1,8 @@
 use crate::editor::DebugMarker;
-use gpui_kit::InteractiveElement as _;
 use gpui_kit::base::Disableable as _;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -12,6 +13,7 @@ use gpui_kit::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement as _, Styled as _, Task, Window,
     div, px,
 };
+use gpui_kit::{InteractiveElement as _, StatefulInteractiveElement as _, relative, rems};
 use pinara_core::{
     BuildArtifact, ColumnUnit, DebugUnavailableReason, DocumentId, FilePathKey,
     SerialDeviceConflictTarget, TaskId, ToolKind, WorkflowRunId, format_memory_bytes, tr,
@@ -434,6 +436,14 @@ impl PinaraWorkbench {
         true
     }
 
+    fn can_navigate_debug_source(&self, loc: &SourceLine) -> bool {
+        self.is_path_in_workspace(&loc.path)
+            && !loc
+                .path
+                .components()
+                .any(|part| matches!(part, std::path::Component::ParentDir))
+    }
+
     fn navigate_debug_source(
         &mut self,
         source: Option<SourceLine>,
@@ -442,11 +452,7 @@ impl PinaraWorkbench {
     ) {
         self.debug_panel.navigate_on_open = None;
         if let Some(loc) = source
-            && self.is_path_in_workspace(&loc.path)
-            && !loc
-                .path
-                .components()
-                .any(|part| matches!(part, std::path::Component::ParentDir))
+            && self.can_navigate_debug_source(&loc)
         {
             let id = self.tab_strip.find_by_path(&loc.path);
             let path = loc.path.clone();
@@ -1394,14 +1400,16 @@ impl PinaraWorkbench {
     }
 
     #[inline(never)]
-    pub(crate) fn render_debug_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_debug_panel(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         if self.cmake_project.project_config.build.is_esp_idf() {
             return self.render_esp_debug_panel(cx);
         }
         let panel = &self.debug_panel;
         let active = panel.task.is_some();
         let muted = cx.theme().muted_foreground;
-        let mut row = h_flex().flex_shrink_0().flex_wrap().gap_1p5();
+        let wide = window.viewport_size().width >= window.rem_size() * 50.;
+        let mut row = h_flex().flex_shrink_0().flex_wrap().gap_1();
+        let mut disconnect = h_flex().flex_shrink_0().flex_wrap().gap_2();
         let mut context = h_flex().flex_shrink_0().flex_wrap().gap_2().text_xs();
         let mut details = v_flex().flex_shrink_0().gap_1().text_xs().text_color(muted);
         let mut has_details = panel.snapshot.is_some();
@@ -1412,30 +1420,35 @@ impl PinaraWorkbench {
                 .snapshot
                 .as_deref()
                 .and_then(|artifact| self.debug_source_notice(artifact));
-            for (id, label, action) in [
+            for (id, label, icon, action) in [
                 (
                     "debug-continue",
                     tr!("devices.debug.action_continue"),
+                    PinaraIcon::Play,
                     RunAction::Continue,
                 ),
                 (
                     "debug-interrupt",
                     tr!("devices.debug.action_interrupt"),
+                    PinaraIcon::Pause,
                     RunAction::Interrupt,
                 ),
                 (
                     "debug-next",
                     tr!("devices.debug.action_next"),
+                    PinaraIcon::StepOver,
                     RunAction::Next,
                 ),
                 (
                     "debug-step",
                     tr!("devices.debug.action_step"),
+                    PinaraIcon::StepInto,
                     RunAction::Step,
                 ),
                 (
                     "debug-finish",
                     tr!("devices.debug.action_finish"),
+                    PinaraIcon::StepOut,
                     RunAction::Finish,
                 ),
             ] {
@@ -1444,9 +1457,17 @@ impl PinaraWorkbench {
                 } else {
                     panel.halted()
                 };
+                if action == RunAction::Next {
+                    row = row.child(ui::vdivider(cx));
+                }
+                let button = Button::new(id).small().icon(icon.sized(15.));
+                let button = match action {
+                    RunAction::Continue | RunAction::Interrupt if available => button.primary(),
+                    RunAction::Continue | RunAction::Interrupt => button,
+                    _ => button.ghost(),
+                };
                 row = row.child(
-                    Button::new(id)
-                        .small()
+                    button
                         .label(label)
                         .disabled(!available || panel.pending || panel.stop.is_none())
                         .on_click(cx.listener(move |wb, _, _, cx| {
@@ -1467,9 +1488,10 @@ impl PinaraWorkbench {
                     StopPolicy::KeepHalted,
                 ),
             ] {
-                row = row.child(
+                disconnect = disconnect.child(
                     Button::new(id)
                         .small()
+                        .icon(PinaraIcon::Stop.sized(13.))
                         .label(label)
                         .disabled(
                             panel.stop.is_none() || panel.state == Some(DebugState::Disconnected),
@@ -1612,6 +1634,7 @@ impl PinaraWorkbench {
                 Button::new("debug-launch")
                     .primary()
                     .small()
+                    .icon(PinaraIcon::Play.sized(14.))
                     .label(tr!("devices.debug.action_launch_debug"))
                     .disabled(!can_launch)
                     .on_click(cx.listener(|wb, _, window, cx| {
@@ -1633,6 +1656,7 @@ impl PinaraWorkbench {
             row = row.child(
                 Button::new("debug-attach")
                     .small()
+                    .icon(PinaraIcon::Chip.sized(14.))
                     .label(tr!("devices.debug.action_attach_halt"))
                     .disabled(!can_attach)
                     .on_click(cx.listener(|wb, _, window, cx| {
@@ -1643,19 +1667,29 @@ impl PinaraWorkbench {
                 Button::new("debug-profile")
                     .ghost()
                     .small()
+                    .icon(PinaraIcon::Settings.sized(14.))
                     .label(tr!("devices.debug.action_board_profile"))
                     .on_click(
                         cx.listener(|wb, _, _, cx| wb.open_results_tab(ResultsTab::Flash, cx)),
                     ),
             );
         }
-        if let Some(status) = panel.state.filter(|_| active).map(|state| state.label()) {
-            row = row.child(
+        let mut header = Self::debug_pane_header(cx)
+            .child(PinaraIcon::Terminal.sized(15.))
+            .child(
                 div()
                     .text_xs()
-                    .text_color(if active { cx.theme().foreground } else { muted })
-                    .child(status.to_owned()),
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr!("devices.debug.session")),
             );
+        if let Some(state) = panel.state.filter(|_| active) {
+            let color = match state {
+                DebugState::Running | DebugState::Verified => cx.theme().success,
+                DebugState::Halted | DebugState::EntryUnavailable => cx.theme().warning,
+                DebugState::Failed | DebugState::Disconnected => cx.theme().danger,
+                _ => cx.theme().primary,
+            };
+            header = header.child(ui::status_pill(state.label(), color, cx.theme()));
         }
         if let Some(notice) = source_notice {
             notices.push(notice);
@@ -1667,12 +1701,25 @@ impl PinaraWorkbench {
             ));
         }
         if let Some(loc) = &panel.stopped {
-            context = context.child(format!(
-                "{}:{} · {}",
-                self.debug_source_path(&loc.path).display(),
-                loc.line,
-                panel.reason
-            ));
+            let reason = match panel.reason.as_str() {
+                "breakpoint-hit" => tr!("devices.debug.stop_breakpoint"),
+                "function-finished" => tr!("devices.debug.stop_return"),
+                "end-stepping-range" => tr!("devices.debug.stop_step"),
+                other => other,
+            };
+            context = context
+                .child(PinaraIcon::Locate.sized(15.))
+                .child(self.debug_source_link("debug-stopped", loc, cx))
+                .child(
+                    div()
+                        .id("debug-stop-reason")
+                        .text_color(muted)
+                        .tooltip({
+                            let raw = panel.reason.clone();
+                            move |window, cx| Tooltip::new(raw.clone()).build(window, cx)
+                        })
+                        .child(reason.to_owned()),
+                );
         } else if panel.halted() {
             context = context.child(tr!(
                 "devices.debug.stop_no_source_location",
@@ -1680,7 +1727,7 @@ impl PinaraWorkbench {
             ));
         }
         if has_details {
-            context = context.child(
+            header = header.child(div().flex_1()).child(
                 Button::new("debug-details")
                     .ghost()
                     .xsmall()
@@ -1698,14 +1745,31 @@ impl PinaraWorkbench {
             );
         }
         let mut body = v_flex()
-            .id("debug-scroll")
-            .size_full()
-            .overflow_y_scrollbar()
-            .p_2()
-            .gap_1()
+            .flex_shrink_0()
+            .min_w_0()
+            .px_3()
+            .py_2()
+            .gap_2()
             .text_sm()
             .child(row)
             .child(context);
+        if active && let Some(snapshot) = &panel.snapshot {
+            body = body.child(
+                h_flex()
+                    .gap_2()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(PinaraIcon::Chip.sized(14.))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(snapshot.target_name.clone().unwrap_or_else(|| "ELF".into())),
+                    )
+                    .child(ui::vdivider(cx))
+                    .child(panel.verification.label()),
+            );
+        }
         for notice in notices {
             body = body.child(div().text_color(cx.theme().warning).child(notice));
         }
@@ -1716,16 +1780,73 @@ impl PinaraWorkbench {
                 } else {
                     tr!("devices.debug.snapshot_previous")
                 };
-                details = details.child(format!(
-                    "{label} {} · {}",
-                    snapshot.artifact_id, snapshot.elf_sha256
-                ));
-                details = details.child(panel.verification.label());
+                let identity =
+                    format!("{label} {} · {}", snapshot.artifact_id, snapshot.elf_sha256);
+                details = details.child(
+                    div()
+                        .id("debug-snapshot")
+                        .truncate()
+                        .child(identity.clone())
+                        .tooltip(move |window, cx| {
+                            Tooltip::new(identity.clone()).build(window, cx)
+                        }),
+                );
+                if !active {
+                    details = details.child(panel.verification.label());
+                }
             }
             body = body.child(details);
         }
-        body.child(self.render_debug_breakpoints(cx))
-            .into_any_element()
+        if active {
+            body = body.child(
+                disconnect
+                    .border_t_1()
+                    .border_color(cx.theme().border)
+                    .pt_2(),
+            );
+        }
+        let session = v_flex()
+            .min_w_0()
+            .bg(cx.theme().muted.opacity(0.28))
+            .child(header)
+            .child(body);
+        let breakpoints = self.render_debug_breakpoints(wide, cx);
+        if wide {
+            h_flex()
+                .size_full()
+                .child(
+                    session
+                        .id("debug-scroll")
+                        .w(relative(0.4))
+                        .min_w(rems(25.))
+                        .h_full()
+                        .border_r_1()
+                        .border_color(cx.theme().border)
+                        .overflow_y_scrollbar(),
+                )
+                .child(breakpoints)
+                .into_any_element()
+        } else {
+            v_flex()
+                .id("debug-scroll")
+                .size_full()
+                .overflow_y_scrollbar()
+                .child(session.flex_shrink_0())
+                .child(breakpoints)
+                .into_any_element()
+        }
+    }
+
+    fn debug_pane_header(cx: &Context<Self>) -> gpui_kit::Div {
+        h_flex()
+            .flex_shrink_0()
+            .flex_wrap()
+            .gap_2()
+            .px_3()
+            .py_1p5()
+            .min_h(rems(2.25))
+            .border_b_1()
+            .border_color(cx.theme().border)
     }
 
     fn debug_source_path<'a>(&self, path: &'a Path) -> &'a Path {
@@ -1734,33 +1855,85 @@ impl PinaraWorkbench {
             .unwrap_or(path)
     }
 
-    #[inline(never)]
-    fn render_debug_breakpoints(&self, cx: &mut Context<Self>) -> AnyElement {
-        let panel = &self.debug_panel;
-        let muted = cx.theme().muted_foreground;
-        let mut list = v_flex()
-            .flex_shrink_0()
-            .border_t_1()
-            .border_color(cx.theme().border)
-            .pt_1()
+    fn debug_source_link(
+        &self,
+        id: impl Into<gpui_kit::SharedString>,
+        source: &SourceLine,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let path = self.debug_source_path(&source.path);
+        let name = path
+            .file_name()
+            .unwrap_or(path.as_os_str())
+            .to_string_lossy();
+        let tooltip = format!("{}:{}", source.path.display(), source.line);
+        let mut link = h_flex()
+            .id(id.into())
+            .test_support()
+            .min_w_0()
+            .gap_2()
+            .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
             .child(
                 h_flex()
-                    .flex_wrap()
-                    .gap_2()
-                    .child(div().text_xs().font_weight(FontWeight::MEDIUM).child(tr!(
-                        "devices.debug.breakpoints",
-                        count = panel.breakpoints.len()
-                    )))
-                    .child(
-                        Button::new("debug-toggle-breakpoint")
-                            .ghost()
-                            .xsmall()
-                            .compact()
-                            .label(tr!("devices.debug.action_toggle_breakpoint"))
-                            .disabled(!panel.can_edit() || self.current_debug_line(cx).is_none())
-                            .on_click(cx.listener(|wb, _, _, cx| wb.toggle_source_breakpoint(cx))),
-                    ),
+                    .min_w_0()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(div().truncate().child(name.into_owned()))
+                    .child(div().flex_shrink_0().child(format!(":{}", source.line))),
             );
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            link = link.child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(parent.display().to_string()),
+            );
+        }
+        if self.can_navigate_debug_source(source) {
+            let source = source.clone();
+            let primary = cx.theme().primary;
+            link = link
+                .cursor_pointer()
+                .hover(move |s| s.text_color(primary))
+                .on_click(cx.listener(move |wb, _, window, cx| {
+                    wb.record_navigation(cx);
+                    wb.navigate_debug_source(Some(source.clone()), window, cx);
+                }));
+        }
+        link.into_any_element()
+    }
+
+    #[inline(never)]
+    fn render_debug_breakpoints(&self, wide: bool, cx: &mut Context<Self>) -> AnyElement {
+        let panel = &self.debug_panel;
+        let muted = cx.theme().muted_foreground;
+        let header = Self::debug_pane_header(cx)
+            .child(div().size(px(9.)).rounded_full().bg(cx.theme().danger))
+            .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).child(tr!(
+                "devices.debug.breakpoints",
+                count = panel.breakpoints.len()
+            )))
+            .child(div().flex_1())
+            .child(
+                Button::new("debug-toggle-breakpoint")
+                    .ghost()
+                    .xsmall()
+                    .compact()
+                    .label(tr!("devices.debug.action_toggle_breakpoint"))
+                    .disabled(!panel.can_edit() || self.current_debug_line(cx).is_none())
+                    .on_click(cx.listener(|wb, _, _, cx| wb.toggle_source_breakpoint(cx))),
+            );
+        let mut list = v_flex().min_w_0().py_1().text_sm();
+        if panel.breakpoints.is_empty() {
+            list = list.child(
+                div()
+                    .p_3()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(tr!("devices.debug.breakpoints_empty")),
+            );
+        }
         for (ix, bp) in panel.breakpoints.iter().enumerate() {
             let source = &bp.requested;
             let location = format!(
@@ -1795,50 +1968,87 @@ impl PinaraWorkbench {
             } else {
                 (BreakpointEdit::Bind, tr!("devices.debug.action_enable"))
             };
-            list = list.child(
-                h_flex()
-                    .flex_wrap()
-                    .gap_2()
-                    .child(
-                        Checkbox::new(gpui_kit::SharedString::from(format!(
-                            "debug-bp-enable-{ix}"
-                        )))
-                        .small()
-                        .checked(bp.enabled)
-                        .accessibility_label(location.clone())
-                        .tooltip(action)
-                        .disabled(!panel.can_edit())
-                        .on_click(
-                            cx.listener(move |wb, _, _, cx| wb.edit_breakpoint(ix, edit, cx)),
-                        ),
-                    )
-                    .child(
-                        div()
-                            .min_w(px(140.))
-                            .text_color(if bp.enabled {
-                                cx.theme().foreground
-                            } else {
-                                muted
-                            })
-                            .child(location),
-                    )
-                    .child(div().text_xs().text_color(color).child(state))
-                    .child(
-                        Button::new(gpui_kit::SharedString::from(format!(
-                            "debug-bp-remove-{ix}"
-                        )))
-                        .ghost()
-                        .with_size(px(ui::ICON_BTN_COMPACT))
-                        .icon(PinaraIcon::Close)
-                        .tooltip(tr!("devices.debug.action_remove"))
-                        .disabled(!panel.can_edit())
-                        .on_click(cx.listener(move |wb, _, _, cx| {
-                            wb.edit_breakpoint(ix, BreakpointEdit::Remove, cx)
-                        })),
-                    ),
-            );
+            let hover = cx.theme().muted;
+            let mut row = h_flex()
+                .flex_shrink_0()
+                .px_3()
+                .py_1()
+                .border_b_1()
+                .border_color(cx.theme().border.opacity(0.5))
+                .hover(move |s| s.bg(hover))
+                .gap_2()
+                .child(
+                    Checkbox::new(gpui_kit::SharedString::from(format!(
+                        "debug-bp-enable-{ix}"
+                    )))
+                    .small()
+                    .checked(bp.enabled)
+                    .accessibility_label(location)
+                    .tooltip(action)
+                    .disabled(!panel.can_edit())
+                    .on_click(cx.listener(move |wb, _, _, cx| wb.edit_breakpoint(ix, edit, cx))),
+                )
+                .child(
+                    div()
+                        .w(relative(0.42))
+                        .min_w_0()
+                        .overflow_hidden()
+                        .text_color(if bp.enabled {
+                            cx.theme().foreground
+                        } else {
+                            muted
+                        })
+                        .child(self.debug_source_link(format!("debug-bp-source-{ix}"), source, cx)),
+                )
+                .child(
+                    div()
+                        .id(("debug-bp-status", ix))
+                        .flex_1()
+                        .min_w_0()
+                        .text_xs()
+                        .text_color(color)
+                        .truncate()
+                        .child(state.clone())
+                        .tooltip(move |window, cx| Tooltip::new(state.clone()).build(window, cx)),
+                )
+                .child(
+                    Button::new(gpui_kit::SharedString::from(format!(
+                        "debug-bp-remove-{ix}"
+                    )))
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_COMPACT))
+                    .icon(PinaraIcon::Close)
+                    .tooltip(tr!("devices.debug.action_remove"))
+                    .disabled(!panel.can_edit())
+                    .on_click(cx.listener(move |wb, _, _, cx| {
+                        wb.edit_breakpoint(ix, BreakpointEdit::Remove, cx)
+                    })),
+                );
+            if let Some(bound) = &bp.bound
+                && panel.stopped.as_ref() == Some(&bound.actual)
+            {
+                row = row.bg(cx.theme().primary.opacity(0.08));
+            }
+            list = list.child(row);
         }
-        list.into_any_element()
+        let pane = v_flex().min_w_0().child(header);
+        if wide {
+            pane.flex_1()
+                .h_full()
+                .child(
+                    list.id("debug-breakpoints-scroll")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scrollbar(),
+                )
+                .into_any_element()
+        } else {
+            pane.flex_shrink_0()
+                .border_t_1()
+                .border_color(cx.theme().border)
+                .child(list)
+                .into_any_element()
+        }
     }
 }
 
