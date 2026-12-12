@@ -53,6 +53,14 @@ impl UpdateState {
 }
 
 impl PinaraWorkbench {
+    pub(crate) fn auto_update_enabled(&self) -> bool {
+        if self.installed_by_setup {
+            self.settings_ui.config.installer_auto_update
+        } else {
+            self.settings_ui.config.auto_update
+        }
+    }
+
     pub(crate) fn start_update(
         &mut self,
         automatic: bool,
@@ -92,7 +100,7 @@ impl PinaraWorkbench {
                 } else {
                     UpdateError::Check
                 }));
-                let proceed = automatic && this.settings_ui.config.auto_update
+                let proceed = automatic && this.auto_update_enabled()
                     && matches!(&this.updates, UpdateState::Checking(token) if !token.is_cancelled())
                     && matches!(result, Ok(Update::Available(_)));
                 let notify = !automatic || matches!(result, Ok(Update::Installed(_)) | Err(_));

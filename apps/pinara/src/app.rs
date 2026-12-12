@@ -391,6 +391,7 @@ pub struct PinaraWorkbench {
     // Settings Modal & Persisted User Preferences (`settings.toml`)
     pub(crate) settings_ui: SettingsModalState,
     pub(crate) updates: updates::UpdateState,
+    pub(crate) installed_by_setup: bool,
     settings_save_request: u64,
     zoom_remainder: f32,
     quick_open: quick_open::QuickOpen,
@@ -728,6 +729,7 @@ impl PinaraWorkbench {
             format_tasks: HashMap::new(),
             settings_ui,
             updates: Default::default(),
+            installed_by_setup: false,
             settings_save_request: 0,
             zoom_remainder: 0.,
             quick_open: quick_open::QuickOpen::default(),
@@ -4580,16 +4582,17 @@ impl PinaraWorkbench {
                 Some(loaded) => loaded,
                 None => store.load().await,
             };
-            let _ = tx.send(res);
+            let _ = tx.send((res, pinara_engine::update::installed_by_setup()));
         });
 
         let io_id = self.alloc_io_task_id();
         let task = cx.spawn_in(window, async move |this, window| {
-            let Ok(result) = rx.await else {
+            let Ok((result, installed_by_setup)) = rx.await else {
                 return;
             };
             let _ = this.update_in(window, |this, window, cx| {
                 this.io_tasks.remove(&io_id);
+                this.installed_by_setup = installed_by_setup;
                 this.settings_ui.config_loaded = true;
                 match result {
                     Ok(mut loaded) => {
@@ -4609,7 +4612,7 @@ impl PinaraWorkbench {
                                 reason = err
                             ));
                         }
-                        if this.settings_ui.config.auto_update {
+                        if this.auto_update_enabled() {
                             this.start_update(true, window, cx);
                         }
                         if loaded.existed_on_disk {

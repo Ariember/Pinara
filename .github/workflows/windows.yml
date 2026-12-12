@@ -68,14 +68,36 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo install cargo-deny --version 0.22.3 --locked
       - run: cargo deny check licenses sources
-      - name: Build and verify Windows x64 ZIP
+      - name: Install NSIS
+        run: choco install nsis --version=3.12.0 -y --no-progress
+      - name: Build and verify Windows x64 ZIP and installer
         id: package
         run: |
-          $package = ./scripts/package-portable.ps1 -OutputDir $env:RUNNER_TEMP -Verify
+          $package = ./scripts/package-portable.ps1 -OutputDir $env:RUNNER_TEMP -Verify -WithInstaller
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$($package.Version)") {
             throw "Expected tag v$($package.Version), got $env:GITHUB_REF_NAME"
           }
           "directory=$(Split-Path -Parent $package.ZipPath)" >> $env:GITHUB_OUTPUT
+      - name: Test per-user installation and removal
+        working-directory: ${{ steps.package.outputs.directory }}
+        run: |
+          $setup = Get-Item *-setup.exe
+          $root = Join-Path $env:LOCALAPPDATA 'Programs/Pinara'
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pinara.lnk'
+          $key = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/Pinara'
+          if ((Test-Path $root) -or (Test-Path $shortcut) -or (Test-Path $key)) { throw 'Existing installation' }
+          $install = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+          if ($install.ExitCode -or !(Test-Path $shortcut) -or (Get-ItemProperty $key).InstallLocation -ne $root) {
+            throw 'Setup failed'
+          }
+          foreach ($line in Get-Content "$root/SHA256SUMS.txt") {
+            $hash, $path = $line -split ' \*', 2
+            if ((Get-FileHash -LiteralPath (Join-Path $root $path)).Hash -ne $hash) { throw "Mismatch: $path" }
+          }
+          Set-Content "$root/keep.txt" 'keep'
+          $remove = Start-Process "$root/Uninstall-Pinara.exe" -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+          if ($remove.ExitCode -or (Test-Path $shortcut) -or (Test-Path $key) -or
+              (Get-ChildItem $root -Force).Name -join ',' -ne 'keep.txt') { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pinara-windows-x64
@@ -99,10 +121,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum --check *.zip.sha256
+          sha256sum --check *.zip.sha256 *.exe.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
           flags=()
           if [[ ${GITHUB_REF_NAME%%+*} == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --notes "Corresponding source for $GITHUB_SHA and third-party notices are included in the portable ZIP under source/ and licenses/." \
-            --generate-notes "${flags[@]}" *.zip *.zip.sha256
+            --notes "Windows x64: use setup.exe for per-user installation with automatic updates enabled, or extract portable.zip for optional updates. Both include corresponding source for $GITHUB_SHA and third-party notices under source/ and licenses/." \
+            --generate-notes "${flags[@]}" *.zip *.exe *.sha256

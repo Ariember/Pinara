@@ -253,6 +253,7 @@ pub struct AppSettings {
     // General (通用)
     pub language: crate::LanguagePreference,
     pub auto_update: bool,
+    pub installer_auto_update: bool,
     pub auto_save: AutoSaveMode,
     /// Stable command ID to GPUI chord. An empty chord removes the default binding.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -411,6 +412,7 @@ impl Default for AppSettings {
             schema_version: APP_SETTINGS_SCHEMA_VERSION,
             language: crate::LanguagePreference::System,
             auto_update: false,
+            installer_auto_update: true,
             auto_save: AutoSaveMode::Off,
             keybindings: BTreeMap::new(),
             confirm_close_dirty: true,

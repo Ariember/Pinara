@@ -124,15 +124,11 @@ impl SerialViewState {
                 }
             }
         });
-        let baud_sub =
-            cx.subscribe_in(
-                &custom_baud_input,
-                window,
-                |this, _, event, window, cx| match event {
-                    InputEvent::PressEnter { .. } => this.commit_custom_serial_baud(window, cx),
-                    _ => {}
-                },
-            );
+        let baud_sub = cx.subscribe_in(&custom_baud_input, window, |this, _, event, window, cx| {
+            if let InputEvent::PressEnter { .. } = event {
+                this.commit_custom_serial_baud(window, cx);
+            }
+        });
 
         (
             Self {

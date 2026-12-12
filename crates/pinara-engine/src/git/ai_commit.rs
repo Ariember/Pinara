@@ -125,12 +125,13 @@ pub fn endpoint_url(config: &CommitAiSettings) -> Result<Url, &'static str> {
         AiEndpoint::AnthropicMessages => "/messages",
     };
     let path = url.path().trim_end_matches('/');
-    if path.ends_with(suffix) {
-        url.set_path(&path.to_owned());
+    let endpoint = if path.ends_with(suffix) {
+        path.to_owned()
     } else {
         let base = if path.is_empty() { "/v1" } else { path };
-        url.set_path(&format!("{base}{suffix}"));
-    }
+        format!("{base}{suffix}")
+    };
+    url.set_path(&endpoint);
     Ok(url)
 }
 

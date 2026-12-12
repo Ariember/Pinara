@@ -21,7 +21,9 @@ cargo deny check licenses sources
 
 工作区应用按 GPL-3.0-only 发布。来自 WeftLeaf 的 [pinara-markdown](../crates/pinara-markdown/Cargo.toml) 保留其 MIT OR Apache-2.0 声明。单独使用该模块时仍须考虑它依赖的 `pinara-core` 及第三方内容。
 
-## 便携包与对应源码
+## 安装包、便携包与对应源码
+
+同时生成 Windows x64 安装包和便携包时，安装 NSIS 3.12 后运行 `pwsh -NoProfile -File scripts/package-portable.ps1 -Verify -WithInstaller`。两个包从相同的暂存目录构建，均附带声明与源码。NSIS 仅用于构建当前用户安装器和卸载程序。
 
 在干净的 Windows x64 MSVC 检出目录运行以下命令。使用 PowerShell 7、Git 和 rustup 的标准库文档组件。保留 Cargo 下载的原始 `.crate` 缓存。
 

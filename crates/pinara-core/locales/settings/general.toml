@@ -911,6 +911,10 @@ en = "Get new versions from GitHub Releases."
 zh = "自动更新"
 en = "Automatic updates"
 
+[about_installer_auto_hint]
+zh = "安装版启动时自动检查并安装更新，重启后生效。"
+en = "Check and install updates at startup for this installation. Restart to apply."
+
 [about_auto_hint]
 zh = "启动时检查并安装新版便携包，重启后生效。"
 en = "Check and install portable updates at startup. Restart to apply."
@@ -964,12 +968,12 @@ zh = "无法获取版本信息，请检查网络后重试。"
 en = "Could not check for updates. Check your connection and retry."
 
 [about_missing]
-zh = "新版缺少可校验的便携包，请查看发行说明。"
+zh = "新版缺少可校验的更新包，请查看发行说明。"
 en = "No verifiable package for this release. See release notes."
 
 [about_not_portable]
-zh = "仅完整的 Windows x64 便携包支持安装，请从发行说明下载。"
-en = "Installation requires a complete Windows x64 portable package. See release notes."
+zh = "更新需要完整的 Windows x64 发行版，请从发行说明下载。"
+en = "Updates require a complete Windows x64 release. See release notes."
 
 [about_download_failed]
 zh = "下载失败，请检查网络和可用空间。"

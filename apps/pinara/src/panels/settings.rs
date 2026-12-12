@@ -5002,9 +5002,20 @@ fn render_about_page(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) ->
             }
         }));
     let automatic = Switch::new("about-auto-update")
-        .checked(wb.settings_ui.config.auto_update)
+        .checked(wb.auto_update_enabled())
         .on_click(cx.listener(|this, checked: &bool, window, cx| {
-            this.update_app_settings(|s| s.auto_update = *checked, window, cx);
+            let setup = this.installed_by_setup;
+            this.update_app_settings(
+                |s| {
+                    if setup {
+                        s.installer_auto_update = *checked;
+                    } else {
+                        s.auto_update = *checked;
+                    }
+                },
+                window,
+                cx,
+            );
             if !*checked {
                 this.updates.cancel();
             }
@@ -5027,7 +5038,11 @@ fn render_about_page(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) ->
             render_setting_row(
                 "about-auto-row",
                 tr!("settings.general.about_auto"),
-                Some(tr!("settings.general.about_auto_hint")),
+                Some(if wb.installed_by_setup {
+                    tr!("settings.general.about_installer_auto_hint")
+                } else {
+                    tr!("settings.general.about_auto_hint")
+                }),
                 None,
                 automatic.into_any_element(),
                 cx,

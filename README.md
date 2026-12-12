@@ -18,9 +18,12 @@ Pinara is a native firmware IDE for **Windows 11 x64**, built with Rust and GPUI
 
 ## Get started
 
-Download the Windows x64 ZIP from [Releases](https://github.com/Ariember/Pinara/releases), verify it against the matching `.zip.sha256` file, then extract it and run `pinara.exe`. If no release is available, download the `pinara-windows-x64` artifact from a successful [Windows CI run](https://github.com/Ariember/Pinara/actions/workflows/windows.yml).
+Choose a Windows x64 download from [Releases](https://github.com/Ariember/Pinara/releases) and verify it against the matching `.sha256` file.
 
-Use **Settings → About** to check for updates or opt into automatic updates at startup. Pinara verifies the GitHub release ZIP against its SHA-256 digest and updates the complete Windows x64 portable package. Restart to use the new version. Stable builds receive stable releases only. Prerelease builds also receive prereleases. The previous package stays in `.pinara-backup-<version>` beside the executable.
+- **Installer** (`*-setup.exe`) installs to `%LOCALAPPDATA%\Programs\Pinara` for the current user. Launch from Start and uninstall through Windows Settings. Automatic updates are on by default.
+- **Portable** (`*-portable.zip`) runs from an extracted folder. Launch `pinara.exe`. Automatic updates are off by default.
+
+Use **Settings → About** to check for updates or change automatic updates independently for each edition. When enabled, Pinara checks at startup, verifies the GitHub release ZIP against its SHA-256 digest and replaces the application files. Restart to use the new version. Stable builds receive stable releases only. Prerelease builds also receive prereleases. Backups in `.pinara-backup-<version>` beside the executable and user settings survive uninstall.
 
 ### Choose a toolchain
 

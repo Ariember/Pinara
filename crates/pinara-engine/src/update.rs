@@ -1,4 +1,4 @@
-//! Windows x64 portable updates from the project's GitHub releases.
+//! The Windows installer and portable distribution share the same release ZIP.
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -12,6 +12,11 @@ use crate::process::{CancelToken, ProcessRunner};
 const REPO: &str = env!("CARGO_PKG_REPOSITORY");
 const TARGET: &str = "x86_64-pc-windows-msvc";
 const MAX_ZIP_BYTES: u64 = 256 * 1024 * 1024;
+
+// The installer owns this file. ZIP updates never replace it or the shortcuts.
+pub fn installed_by_setup() -> bool {
+    std::env::current_exe().is_ok_and(|exe| exe.with_file_name("Uninstall-Pinara.exe").is_file())
+}
 
 #[derive(Debug, PartialEq)]
 pub enum Update {

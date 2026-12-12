@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Builds and packages the Pinara Windows x64 locked release portable ZIP.
+    Builds the Pinara Windows x64 portable ZIP and optionally the per-user NSIS installer.
 
 .DESCRIPTION
     Runs `cargo build --release --locked -p pinara` on Windows x64 MSVC, verifies
@@ -23,6 +23,7 @@
 param(
     [string]$OutputDir,
     [string]$TargetDir,
+    [switch]$WithInstaller,
     [switch]$Verify
 )
 
@@ -33,6 +34,7 @@ $script:Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $script:ExpectedTarget = 'x86_64-pc-windows-msvc'
 $script:CanonicalBuildCommand = 'cargo build --release --locked -p pinara'
 . "$PSScriptRoot/portable-notices.ps1"
+. "$PSScriptRoot/installer.ps1"
 
 function Write-Utf8File {
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Content)
@@ -187,6 +189,7 @@ function New-PinaraPortablePackage {
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$ReleaseBinaryPath,
         [Parameter(Mandatory)][string]$OutputDir,
+        [switch]$WithInstaller,
         [switch]$Verify
     )
     $hostInfo = Get-HostTargetInfo
@@ -265,7 +268,7 @@ function New-PinaraPortablePackage {
         Write-Utf8File -Path (Join-Path $stageRoot 'VERSION.json') -Content (($versionObj | ConvertTo-Json -Depth 4) + "`n")
 
         $notesTemplate = @'
-# Pinara Windows x64 便携包说明
+# Pinara Windows x64 发行说明
 
 - **版本**：{{VERSION}}（commit `{{COMMIT_TAG}}`）
 - **目标平台**：{{TARGET}}
@@ -276,7 +279,7 @@ function New-PinaraPortablePackage {
 
 ## 1. 快速开始
 
-1. 将本包解压到本地目录（支持含空格或中文的普通本地路径），运行 `pinara.exe`。
+1. 安装版从开始菜单启动。便携版解压到本地目录后运行 `pinara.exe`。
 2. 首次启动会自动检测本机外部工具，也可在设置页手动指定路径。
 3. 用户配置与状态写入平台标准目录（`%APPDATA%\Pinara` 与 `%LOCALAPPDATA%\Pinara`），不污染解压目录；工程配置保存在工程内 `.pinara/project.toml`（本机覆盖为 `.pinara/local.toml`）。
 
@@ -291,7 +294,7 @@ function New-PinaraPortablePackage {
 
 ## 3. 外部工具说明
 
-本便携包仅包含 Pinara 应用本体及随附元数据，不捆绑第三方 SDK 或外部工具链。完整构建、烧录、调试与语言服务需自行从官方渠道安装以下工具，各外部工具的授权由其各自发布方与许可条款决定：
+发行包不捆绑第三方 SDK 或外部工具链。完整构建、烧录、调试与语言服务需自行从官方渠道安装以下工具，各外部工具的授权由其各自发布方与许可条款决定：
 
 - **CMake**（必需）：工程配置与构建驱动
 - **Ninja**（推荐）：CMake 构建后端
@@ -303,7 +306,7 @@ function New-PinaraPortablePackage {
 
 - UNC 共享路径、网络映射盘与超长路径尚未纳入已验证矩阵。
 - 外部工具闭环与真机串口链路以对应版本验证记录为准。
-- 在“设置 → 关于”检查更新或开启自动更新（默认关闭）。更新使用系统 curl 和 Windows PowerShell，需要完整的发行包和可写的程序目录。安装后重启生效，旧版位于程序目录的 `.pinara-backup-<版本>` 中。
+- 在“设置 → 关于”检查更新或切换自动更新（安装版默认开启，便携版默认关闭）。更新使用系统 curl 和 Windows PowerShell，需要完整的发行包和可写的程序目录。更新后重启生效，旧版位于程序目录的 `.pinara-backup-<版本>` 中。
 - 不包含签名安装器或外部工具包托管。
 
 ## 5. 校验值核对
@@ -351,7 +354,12 @@ Write-Host "All SHA-256 checksums verified."
             Test-PinaraPortableArchive -ZipPath $tempZip -ZipSha256Path $tempSha -ExpectedRootName $packageName
         }
 
-        # Publish the verified archive and its checksum together on the output volume.
+        if ($WithInstaller) {
+            $setupName = ($packageName -replace '-portable$', '-setup.exe')
+            New-PinaraInstaller $stageRoot $pinaraPkg.version (Join-Path $publishDir $setupName)
+        }
+
+        # Publish all artifacts and checksums together on the output volume.
         $runDir = Join-Path $resolvedOut $packageName
         if (Test-Path -LiteralPath $runDir) {
             $runDir = Join-Path $resolvedOut "$packageName-$utcStamp"
@@ -423,5 +431,6 @@ if ($MyInvocation.InvocationName -ne '.') {
         -RepoRoot $repoRoot `
         -ReleaseBinaryPath $binaryPath `
         -OutputDir $resolvedOutputDir `
+        -WithInstaller:$WithInstaller `
         -Verify:$Verify
 }

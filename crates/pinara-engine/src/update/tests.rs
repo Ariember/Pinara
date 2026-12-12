@@ -73,6 +73,18 @@ fn refuses_unverifiable_dirty_or_ambiguous_assets() {
 }
 
 #[test]
+fn both_editions_use_the_zip_even_when_setup_is_listed_first() {
+    let mut r = release("1.2.0");
+    let mut setup = r["assets"][0].clone();
+    setup["name"] = json!("pinara-1.2.0-123456789abc-windows-x64-setup.exe");
+    r["assets"].as_array_mut().unwrap().insert(0, setup);
+    let Update::Available(p) = select("1.0.0", json!([r])).unwrap() else {
+        panic!()
+    };
+    assert_eq!(p.name, "pinara-1.2.0-123456789abc-windows-x64-portable");
+}
+
+#[test]
 fn unlisted_files_in_package_directories_block_updates() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -106,6 +118,7 @@ fn portable_swap_rolls_back_and_preserves_unrelated_files() {
         }
     }
     fs::write(root.join("other"), "keep").unwrap();
+    fs::write(root.join("Uninstall-Pinara.exe"), "uninstaller").unwrap();
     fs::remove_file(stage.join("pinara.exe")).unwrap();
     assert_eq!(replace(root, &stage, "1.0.0"), Err(UpdateError::Install));
     for name in FILES {
@@ -121,4 +134,8 @@ fn portable_swap_rolls_back_and_preserves_unrelated_files() {
         );
     }
     assert_eq!(fs::read_to_string(root.join("other")).unwrap(), "keep");
+    assert_eq!(
+        fs::read_to_string(root.join("Uninstall-Pinara.exe")).unwrap(),
+        "uninstaller"
+    );
 }
