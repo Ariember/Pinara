@@ -15,6 +15,7 @@ use gpui_kit::component::{
     h_flex,
     menu::{DropdownMenu as _, PopupMenuItem},
     scroll::ScrollableElement as _,
+    tooltip::Tooltip,
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -37,8 +38,9 @@ use pinara_engine::process::CancelToken;
 use tokio::sync::mpsc;
 
 use super::PinaraWorkbench;
+use crate::icons::PinaraIcon;
 use crate::panels::log_highlight::LogPalette;
-use crate::ui::Tag;
+use crate::ui::{self, BannerTone};
 
 #[cfg(test)]
 pub(super) mod tests;
@@ -606,7 +608,15 @@ impl PinaraWorkbench {
                             )
                         });
                         panel.latest = Some(outcome.record);
-                        panel.warning = outcome.record_persist_warning;
+                        panel.warning = match (&status_res, outcome.record_persist_warning) {
+                            (Err(WorkflowAbortReason::FlashFailed { detail }), Some(warning)) => {
+                                Some(format!("{detail}\n{warning}"))
+                            }
+                            (Err(WorkflowAbortReason::FlashFailed { detail }), None) => {
+                                Some(detail.clone())
+                            }
+                            (_, warning) => warning,
+                        };
                         if let Some(message) = success {
                             this.show_success_notice(message, cx);
                         }
@@ -636,6 +646,37 @@ impl PinaraWorkbench {
         }));
         cx.notify();
         Ok(())
+    }
+
+    #[inline(never)]
+    pub(super) fn render_flash_warning(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let panel = &self.flash_panel;
+        let message = panel.warning.as_ref().or(panel.probes.error.as_ref())?;
+        let dismiss = Button::new("dismiss-flash-warning")
+            .ghost()
+            .xsmall()
+            .label(tr!("workbench.window.btn_ignore"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                if this.flash_panel.warning.take().is_none() {
+                    this.flash_panel.probes.error = None;
+                }
+                cx.notify();
+            }));
+        Some(
+            div()
+                .id("flash-warning")
+                .test_support()
+                .role(Role::Status)
+                .aria_label(message.clone())
+                .child(ui::banner(
+                    BannerTone::Warning,
+                    PinaraIcon::Warning,
+                    message.clone(),
+                    dismiss,
+                    cx,
+                ))
+                .into_any_element(),
+        )
     }
 
     #[inline(never)]
@@ -845,93 +886,6 @@ impl PinaraWorkbench {
             );
         }
 
-        // Status & verification badges row
-        let mut badges = h_flex().flex_wrap().gap_1p5().items_center();
-        if let Some(route) = &routed {
-            badges = badges
-                .child(if route.support_tier == SupportTier::Verified {
-                    Tag::success().xsmall().child(route.support_tier.label())
-                } else {
-                    Tag::warning().xsmall().child(route.support_tier.label())
-                })
-                .child(Tag::info().xsmall().child(tr!(
-                    "devices.flash.routed_backend_badge",
-                    backend = route.backend.label()
-                )));
-            if route.backend == DeviceBackendKind::OpenOcd {
-                let scripts_bound = self
-                    .ready_openocd_installation()
-                    .is_some_and(|o| o.scripts_dir.is_some());
-                badges = badges.child(if scripts_bound {
-                    Tag::success()
-                        .xsmall()
-                        .child(tr!("devices.flash.scripts_bound_badge"))
-                } else {
-                    Tag::warning()
-                        .xsmall()
-                        .child(tr!("devices.flash.scripts_default_badge"))
-                });
-            }
-        }
-        if let Ok((art, _, _)) = &inputs {
-            let img = art.program_image_ref();
-            if img.is_separate_from_symbols {
-                let img_name = img
-                    .path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                let sym_name = art
-                    .symbol_elf_path()
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                badges = badges.child(Tag::info().xsmall().child(tr!(
-                    "devices.flash.separate_image_badge",
-                    image = img_name,
-                    symbols = sym_name
-                )));
-            }
-            let seg_count = art.loadable_segments().len();
-            if seg_count > 1 {
-                badges = badges.child(Tag::info().xsmall().child(tr!(
-                    "devices.flash.multi_segment_summary",
-                    count = seg_count,
-                    bytes = art.total_loadable_bytes()
-                )));
-            }
-        }
-
-        let detail = match (panel.stage, &inputs) {
-            (Some(stage), _) => stage.label().to_owned(),
-            (_, Ok((a, _, _))) => {
-                let bound_suffix = a
-                    .program_image
-                    .as_ref()
-                    .map(|img| {
-                        tr!(
-                            "devices.flash.bound_image_suffix",
-                            format = img.format.short_label(),
-                            size = format_memory_bytes(img.image_byte_len)
-                        )
-                    })
-                    .unwrap_or_default();
-                format!(
-                    "{} · {} · {}{}{}",
-                    a.target_name.as_deref().unwrap_or("ELF"),
-                    a.configure_preset,
-                    a.artifact_id,
-                    bound_suffix,
-                    if options.run_after_flash {
-                        tr!("devices.flash.reset_after_flash_suffix")
-                    } else {
-                        ""
-                    }
-                )
-            }
-            (_, Err(reason)) => (*reason).to_owned(),
-        };
-
         let palette = LogPalette::from_theme(cx.theme());
         let mut body = v_flex()
             .id("flash-body")
@@ -939,31 +893,99 @@ impl PinaraWorkbench {
             .min_h_0()
             .overflow_y_scrollbar()
             .p_2()
-            .gap_1p5()
+            .gap_1()
             .text_sm()
-            .child(row)
-            .child(badges)
-            .when(!running, |body| body.child(detail.clone()));
+            .child(row);
 
-        if let Some(check_res) = &panel.probe_check.last_summary {
-            match check_res {
-                Ok(msg) => {
-                    body = body.child(div().text_color(cx.theme().success).child(msg.clone()));
+        if !running {
+            let mut details = Vec::new();
+            let mut summary = Vec::new();
+            if let Some(route) = &routed {
+                if route.support_tier == SupportTier::Verified {
+                    details.push(route.support_tier.label().to_owned());
+                } else {
+                    summary.push(route.support_tier.label().to_owned());
                 }
-                Err(msg) => {
-                    body = body.child(div().text_color(cx.theme().warning).child(msg.clone()));
+                details.push(tr!(
+                    "devices.flash.routed_backend_badge",
+                    backend = route.backend.label()
+                ));
+                if route.backend == DeviceBackendKind::OpenOcd {
+                    let scripts = if self
+                        .ready_openocd_installation()
+                        .is_some_and(|o| o.scripts_dir.is_some())
+                    {
+                        tr!("devices.flash.scripts_bound_badge")
+                    } else {
+                        tr!("devices.flash.scripts_default_badge")
+                    };
+                    details.push(scripts.to_owned());
                 }
             }
+            match inputs {
+                Ok((art, _, _)) => {
+                    let img = art.program_image_ref();
+                    if img.is_separate_from_symbols {
+                        let image = img.path.file_name().unwrap_or_default().to_string_lossy();
+                        let symbols = art
+                            .symbol_elf_path()
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy();
+                        summary.push(tr!(
+                            "devices.flash.separate_image_badge",
+                            image = image,
+                            symbols = symbols
+                        ));
+                    } else {
+                        summary.push(art.target_name.as_deref().unwrap_or("ELF").to_owned());
+                    }
+                    summary.push(art.configure_preset.clone());
+                    let mut identity = art.artifact_id.to_string();
+                    if let Some(img) = &art.program_image {
+                        identity.push_str(&tr!(
+                            "devices.flash.bound_image_suffix",
+                            format = img.format.short_label(),
+                            size = format_memory_bytes(img.image_byte_len)
+                        ));
+                    }
+                    if options.run_after_flash {
+                        identity.push_str(tr!("devices.flash.reset_after_flash_suffix"));
+                    }
+                    summary.push(identity);
+                    let count = art.loadable_segments().len();
+                    if count > 1 {
+                        details.push(tr!(
+                            "devices.flash.multi_segment_summary",
+                            count = count,
+                            bytes = art.total_loadable_bytes()
+                        ));
+                    }
+                }
+                Err(reason) => summary.push(reason.to_owned()),
+            }
+            let summary = summary.join(" · ");
+            details.insert(0, summary.clone());
+            let tooltip = details.join("\n");
+            body = body.child(
+                div()
+                    .id("flash-summary")
+                    .text_xs()
+                    .text_color(palette.muted)
+                    .truncate()
+                    .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
+                    .child(summary),
+            );
         }
-        if let Some(error) = &panel.probes.error {
-            body = body.child(div().text_color(cx.theme().warning).child(error.clone()));
-        }
-        if let Some(warning) = &panel.warning {
-            body = body.child(div().text_color(cx.theme().warning).child(warning.clone()));
+
+        if let Some(message) = &panel.probe_check.last_success {
+            body = body.child(div().text_color(cx.theme().success).child(message.clone()));
         }
         let summary = if running {
             body = body.child(log::render_log(&panel.live_log, false, cx));
-            Some((detail, palette.blue))
+            panel
+                .stage
+                .map(|stage| (stage.label().to_owned(), palette.blue))
         } else if let Some(record) = &panel.latest {
             let status = match record.status {
                 FlashStatus::Succeeded if record.is_verified_success() => None,
@@ -1000,17 +1022,11 @@ impl PinaraWorkbench {
                         ))
                     },
                 );
-            body = body
-                .child(metadata)
-                .when_some(record.failure_message.clone(), |body, error| {
-                    let color = status.map_or(palette.danger, |(_, color)| color);
-                    body.child(div().text_color(color).child(error))
-                })
-                .child(log::render_log(
-                    &record.backend_log_tail.join("\n"),
-                    record.backend_log_truncated,
-                    cx,
-                ));
+            body = body.child(metadata).child(log::render_log(
+                &record.backend_log_tail.join("\n"),
+                record.backend_log_truncated,
+                cx,
+            ));
             status.map(|(status, color)| {
                 let summary = tr!(
                     "devices.flash.latest_record_summary",
@@ -1031,11 +1047,23 @@ impl PinaraWorkbench {
             .flex_1()
             .min_h_0()
             .child(body)
-            .when_some(summary, |panel, (text, color)| {
-                panel.child(
+            .when_some(summary, |container, (text, color)| {
+                container.child(
                     div()
                         .id("flash-status")
                         .test_support()
+                        .when_some(
+                            panel
+                                .latest
+                                .as_ref()
+                                .filter(|_| !running)
+                                .and_then(|record| record.failure_message.clone()),
+                            |bar, reason| {
+                                bar.tooltip(move |window, cx| {
+                                    Tooltip::new(reason.clone()).build(window, cx)
+                                })
+                            },
+                        )
                         .role(Role::Status)
                         .aria_label(text.clone())
                         .flex_shrink_0()

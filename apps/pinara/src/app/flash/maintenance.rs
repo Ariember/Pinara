@@ -30,7 +30,7 @@ use crate::ui::Tag;
 pub(in crate::app) struct ProbeCheckUiState {
     pub(super) cancel: Option<CancelToken>,
     pub(super) task: Option<Task<()>>,
-    pub(super) last_summary: Option<Result<String, String>>,
+    pub(super) last_success: Option<String>,
 }
 
 impl Drop for ProbeCheckUiState {
@@ -125,7 +125,8 @@ impl PinaraWorkbench {
         };
         let cancel = CancelToken::new();
         self.flash_panel.probe_check.cancel = Some(cancel.clone());
-        self.flash_panel.probe_check.last_summary = None;
+        self.flash_panel.probe_check.last_success = None;
+        self.flash_panel.warning = None;
         let locks = self.runtime.device_locks();
         let job = self.runtime.handle().spawn(async move {
             run_openocd_probe_check_with_scripts(req, bound_scripts_dir, &locks, cancel).await
@@ -139,10 +140,13 @@ impl PinaraWorkbench {
                 }
                 this.flash_panel.probe_check.cancel = None;
                 this.flash_panel.probe_check.task = None;
-                this.flash_panel.probe_check.last_summary = Some(match res {
-                    Ok(outcome) => format_probe_check_outcome(&outcome),
-                    Err(err) => Err(err.to_string()),
-                });
+                match res
+                    .map_err(|err| err.to_string())
+                    .and_then(|outcome| format_probe_check_outcome(&outcome))
+                {
+                    Ok(summary) => this.flash_panel.probe_check.last_success = Some(summary),
+                    Err(message) => this.flash_panel.warning = Some(message),
+                }
                 cx.notify();
             });
         }));

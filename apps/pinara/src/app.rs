@@ -14292,7 +14292,9 @@ impl Render for PinaraWorkbench {
         let draft_banner = self.render_exit_drafts(cx);
         let session_banner = self.render_session_failure(cx);
         let success_notice = self.render_success_notice(cx);
+        let flash_warning = self.render_flash_warning(cx);
         let has_notices = success_notice.is_some()
+            || flash_warning.is_some()
             || pending_banner.is_some()
             || doc_banner.is_some()
             || draft_banner.is_some()
@@ -14544,6 +14546,7 @@ impl Render for PinaraWorkbench {
                         .gap_2()
                         .items_end()
                         .children(success_notice)
+                        .children(flash_warning)
                         .children(pending_banner)
                         .children(draft_banner)
                         .children(session_banner)

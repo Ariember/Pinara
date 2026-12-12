@@ -1646,6 +1646,30 @@ for raw in sys.stdin:
             w.debug_panel.test_state() == Some(DebugState::Halted)
         })
     });
+
+    // A debug session owns the probe. The failed check must be visible outside the flash tab.
+    vcx.update(|window, cx| {
+        wb.update(cx, |w, cx| {
+            w.settings_ui.config.show_build_flash_success = false;
+            w.start_probe_check(window, cx);
+            assert!(w.flash_panel.probe_check.task.is_some());
+        });
+    });
+    pump_until(vcx, 1200, |cx| {
+        wb.read_with(cx, |w, _| w.flash_panel.probe_check.task.is_none())
+    });
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        let notice = window.find("flash-warning");
+        assert!(notice.visible());
+        assert!(notice.label().unwrap().contains("37FF71064E57343680D91143"));
+        let viewport = window.viewport_size();
+        assert!(notice.bounds().center().x > viewport.width / 2.);
+        assert!(notice.bounds().center().y > viewport.height / 2.);
+        window.click("dismiss-flash-warning", cx);
+    });
+    assert!(wb.read_with(vcx, |w, _| w.flash_panel.warning.is_none()));
+
     vcx.update(|_, cx| {
         wb.update(cx, |w, _| w.debug_panel.test_stop(StopPolicy::KeepHalted));
     });
