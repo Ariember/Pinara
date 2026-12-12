@@ -151,6 +151,32 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
         window.render_frame(cx);
         assert_eq!(window.find("debug-inspection").bounds(), initial);
     });
+
+    // Leaving Debug closes the same sidebar as the collapse button.
+    let open_width = vcx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        let width = window.find("workbench-inspection-slot").bounds().size.width;
+        wb.update(cx, |w, cx| w.open_results_tab(ResultsTab::Output, cx));
+        window.render_frame(cx);
+        width
+    });
+    vcx.executor()
+        .advance_clock(std::time::Duration::from_millis(64));
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        let width = window.find("workbench-inspection-slot").bounds().size.width;
+        assert!(width > px(0.) && width < open_width);
+        assert!(window.try_find("inspection-resize-handle").is_none());
+        cx.set_reduce_motion(true);
+        window.render_frame(cx);
+        assert!(window.try_find("debug-inspection").is_none());
+        wb.update(cx, |w, cx| w.open_results_tab(ResultsTab::Debug, cx));
+        window.render_frame(cx);
+        assert_eq!(
+            window.find("workbench-inspection-slot").bounds().size.width,
+            open_width
+        );
+    });
     #[cfg(windows)]
     {
         vcx.simulate_resize(size(px(820.), px(640.)));

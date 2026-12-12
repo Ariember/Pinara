@@ -33,7 +33,7 @@ fn inspection_sidebar_register_values_preserve_non_hex_and_wide_data() {
 }
 
 impl PinaraWorkbench {
-    pub(in crate::app) fn debug_inspection_available(&self) -> bool {
+    fn debug_inspection_available(&self) -> bool {
         self.results_tab == Some(ResultsTab::Debug)
             && !self.cmake_project.project_config.build.is_esp_idf()
     }
@@ -65,7 +65,8 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let tab_bar = self.render_inspection_tab_bar(header_width, window, cx);
-        let content = match self.debug_panel.inspection.section {
+        let section = self.debug_panel.inspection.section;
+        let content = match section {
             InspectionSection::StackWatch => self.render_stack_and_watch_section(width, window, cx),
             InspectionSection::Memory => self.render_memory_section(cx),
             InspectionSection::Peripherals => self.render_svd_section(cx),
@@ -87,7 +88,8 @@ impl PinaraWorkbench {
             .overflow_hidden()
             .text_sm()
             .child(tab_bar)
-            .child(
+            .child(motion::tab_body_fade(
+                ("debug-inspection-body", section as usize),
                 v_flex()
                     .id("debug-inspection-scroll")
                     .flex_1()
@@ -95,8 +97,9 @@ impl PinaraWorkbench {
                     .overflow_y_scrollbar()
                     .p_2()
                     .gap_1p5()
-                    .child(content),
-            )
+                    .child(content)
+                    .into_any_element(),
+            ))
             .into_any_element()
     }
 

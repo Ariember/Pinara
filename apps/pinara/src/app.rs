@@ -12313,17 +12313,16 @@ impl PinaraWorkbench {
         } else {
             self.sidebar_width
         };
-        let animated_w = motion::sample_panel_extent(
+        let Some(animated_w) = motion::sample_sidebar_width(
             "workbench-sidebar-width",
             self.sidebar_visible,
             open_w,
             self.dragging_sidebar,
             window,
             cx,
-        );
-        if !self.sidebar_visible && animated_w <= px(motion::PANEL_UNMOUNT_PX) {
+        ) else {
             return (px(0.), None);
-        }
+        };
         let w_f32 = f32::from(animated_w);
         let seam_t = sidebar_seam_progress(animated_w);
         let gap = px(SIDEBAR_CARD_GAP_PX * seam_t);
@@ -12403,17 +12402,16 @@ impl PinaraWorkbench {
         let open = self.debug_inspection_open();
         let available = window.viewport_size().width - px(ACTIVITY_BAR_WIDTH_PX + 6.) - left;
         let width = inspection_width_for(self.inspection_width, available);
-        let extent = motion::sample_panel_extent(
+        let Some(extent) = motion::sample_sidebar_width(
             "workbench-inspection-width",
             open,
             width + px(INSPECTION_GAP),
             self.dragging_inspection || self.dragging_sidebar,
             window,
             cx,
-        );
-        if !self.debug_inspection_available() || (!open && extent <= px(motion::PANEL_UNMOUNT_PX)) {
+        ) else {
             return (px(0.), None);
-        }
+        };
         // Clip a full-width panel during motion so register columns stay put.
         let extent = extent.min(available.max(px(0.)));
         let header_width = (extent - px(INSPECTION_GAP) - caption_width()).clamp(px(0.), width);
@@ -12421,12 +12419,16 @@ impl PinaraWorkbench {
         let view_reset = cx.entity();
         let slot = div()
             .id("workbench-inspection-slot")
+            .test_support()
             .relative()
             .flex_none()
             .w(extent)
             .h_full()
             .overflow_hidden()
             .child(self.render_debug_inspection(width, header_width, window, cx))
+            .when(!open, |slot| {
+                slot.child(div().absolute().inset_0().occlude())
+            })
             .when(open, |slot| {
                 slot.child(
                     resize_handle("inspection-resize-handle", Axis::Horizontal)
@@ -20417,6 +20419,83 @@ while ($true) {
 
         let _ = std::fs::remove_dir_all(&ws_dir);
         let _ = std::fs::remove_dir_all(&cfg_dir);
+    }
+
+    #[gpui_kit::test]
+    fn git_log_sidebars_animate_independently_and_keep_toggles_pinned(cx: &mut TestAppContext) {
+        cx.background_executor.allow_parking();
+        let runtime = EngineRuntime::new().unwrap();
+        let ws = unique_test_dir("git-log-sidebars");
+        let cfg = unique_test_dir("git-log-sidebars-cfg");
+        let file = init_sidebar_repo(&ws);
+        run_test_git(&ws, &["add", "main.c"]);
+        run_test_git(&ws, &["commit", "-m", "initial"]);
+        let (wb, vcx) = open_test_workspace(cx, &runtime, &ws, &cfg, &file);
+        open_test_git_sidebar(&wb, vcx);
+        wait_for_git_sidebar(&wb, vcx);
+
+        let left = "git-log-branches-slot";
+        let right = "git-log-details-slot";
+        let (branches, details, left_btn, right_btn) = vcx.update(|window, cx| {
+            cx.set_reduce_motion(true);
+            wb.update(cx, |wb, cx| wb.open_results_tab(ResultsTab::GitHistory, cx));
+            window.render_frame(cx);
+            let start = (
+                window.find(left).bounds(),
+                window.find(right).bounds(),
+                window.find("git-log-toggle-branches-l").bounds(),
+                window.find("git-log-toggle-details-r").bounds(),
+            );
+            cx.set_reduce_motion(false);
+            window.click("git-log-toggle-branches-l", cx);
+            window.render_frame(cx);
+            window.click("git-log-toggle-details-r", cx);
+            window.render_frame(cx);
+            start
+        });
+        vcx.executor().advance_clock(Duration::from_millis(64));
+        vcx.update(|window, cx| {
+            window.render_frame(cx);
+            let l = window.find(left).bounds();
+            let r = window.find(right).bounds();
+            assert_eq!(l.left(), branches.left());
+            assert_eq!(r.right(), details.right());
+            assert!(l.size.width > px(0.) && l.size.width < branches.size.width);
+            assert!(r.size.width > px(0.) && r.size.width < details.size.width);
+            assert_eq!(window.find("git-log-toggle-branches-c").bounds(), left_btn);
+            assert_eq!(window.find("git-log-toggle-details-c").bounds(), right_btn);
+            window.click("git-log-toggle-branches-c", cx);
+            window.render_frame(cx);
+            assert_eq!(window.find(left).bounds(), l);
+        });
+        vcx.executor().advance_clock(Duration::from_secs(1));
+        vcx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find(left).bounds(), branches);
+            assert!(window.try_find(right).is_none());
+            assert_eq!(window.find("git-log-toggle-details-c").bounds(), right_btn);
+            cx.set_reduce_motion(true);
+            window.click("git-log-toggle-details-c", cx);
+            window.render_frame(cx);
+            assert_eq!(window.find(right).bounds(), details);
+            window.click("git-log-toggle-branches-l", cx);
+            window.render_frame(cx);
+            assert!(window.try_find(left).is_none());
+            assert_eq!(window.find("git-log-toggle-branches-c").bounds(), left_btn);
+
+            // In the editor the details toggle shares its edge with the close button.
+            window.click("git-log-placement-toggle", cx);
+            window.render_frame(cx);
+            let toggle = window.find("git-log-toggle-details-r").bounds();
+            let close = window.find("git-log-close-editor-b").bounds();
+            window.click("git-log-toggle-details-r", cx);
+            window.render_frame(cx);
+            assert!(window.try_find(right).is_none());
+            assert_eq!(window.find("git-log-toggle-details-c").bounds(), toggle);
+            assert_eq!(window.find("git-log-close-editor-a").bounds(), close);
+        });
+        let _ = std::fs::remove_dir_all(&ws);
+        let _ = std::fs::remove_dir_all(&cfg);
     }
 
     #[gpui_kit::test]

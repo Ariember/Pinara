@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use gpui_kit::base::Disableable as _;
+use gpui_kit::base::{Disableable as _, TestSupportExt as _};
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -17,8 +17,8 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     Anchor, AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    px,
+    ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    div, px,
 };
 use pinara_core::{
     GitBranchTreeRow, GitCommitDetail, GitCommitFileChange, GitCommitInfo, GitLogBranchScope,
@@ -32,16 +32,17 @@ use crate::panels::git::graph::{CommitGraphStyle, avatar_color, render_commit_gr
 use crate::panels::git::{
     BranchTreeView, GitModalDialog, git_status_color, render_tracking_counts,
 };
-use crate::ui;
+use crate::{motion, ui};
 
 const LOG_ROW_H: f32 = 24.0;
 const BRANCHES_W: f32 = 200.0;
 const DETAILS_W: f32 = 340.0;
+const TOGGLE_SIZE: f32 = 24.;
 
 #[inline(never)]
 pub fn render_git_log_view(
     wb: &PinaraWorkbench,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Context<PinaraWorkbench>,
 ) -> AnyElement {
     let Some(snap) = wb.git_panel.snapshot.as_ref() else {
@@ -58,18 +59,41 @@ pub fn render_git_log_view(
         );
     };
 
-    let header = render_log_header(wb, snap, cx);
-    let branches_pane = wb
-        .git_panel
-        .log
-        .branches_visible
-        .then(|| render_log_branches_pane(wb, snap, cx));
+    let log = &wb.git_panel.log;
+    let branches_w = motion::sample_sidebar_width(
+        "git-log-branches-width",
+        log.branches_visible,
+        px(BRANCHES_W),
+        false,
+        window,
+        cx,
+    );
+    let details_w = motion::sample_sidebar_width(
+        "git-log-details-width",
+        log.details_visible,
+        px(DETAILS_W),
+        false,
+        window,
+        cx,
+    );
+    let header = render_log_header(wb, snap, branches_w, details_w, window.rem_size(), cx);
+    let branches_pane = branches_w.map(|width| {
+        log_sidebar(
+            "git-log-branches-slot",
+            width,
+            log.branches_visible,
+            render_log_branches_pane(wb, snap, cx),
+        )
+    });
     let commit_list = render_log_commit_list(wb, snap, cx);
-    let details_pane = wb
-        .git_panel
-        .log
-        .details_visible
-        .then(|| render_log_details_pane(wb, snap, cx));
+    let details_pane = details_w.map(|width| {
+        log_sidebar(
+            "git-log-details-slot",
+            width,
+            log.details_visible,
+            render_log_details_pane(wb, snap, cx),
+        )
+    });
 
     v_flex()
         .id("pinara-git-log-view")
@@ -89,10 +113,30 @@ pub fn render_git_log_view(
         .into_any_element()
 }
 
+// Clip the full-width scroll views so text and file rows do not reflow during travel.
+fn log_sidebar(id: &'static str, width: Pixels, open: bool, content: AnyElement) -> AnyElement {
+    div()
+        .id(id)
+        .test_support()
+        .relative()
+        .flex_none()
+        .w(width)
+        .h_full()
+        .overflow_hidden()
+        .child(content)
+        .when(!open, |slot| {
+            slot.child(div().absolute().inset_0().occlude())
+        })
+        .into_any_element()
+}
+
 #[inline(never)]
 fn render_log_header(
     wb: &PinaraWorkbench,
     snap: &GitRepoSnapshot,
+    branches_w: Option<Pixels>,
+    details_w: Option<Pixels>,
+    rem: Pixels,
     cx: &mut Context<PinaraWorkbench>,
 ) -> AnyElement {
     let theme = cx.theme();
@@ -109,46 +153,62 @@ fn render_log_header(
     let show_hash = log.show_hash_col;
     let view = cx.entity();
 
-    let make_branches_toggle = |id: &'static str, cx: &mut Context<PinaraWorkbench>| {
-        Button::new(id)
-            .ghost()
-            .with_size(px(24.))
-            .icon(if branches_open {
-                PinaraIcon::SidebarOpen
-            } else {
-                PinaraIcon::SidebarClosed
-            })
-            .when(branches_open, |b| b.bg(accent_bg))
-            .tooltip(if branches_open {
-                tr!("git.log.hide_branches")
-            } else {
-                tr!("git.log.show_branches")
-            })
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.git_panel.log.branches_visible = !this.git_panel.log.branches_visible;
-                cx.notify();
-            }))
-    };
-
-    // Left segment aligned with Branches sidebar
-    let left_seg = branches_open.then(|| {
-        h_flex()
-            .w(px(BRANCHES_W))
+    // Keep the edge controls pinned and clickable even when the pane is narrower than a button.
+    let header_content = |width: Option<Pixels>, controls: Pixels| {
+        div()
+            .flex_none()
             .h_full()
-            .flex_shrink_0()
-            .px_2()
-            .gap_1p5()
-            .items_center()
-            .border_r_1()
-            .border_color(border_color)
-            .child(make_branches_toggle("git-log-toggle-branches-l", cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(Input::new(&log.branch_search_input).xsmall()),
-            )
-    });
+            .w((width.unwrap_or_default() - controls).max(px(0.)))
+            .overflow_hidden()
+    };
+    let branches_toggle = Button::new(if branches_open {
+        "git-log-toggle-branches-l"
+    } else {
+        "git-log-toggle-branches-c"
+    })
+    .ghost()
+    .with_size(px(TOGGLE_SIZE))
+    .icon(if branches_open {
+        PinaraIcon::SidebarOpen
+    } else {
+        PinaraIcon::SidebarClosed
+    })
+    .when(branches_open, |b| b.bg(accent_bg))
+    .tooltip(if branches_open {
+        tr!("git.log.hide_branches")
+    } else {
+        tr!("git.log.show_branches")
+    })
+    .on_click(cx.listener(|this, _, _, cx| {
+        this.git_panel.log.branches_visible = !this.git_panel.log.branches_visible;
+        cx.notify();
+    }));
+
+    let edge_padding = rem * 0.5;
+    let branch_gap = rem * 0.375;
+    let left_controls = edge_padding + px(TOGGLE_SIZE) + branch_gap;
+    let left_seg = h_flex()
+        .flex_none()
+        .h_full()
+        .pl(edge_padding)
+        .gap(branch_gap)
+        .child(branches_toggle)
+        .child(
+            header_content(branches_w, left_controls).children(branches_w.map(|_| {
+                h_flex()
+                    .w(px(BRANCHES_W) - left_controls)
+                    .h_full()
+                    .pr(edge_padding)
+                    .border_r_1()
+                    .border_color(border_color)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Input::new(&log.branch_search_input).xsmall()),
+                    )
+            })),
+        );
 
     // Branch filter pill
     let branch_active =
@@ -392,22 +452,24 @@ fn render_log_header(
                 )
         });
 
-    let make_details_toggle = |id: &'static str, cx: &mut Context<PinaraWorkbench>| {
-        Button::new(id)
-            .ghost()
-            .with_size(px(24.))
-            .icon(PinaraIcon::SplitView)
-            .when(details_open, |b| b.bg(accent_bg))
-            .tooltip(if details_open {
-                tr!("git.log.hide_details")
-            } else {
-                tr!("git.log.show_details")
-            })
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.git_panel.log.details_visible = !this.git_panel.log.details_visible;
-                cx.notify();
-            }))
-    };
+    let details_toggle = Button::new(if details_open {
+        "git-log-toggle-details-r"
+    } else {
+        "git-log-toggle-details-c"
+    })
+    .ghost()
+    .with_size(px(TOGGLE_SIZE))
+    .icon(PinaraIcon::SplitView)
+    .when(details_open, |b| b.bg(accent_bg))
+    .tooltip(if details_open {
+        tr!("git.log.hide_details")
+    } else {
+        tr!("git.log.show_details")
+    })
+    .on_click(cx.listener(|this, _, _, cx| {
+        this.git_panel.log.details_visible = !this.git_panel.log.details_visible;
+        cx.notify();
+    }));
 
     let placement_btn = in_editor.then(|| {
         Button::new("git-log-placement-toggle")
@@ -435,9 +497,6 @@ fn render_log_header(
                 .gap_1p5()
                 .items_center()
                 .overflow_hidden()
-                .when(!branches_open, |row| {
-                    row.child(make_branches_toggle("git-log-toggle-branches-c", cx))
-                })
                 .child(
                     div()
                         .w(px(176.))
@@ -491,61 +550,45 @@ fn render_log_header(
                             this.reload_git_log(false, window, cx);
                         })),
                 )
-                .children(placement_btn)
-                .when(!details_open, |row| {
-                    row.child(make_details_toggle("git-log-toggle-details-c", cx))
-                })
-                .when(in_editor && !details_open, |row| {
-                    row.child(
-                        Button::new("git-log-close-editor-a")
-                            .ghost()
-                            .with_size(px(24.))
-                            .icon(PinaraIcon::Close)
-                            .tooltip(tr!("git.log.close_log_view"))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.close_git_log_view(cx);
-                            })),
-                    )
-                }),
+                .children(placement_btn),
         );
 
-    let right_seg = details_open.then(|| {
-        h_flex()
-            .w(px(DETAILS_W))
-            .h_full()
-            .flex_shrink_0()
-            .px_2()
-            .gap_1()
-            .items_center()
-            .justify_between()
-            .border_l_1()
-            .border_color(border_color)
-            .child(
-                div()
+    let close_btn = in_editor.then(|| {
+        Button::new(if details_open {
+            "git-log-close-editor-b"
+        } else {
+            "git-log-close-editor-a"
+        })
+        .ghost()
+        .with_size(px(TOGGLE_SIZE))
+        .icon(PinaraIcon::Close)
+        .tooltip(tr!("git.log.close_log_view"))
+        .on_click(cx.listener(|this, _, _, cx| this.close_git_log_view(cx)))
+    });
+    let detail_gap = rem * 0.25;
+    let right_controls =
+        edge_padding + (px(TOGGLE_SIZE) + detail_gap) * if in_editor { 2. } else { 1. };
+    let right_seg = h_flex()
+        .flex_none()
+        .h_full()
+        .pr(edge_padding)
+        .gap(detail_gap)
+        .child(
+            header_content(details_w, right_controls).children(details_w.map(|_| {
+                h_flex()
+                    .w(px(DETAILS_W) - right_controls)
+                    .h_full()
+                    .pl(edge_padding)
+                    .border_l_1()
+                    .border_color(border_color)
                     .text_size(px(11.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(muted_fg)
-                    .child(tr!("git.log.commit_details")),
-            )
-            .child(
-                h_flex()
-                    .gap_1()
-                    .items_center()
-                    .child(make_details_toggle("git-log-toggle-details-r", cx))
-                    .when(in_editor, |row| {
-                        row.child(
-                            Button::new("git-log-close-editor-b")
-                                .ghost()
-                                .with_size(px(24.))
-                                .icon(PinaraIcon::Close)
-                                .tooltip(tr!("git.log.close_log_view"))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.close_git_log_view(cx);
-                                })),
-                        )
-                    }),
-            )
-    });
+                    .child(tr!("git.log.commit_details"))
+            })),
+        )
+        .child(details_toggle)
+        .children(close_btn);
 
     h_flex()
         .w_full()
@@ -553,9 +596,9 @@ fn render_log_header(
         .flex_shrink_0()
         .border_b_1()
         .border_color(border_color)
-        .children(left_seg)
+        .child(left_seg)
         .child(center_seg)
-        .children(right_seg)
+        .child(right_seg)
         .into_any_element()
 }
 

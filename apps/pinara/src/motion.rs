@@ -67,6 +67,20 @@ pub fn sample_panel_extent(
     spring(id, target, panel_spring(dragging), window, cx).max(px(0.))
 }
 
+/// Sample once per frame for both the header and body. Keep closing content mounted
+/// until the sidebar no longer occupies any visible space.
+pub fn sample_sidebar_width(
+    id: impl Into<TransitionId>,
+    open: bool,
+    width: Pixels,
+    dragging: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<Pixels> {
+    let extent = sample_panel_extent(id, open, width, dragging, window, cx);
+    (open || extent > px(PANEL_UNMOUNT_PX)).then_some(extent)
+}
+
 /// Renders a disclosure chevron that smoothly rotates `0°` (collapsed, right) ↔ `90°` (expanded, down).
 pub fn animated_chevron(
     id: impl Into<ElementId>,
