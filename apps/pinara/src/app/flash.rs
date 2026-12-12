@@ -1,4 +1,5 @@
 mod esp_idf;
+mod log;
 mod maintenance;
 pub(in crate::app) mod probes;
 
@@ -7,7 +8,7 @@ use pinara_core::{SerialDeviceConflictTarget, WorkflowAbortReason, WorkflowRunId
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
-use gpui_kit::base::Disableable as _;
+use gpui_kit::base::{Disableable as _, TestSupportExt as _};
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -18,8 +19,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    Anchor, AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    Styled as _, Task, Window, div,
+    Anchor, AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Role,
+    StatefulInteractiveElement as _, Styled as _, Task, Window, div, px,
 };
 use pinara_core::{
     BuildArtifact, DeviceBackendKind, DeviceBackendPreference, DeviceBackendRouter,
@@ -36,6 +37,7 @@ use pinara_engine::process::CancelToken;
 use tokio::sync::mpsc;
 
 use super::PinaraWorkbench;
+use crate::panels::log_highlight::LogPalette;
 use crate::ui::Tag;
 
 #[cfg(test)]
@@ -917,6 +919,7 @@ impl PinaraWorkbench {
             (_, Err(reason)) => (*reason).to_owned(),
         };
 
+        let palette = LogPalette::from_theme(cx.theme());
         let mut body = v_flex()
             .id("flash-body")
             .flex_1()
@@ -927,7 +930,7 @@ impl PinaraWorkbench {
             .text_sm()
             .child(row)
             .child(badges)
-            .child(detail);
+            .when(!running, |body| body.child(detail.clone()));
 
         if let Some(check_res) = &panel.probe_check.last_summary {
             match check_res {
@@ -945,29 +948,37 @@ impl PinaraWorkbench {
         if let Some(warning) = &panel.warning {
             body = body.child(div().text_color(cx.theme().warning).child(warning.clone()));
         }
-        if running {
-            body = body.child(panel.live_log.clone());
+        let summary = if running {
+            body = body.child(log::render_log(&panel.live_log, false, cx));
+            Some((detail, palette.blue))
         } else if let Some(record) = &panel.latest {
-            let status = match record.status {
-                FlashStatus::Succeeded if record.is_verified_success() => {
-                    tr!("devices.flash.status_verified_success")
-                }
-                FlashStatus::Succeeded => tr!("devices.flash.status_written_unverified"),
-                FlashStatus::Failed => tr!("devices.flash.status_failed"),
-                FlashStatus::Cancelled => tr!("devices.flash.status_cancelled"),
-                FlashStatus::TimedOut => tr!("devices.flash.status_timed_out"),
+            let (status, color) = match record.status {
+                FlashStatus::Succeeded if record.is_verified_success() => (
+                    tr!("devices.flash.status_verified_success"),
+                    palette.success,
+                ),
+                FlashStatus::Succeeded => (
+                    tr!("devices.flash.status_written_unverified"),
+                    palette.warning,
+                ),
+                FlashStatus::Failed => (tr!("devices.flash.status_failed"), palette.danger),
+                FlashStatus::Cancelled => (tr!("devices.flash.status_cancelled"), palette.muted),
+                FlashStatus::TimedOut => (tr!("devices.flash.status_timed_out"), palette.danger),
             };
-            body = body
-                .child(tr!(
-                    "devices.flash.latest_record_summary",
-                    status = status,
-                    profile = format!(
-                        "{} ({})",
-                        record.profile_display_name,
-                        record.backend_kind.label()
-                    ),
-                    duration_ms = record.duration_ms
-                ))
+            let summary = tr!(
+                "devices.flash.latest_record_summary",
+                status = status,
+                profile = format!(
+                    "{} ({})",
+                    record.profile_display_name,
+                    record.backend_kind.label()
+                ),
+                duration_ms = record.duration_ms
+            );
+            let metadata = v_flex()
+                .text_color(palette.muted)
+                .text_size(px(11.5))
+                .line_height(px(16.))
                 .child(tr!(
                     "devices.flash.latest_record_artifact",
                     artifact_id = record.artifact_id.as_str(),
@@ -984,16 +995,44 @@ impl PinaraWorkbench {
                             sha256 = img_sha
                         ))
                     },
-                )
-                .when_some(record.failure_message.clone(), |body, error| {
-                    body.child(error)
-                })
-                .child(
-                    div()
-                        .font_family(cx.theme().mono_font_family.clone())
-                        .child(record.backend_log_tail.join("\n")),
                 );
-        }
-        body.into_any_element()
+            body = body
+                .child(metadata)
+                .when_some(record.failure_message.clone(), |body, error| {
+                    body.child(div().text_color(color).child(error))
+                })
+                .child(log::render_log(
+                    &record.backend_log_tail.join("\n"),
+                    record.backend_log_truncated,
+                    cx,
+                ));
+            Some((summary, color))
+        } else {
+            None
+        };
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .child(body)
+            .when_some(summary, |panel, (text, color)| {
+                panel.child(
+                    div()
+                        .id("flash-status")
+                        .test_support()
+                        .role(Role::Status)
+                        .aria_label(text.clone())
+                        .flex_shrink_0()
+                        .border_t_1()
+                        .border_color(palette.separator)
+                        .bg(palette.badge_bg(color))
+                        .px_2()
+                        .py_1()
+                        .text_size(px(12.))
+                        .line_height(px(16.))
+                        .text_color(color)
+                        .child(text),
+                )
+            })
+            .into_any_element()
     }
 }

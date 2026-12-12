@@ -447,11 +447,11 @@ impl PinaraWorkbench {
             .when_some(self.flash_panel.esp_result.clone(), |body, status| {
                 body.child(status)
             })
-            .child(
-                div()
-                    .font_family(cx.theme().mono_font_family.clone())
-                    .child(self.flash_panel.live_log.clone()),
-            )
+            .child(super::log::render_log(
+                &self.flash_panel.live_log,
+                false,
+                cx,
+            ))
             .into_any_element()
     }
 }

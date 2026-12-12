@@ -1,3 +1,19 @@
+[log_write]
+zh = "写入"
+en = "Write"
+
+[log_verify]
+zh = "校验"
+en = "Verify"
+
+[log_reset]
+zh = "复位"
+en = "Reset"
+
+[log_tail_only]
+zh = "… 仅保留最近 {count} 行烧录日志"
+en = "… Only the last {count} flash log lines were retained"
+
 [live_log_omitted]
 zh = "\n…部分实时日志已省略…\n"
 en = "\n…some live log output omitted…\n"

@@ -2049,7 +2049,7 @@ fn render_background_log_row(
 
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
-fn render_terminal_log_row(
+pub(crate) fn render_terminal_log_row(
     tag: Option<SharedString>,
     tag_color: gpui_kit::Hsla,
     severity: LogSeverity,

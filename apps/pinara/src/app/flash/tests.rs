@@ -107,6 +107,49 @@ pub(in crate::app) fn f103_workbench<'a>(
 }
 
 #[gpui_kit::test]
+fn long_flash_log_keeps_the_current_stage_visible(cx: &mut TestAppContext) {
+    use pinara_core::FlashStage;
+    use pinara_engine::process::CancelToken;
+
+    cx.background_executor.allow_parking();
+    let root = unique_test_dir("flash-log");
+    let (wb, vcx) = cx.add_window_view(|window, cx| {
+        gpui_kit::init(cx);
+        gpui_kit::base::set_reduce_motion_preference(
+            gpui_kit::base::ReduceMotionPreference::Reduce,
+            cx,
+        );
+        PinaraWorkbench::new_with_config(
+            EngineRuntime::new().unwrap(),
+            None,
+            None,
+            WorkbenchConfig {
+                config_dir: Some(root.join("config")),
+                auto_probe_tools_on_startup: false,
+                ..Default::default()
+            },
+            window,
+            cx,
+        )
+    });
+    vcx.update(|window, cx| {
+        wb.update(cx, |w, cx| {
+            w.open_results_tab(ResultsTab::Flash, cx);
+            w.flash_panel.cancel = Some(CancelToken::new());
+            w.flash_panel.stage = Some(FlashStage::ResettingTarget);
+            w.flash_panel.live_log = "Info : device id = 0x00006410\r\n".repeat(100);
+            w.flash_panel
+                .live_log
+                .push_str("** Verified OK **\n** Resetting Target **");
+        });
+        window.render_frame(cx);
+        let status = window.find("flash-status");
+        assert!(status.visible());
+        assert_eq!(status.label(), Some(FlashStage::ResettingTarget.label()));
+    });
+}
+
+#[gpui_kit::test]
 fn esp_project_uses_idf_panels_before_trust(cx: &mut TestAppContext) {
     cx.background_executor.allow_parking();
     let root = unique_test_dir("esp-ui");
