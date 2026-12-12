@@ -48,7 +48,6 @@ impl PinaraWorkbench {
     pub(super) fn prepare_quick_open_source(&mut self, cx: &mut Context<Self>) {
         self.quick_open.cancel_workers();
         self.quick_open.epoch = Some(self.workspace_epoch);
-        self.quick_open.notice = None;
         let mode = self.quick_open.query.mode;
         let candidates = match mode {
             Mode::Languages => self.quick_open_languages(cx),
@@ -159,21 +158,20 @@ impl PinaraWorkbench {
                         }
                         this.quick_open.candidates = Arc::new(candidates);
                         if result.truncated {
-                            this.quick_open.notice = Some(tr!(
+                            this.notices.warning(tr!(
                                 "workbench.quick_open.scan_limited",
                                 count = scan::MAX_FILES
                             ));
                         } else if result.skipped > 0 {
-                            this.quick_open.notice = Some(tr!(
+                            this.notices.warning(tr!(
                                 "workbench.quick_open.scan_skipped",
                                 count = result.skipped
                             ));
                         }
                     }
-                    Err(error) => {
-                        this.quick_open.notice =
-                            Some(tr!("workbench.quick_open.scan_failed", error = error))
-                    }
+                    Err(error) => this
+                        .notices
+                        .error(tr!("workbench.quick_open.scan_failed", error = error)),
                 }
                 this.filter_quick_open(cx);
             });
@@ -187,8 +185,8 @@ impl PinaraWorkbench {
     fn scan_quick_open_symbols(&mut self, cx: &mut Context<Self>) {
         let Some(tab) = self.active_tab() else { return };
         if tab.editor.entity().read(cx).text().len() > pinara_core::outline::MAX_OUTLINE_BYTES {
-            self.quick_open.notice =
-                Some(tr!("workbench.quick_open.symbol_large_file").to_string());
+            self.notices
+                .warning(tr!("workbench.quick_open.symbol_large_file").to_string());
             return;
         }
         let document = tab.meta.id;
@@ -227,8 +225,8 @@ impl PinaraWorkbench {
                     || this.tab_strip.active_id() != Some(document)
                 {
                     this.prepare_quick_open_source(cx);
-                    this.quick_open.notice =
-                        Some(tr!("workbench.quick_open.symbol_stale").to_string());
+                    this.notices
+                        .warning(tr!("workbench.quick_open.symbol_stale").to_string());
                     return;
                 }
                 match result {
@@ -257,14 +255,12 @@ impl PinaraWorkbench {
                                 .collect(),
                         );
                     }
-                    Ok(Err(error)) => {
-                        this.quick_open.notice =
-                            Some(tr!("workbench.quick_open.symbol_failed", error = error))
-                    }
-                    Err(_) => {
-                        this.quick_open.notice =
-                            Some(tr!("workbench.quick_open.scan_timeout").to_string())
-                    }
+                    Ok(Err(error)) => this
+                        .notices
+                        .error(tr!("workbench.quick_open.symbol_failed", error = error)),
+                    Err(_) => this
+                        .notices
+                        .error(tr!("workbench.quick_open.scan_timeout").to_string()),
                 }
                 this.filter_quick_open(cx);
             });

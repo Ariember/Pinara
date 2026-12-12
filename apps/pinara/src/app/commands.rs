@@ -486,7 +486,7 @@ impl PinaraWorkbench {
             return;
         };
         let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
-            self.status_notice = tr!("workbench.commands.clip_empty").to_owned();
+            self.report_warning(tr!("workbench.commands.clip_empty").to_owned());
             cx.notify();
             return;
         };

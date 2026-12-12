@@ -210,8 +210,6 @@ pub fn render_workspace_search_view(
 
     let summary: Option<String> = if st.running {
         Some(tr!("panels.search.searching").to_string())
-    } else if let Some(err) = &st.error {
-        Some(err.clone())
     } else {
         st.result.as_ref().map(|r| {
             let files = st.files;

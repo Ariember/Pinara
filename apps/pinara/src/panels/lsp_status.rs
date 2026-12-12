@@ -341,7 +341,6 @@ fn render_lsp_binding_summary(
     let lsp = &wb.lsp_state;
     let border_color = cx.theme().border;
     let muted_fg = cx.theme().muted_foreground;
-    let danger_fg = cx.theme().danger;
     let warning_fg = cx.theme().warning;
 
     let binding_line = if let Some(dir) = &lsp.bound_compile_commands_dir {
@@ -416,13 +415,6 @@ fn render_lsp_binding_summary(
             )
         })
         .children(clangd_feedback)
-        .when_some(lsp.last_error.as_ref(), |col, err| {
-            col.child(
-                div()
-                    .text_color(danger_fg)
-                    .child(tr!("panels.lsp.error_line", err = err)),
-            )
-        })
         .when(!lsp.conflicting_files.is_empty(), |col| {
             let samples = lsp
                 .conflicting_files

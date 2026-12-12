@@ -124,10 +124,10 @@ impl PinaraWorkbench {
             Ok(Some(keyword)) => keyword,
             Ok(None) => return,
             Err(()) => {
-                self.status_notice = tr!(
+                self.report_warning(tr!(
                     "panels.editor_bars.keyword_too_long",
                     limit = MAX_KEYWORD_BYTES
-                );
+                ));
                 cx.notify();
                 return;
             }
@@ -213,11 +213,13 @@ impl PinaraWorkbench {
                         });
                         wb.editor_bars.keyword.decorations = Some(decorations);
                         if truncated {
-                            wb.status_notice =
-                                tr!("panels.editor_bars.keyword_limited", limit = MAX_MATCHES);
+                            wb.report_warning(tr!(
+                                "panels.editor_bars.keyword_limited",
+                                limit = MAX_MATCHES
+                            ));
                         }
                     }
-                    Err(()) => wb.status_notice = tr!("panels.editor_bars.keyword_timeout").into(),
+                    Err(()) => wb.report_warning(tr!("panels.editor_bars.keyword_timeout").into()),
                 }
                 wb.editor_bars.keyword.worker = None;
                 cx.notify();

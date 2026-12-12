@@ -1242,8 +1242,6 @@ pub struct SettingsModalState {
     pub terminal_custom_shell_input: Entity<InputState>,
     pub ruler_input: Entity<InputState>,
     tree_exclude_input: Entity<gpui_kit::component::input::TextareaState>,
-    tree_exclude_error: Option<String>,
-    pub invalid_rulers: bool,
     pub font_picker_open: bool,
     font_picker_target: FontTarget,
     font_picker_selected_index: usize,
@@ -1294,7 +1292,7 @@ impl SettingsModalState {
         });
 
         let (ruler_input, ruler_sub) = preferences::ruler_input(window, cx);
-        let (tree_exclude_input, tree_exclude_sub) = file_preferences::exclusion_input(window, cx);
+        let tree_exclude_input = file_preferences::exclusion_input(window, cx);
         let terminal_custom_shell_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr!("settings.general.terminal_custom_shell_placeholder"))
@@ -1358,8 +1356,6 @@ impl SettingsModalState {
             terminal_custom_shell_input,
             ruler_input,
             tree_exclude_input,
-            tree_exclude_error: None,
-            invalid_rulers: false,
             font_picker_open: false,
             font_picker_target: FontTarget::Interface,
             font_picker_selected_index: 0,
@@ -1383,7 +1379,6 @@ impl SettingsModalState {
                 term_shell_sub,
                 font_search_sub,
                 ruler_sub,
-                tree_exclude_sub,
             ],
         )
     }
@@ -1642,7 +1637,6 @@ fn render_nav_sidebar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -
 fn render_right_pane(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> AnyElement {
     let muted_fg = cx.theme().muted_foreground;
     let text_fg = cx.theme().foreground;
-    let danger_fg = cx.theme().danger;
     let searching = wb.settings_ui.is_searching();
     let page_title = if searching {
         tr!("settings.general.breadcrumb_search_results")
@@ -1691,27 +1685,6 @@ fn render_right_pane(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) ->
                 })),
         );
 
-    let config_error_banner = wb
-        .settings_ui
-        .config_load_error
-        .as_ref()
-        .or(wb.settings_ui.last_save_error.as_ref())
-        .map(|err| {
-            div()
-                .mx(px(20.))
-                .mb(px(8.))
-                .px(px(12.))
-                .py(px(8.))
-                .rounded(px(8.))
-                .bg(danger_fg.opacity(0.10))
-                .border_1()
-                .border_color(danger_fg.opacity(0.35))
-                .text_xs()
-                .text_color(danger_fg)
-                .child(tr!("settings.general.config_io_error", err = err))
-                .into_any_element()
-        });
-
     let body = if searching {
         render_search_results_body(wb, cx)
     } else {
@@ -1739,7 +1712,6 @@ fn render_right_pane(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) ->
         .rounded_tr(px(INNER_CARD_RADIUS))
         .rounded_br(px(INNER_CARD_RADIUS))
         .child(header)
-        .children(config_error_banner)
         .child(body)
         .into_any_element()
 }
@@ -5019,13 +4991,17 @@ fn render_about_page(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) ->
                 this.updates.cancel();
             }
         }));
+    let update_message = wb.updates.message();
     let updates = render_group(
         None,
         vec![
             render_setting_row(
                 "about-update-row",
                 tr!("settings.general.about_updates"),
-                Some(&wb.updates.message()),
+                match &wb.updates {
+                    UpdateState::Done(_) => None,
+                    _ => Some(&update_message),
+                },
                 None,
                 check.into_any_element(),
                 cx,

@@ -64,7 +64,7 @@ impl PinaraWorkbench {
         let snapshot = match self.capture_exit_drafts(cx) {
             Ok(snapshot) => snapshot,
             Err(error) => {
-                self.status_notice = error;
+                self.report_error(error);
                 cx.notify();
                 return;
             }
@@ -108,7 +108,7 @@ impl PinaraWorkbench {
             cancel,
             _task: task,
         });
-        self.status_notice = tr!("workbench.drafts.busy").into();
+        self.report_warning(tr!("workbench.drafts.busy").into());
         cx.notify();
     }
 }

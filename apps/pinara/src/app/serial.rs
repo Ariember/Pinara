@@ -103,7 +103,7 @@ enum Update {
     Gap(u64),
     Capture {
         active: bool,
-        message: String,
+        message: Result<String, String>,
     },
 }
 
@@ -166,9 +166,9 @@ impl SerialPanel {
         }
     }
 
-    fn apply(&mut self, generation: u64, update: Update) {
+    fn apply(&mut self, generation: u64, update: Update) -> Option<Result<String, String>> {
         if self.generation != generation {
-            return;
+            return None;
         }
         match update {
             Update::Written(result) => {
@@ -177,9 +177,11 @@ impl SerialPanel {
                     Ok((at, bytes)) => {
                         self.log.push(SerialDirection::Tx, at, &bytes);
                         self.status = tr!("devices.serial.status_sent_bytes", bytes = bytes.len());
+                        return Some(Ok(self.status.clone()));
                     }
                     Err(error) => {
-                        self.status = tr!("devices.serial.status_send_failed", error = error)
+                        self.status = tr!("devices.serial.status_send_failed", error = error);
+                        return Some(Err(self.status.clone()));
                     }
                 }
             }
@@ -201,6 +203,7 @@ impl SerialPanel {
                 self.selected = Some(port);
                 self.session = Some(session);
                 self.state = SerialState::Connected;
+                return Some(Ok(self.status.clone()));
             }
             Update::Opened(..) => {}
             Update::Received {
@@ -225,9 +228,13 @@ impl SerialPanel {
                 self.recording = active;
                 self.capture_pending = false;
                 self.file_busy = self.exporting;
-                self.file_status = message;
+                self.file_status = match &message {
+                    Ok(msg) | Err(msg) => msg.clone(),
+                };
+                return Some(message);
             }
         }
+        None
     }
 }
 
@@ -305,11 +312,13 @@ impl PinaraWorkbench {
                                 "devices.serial.status_enumerated_ports",
                                 count = ports.len()
                             );
+                            this.notices.success(panel.status.clone());
                         }
                         panel.ports = ports;
                     }
                     Err(error) => {
-                        panel.status = tr!("devices.serial.status_enum_failed", error = error)
+                        panel.status = tr!("devices.serial.status_enum_failed", error = error);
+                        this.notices.error(panel.status.clone());
                     }
                 }
                 cx.notify();
@@ -528,6 +537,7 @@ impl PinaraWorkbench {
         }
         if lease.port.device_id.trim().is_empty() {
             self.serial_panel.status = tr!("devices.serial.err_missing_device_id").into();
+            self.notices.error(self.serial_panel.status.clone());
             cx.notify();
             return;
         }
@@ -558,6 +568,7 @@ impl PinaraWorkbench {
         }
         let Some(selected) = panel.selected.clone() else {
             panel.status = tr!("devices.serial.err_select_port_first").into();
+            self.notices.error(panel.status.clone());
             cx.notify();
             return;
         };
@@ -565,6 +576,7 @@ impl PinaraWorkbench {
             Ok(config) => config,
             Err(error) => {
                 panel.status = error.into();
+                self.notices.error(panel.status.clone());
                 cx.notify();
                 return;
             }
@@ -609,7 +621,11 @@ impl PinaraWorkbench {
                 if this
                     .update(cx, |this, cx| {
                         for update in batch.drain(..) {
-                            this.serial_panel.apply(generation, update);
+                            match this.serial_panel.apply(generation, update) {
+                                Some(Ok(message)) => this.notices.success(message),
+                                Some(Err(message)) => this.notices.error(message),
+                                None => {}
+                            }
                         }
                         cx.notify();
                     })
@@ -648,6 +664,7 @@ impl PinaraWorkbench {
                 panel.capture_pending = false;
                 panel.file_busy = panel.exporting;
                 panel.log.finish_stream();
+                let failed = result.is_err();
                 panel.status = match result {
                     Ok(()) => tr!("devices.serial.status_closed").into(),
                     Err(error) => error.message,
@@ -656,6 +673,11 @@ impl PinaraWorkbench {
                     let error = panel.status.clone();
                     this.serial_reconnect(cx);
                     this.serial_panel.status = format!("{error} · {}", this.serial_panel.status);
+                }
+                if failed {
+                    this.notices.error(this.serial_panel.status.clone());
+                } else {
+                    this.notices.success(this.serial_panel.status.clone());
                 }
                 cx.notify();
             });
@@ -682,6 +704,7 @@ impl PinaraWorkbench {
             Ok(_) => return,
             Err(error) => {
                 panel.status = error;
+                self.notices.error(panel.status.clone());
                 cx.notify();
                 return;
             }
@@ -691,7 +714,10 @@ impl PinaraWorkbench {
         };
         match commands.try_send(SerialCommand::Write(session, bytes)) {
             Ok(()) => panel.sending = true,
-            Err(_) => panel.status = tr!("devices.serial.err_tx_queue_unavailable").into(),
+            Err(_) => {
+                panel.status = tr!("devices.serial.err_tx_queue_unavailable").into();
+                self.notices.error(panel.status.clone());
+            }
         }
         cx.notify();
     }
@@ -721,7 +747,10 @@ impl PinaraWorkbench {
                 panel.capture_pending = true;
                 panel.file_busy = true;
             }
-            Err(_) => panel.file_status = tr!("devices.serial.err_recorder_unavailable").into(),
+            Err(_) => {
+                panel.file_status = tr!("devices.serial.err_recorder_unavailable").into();
+                self.notices.error(panel.file_status.clone());
+            }
         }
         cx.notify();
     }
@@ -772,10 +801,16 @@ impl PinaraWorkbench {
                 panel.export_cancel = None;
                 panel.exporting = false;
                 panel.file_busy = panel.capture_pending;
+                let failed = result.is_err();
                 panel.file_status = match result {
                     Ok(path) => tr!("devices.serial.status_exported_to", path = path.display()),
                     Err(error) => tr!("devices.serial.export_failed", error = error),
                 };
+                if failed {
+                    this.notices.error(panel.file_status.clone());
+                } else {
+                    this.notices.success(panel.file_status.clone());
+                }
                 cx.notify();
             });
         })
@@ -918,21 +953,24 @@ impl Capture {
         let message = match result {
             Ok(FileResult::Opened(Ok((path, recorder)))) => {
                 self.recorder = Some(recorder);
-                tr!(
+                Ok(tr!(
                     "devices.serial.status_recording_rx_to",
                     path = path.display()
-                )
+                ))
             }
-            Ok(FileResult::Closed(Ok(summary))) => tr!(
+            Ok(FileResult::Closed(Ok(summary))) => Ok(tr!(
                 "devices.serial.status_recording_finished",
                 written = summary.written_bytes,
                 dropped = summary.dropped_bytes,
                 expired = summary.expired_bytes
-            ),
+            )),
             Ok(FileResult::Opened(Err(error)) | FileResult::Closed(Err(error))) => {
-                tr!("devices.serial.status_recording_failed", error = error)
+                Err(tr!("devices.serial.status_recording_failed", error = error))
             }
-            Err(error) => tr!("devices.serial.status_recording_task_failed", error = error),
+            Err(error) => Err(tr!(
+                "devices.serial.status_recording_task_failed",
+                error = error
+            )),
         };
         Update::Capture {
             active: self.recorder.is_some(),

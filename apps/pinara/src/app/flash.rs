@@ -57,7 +57,6 @@ pub(super) struct FlashPanel {
     latest: Option<FlashRecord>,
     pub(super) warning: Option<String>,
     task: Option<Task<()>>,
-    esp_result: Option<String>,
 }
 
 impl FlashPanel {
@@ -607,6 +606,20 @@ impl PinaraWorkbench {
                                 outcome.record.duration_ms
                             )
                         });
+                        if matches!(outcome.record.status, FlashStatus::Succeeded)
+                            && success.is_none()
+                        {
+                            this.notices
+                                .warning(tr!("devices.flash.status_written_unverified").into());
+                        } else if matches!(outcome.record.status, FlashStatus::Cancelled)
+                            && workflow_run_id.is_none()
+                        {
+                            this.notices.push(
+                                BannerTone::Info,
+                                tr!("devices.flash.status_cancelled").into(),
+                                None,
+                            );
+                        }
                         panel.latest = Some(outcome.record);
                         panel.warning = match (&status_res, outcome.record_persist_warning) {
                             (Err(WorkflowAbortReason::FlashFailed { detail }), Some(warning)) => {
@@ -976,29 +989,12 @@ impl PinaraWorkbench {
             );
         }
 
-        if let Some(message) = &panel.probe_check.last_success {
-            body = body.child(div().text_color(cx.theme().success).child(message.clone()));
-        }
         let summary = if running {
             body = body.child(log::render_log(&panel.live_log, false, cx));
             panel
                 .stage
                 .map(|stage| (stage.label().to_owned(), palette.blue))
         } else if let Some(record) = &panel.latest {
-            let status = match record.status {
-                FlashStatus::Succeeded if record.is_verified_success() => None,
-                FlashStatus::Succeeded => Some((
-                    tr!("devices.flash.status_written_unverified"),
-                    palette.warning,
-                )),
-                FlashStatus::Failed => Some((tr!("devices.flash.status_failed"), palette.danger)),
-                FlashStatus::Cancelled => {
-                    Some((tr!("devices.flash.status_cancelled"), palette.muted))
-                }
-                FlashStatus::TimedOut => {
-                    Some((tr!("devices.flash.status_timed_out"), palette.danger))
-                }
-            };
             let metadata = v_flex()
                 .text_color(palette.muted)
                 .text_size(px(11.5))
@@ -1025,19 +1021,7 @@ impl PinaraWorkbench {
                 record.backend_log_truncated,
                 cx,
             ));
-            status.map(|(status, color)| {
-                let summary = tr!(
-                    "devices.flash.latest_record_summary",
-                    status = status,
-                    profile = format!(
-                        "{} ({})",
-                        record.profile_display_name,
-                        record.backend_kind.label()
-                    ),
-                    duration_ms = record.duration_ms
-                );
-                (summary, color)
-            })
+            None
         } else {
             None
         };
@@ -1050,18 +1034,6 @@ impl PinaraWorkbench {
                     div()
                         .id("flash-status")
                         .test_support()
-                        .when_some(
-                            panel
-                                .latest
-                                .as_ref()
-                                .filter(|_| !running)
-                                .and_then(|record| record.failure_message.clone()),
-                            |bar, reason| {
-                                bar.tooltip(move |window, cx| {
-                                    Tooltip::new(reason.clone()).build(window, cx)
-                                })
-                            },
-                        )
                         .role(Role::Status)
                         .aria_label(text.clone())
                         .flex_shrink_0()

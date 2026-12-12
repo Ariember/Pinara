@@ -83,12 +83,12 @@ impl PinaraWorkbench {
     ) {
         self.drag_edit.paths.cancel();
         if paths.is_empty() || paths.len() > MAX_PATHS {
-            self.status_notice = PathError::Count.message();
+            self.report_error(PathError::Count.message());
             cx.notify();
             return;
         }
         let Ok(permit) = self.drag_edit.paths.slot.clone().try_acquire_owned() else {
-            self.status_notice = tr!("editor.drag.path_busy").into();
+            self.report_warning(tr!("editor.drag.path_busy").into());
             cx.notify();
             return;
         };
@@ -145,7 +145,7 @@ impl PinaraWorkbench {
                         }
                     }
                     Err(error) => {
-                        wb.status_notice = error.message();
+                        wb.report_error(error.message());
                         cx.notify();
                     }
                 }

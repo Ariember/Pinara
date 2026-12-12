@@ -81,7 +81,6 @@ pub struct CmakeProjectState {
     pub toolchain_verification: Option<CmakeToolchainVerification>,
     pub file_api_error: Option<String>,
     pub last_configure_error: Option<String>,
-    pub last_notice: Option<String>,
 
     pub keil_project: Option<UvprojxProject>,
     pub keil_parse_error: Option<String>,
@@ -151,7 +150,6 @@ impl CmakeProjectState {
             toolchain_verification: None,
             file_api_error: None,
             last_configure_error: None,
-            last_notice: None,
             keil_project: None,
             keil_parse_error: None,
             selected_keil_target: None,
@@ -221,7 +219,6 @@ impl CmakeProjectState {
         self.toolchain_verification = None;
         self.file_api_error = None;
         self.last_configure_error = None;
-        self.last_notice = None;
         self.keil_project = None;
         self.keil_parse_error = None;
         self.selected_keil_target = None;
@@ -582,7 +579,6 @@ pub fn render_cmake_sidebar_view(
                 .child(render_probe_summary_row(wb, cx))
         })
         .child(render_cmake_status_summary(wb, cx))
-        .children(render_cmake_alerts(wb, cx))
         .when_some(
             wb.cmake_project.preset_draft_preview.as_ref(),
             |el, preview| {
@@ -1991,8 +1987,8 @@ fn render_cmake_status_summary(
                 } else {
                     Some(tr!("panels.cmake.compile_db_invalid").to_string())
                 }
-            } else if let Some(err) = &st.derived_db_error {
-                Some(err.clone())
+            } else if st.derived_db_error.is_some() {
+                Some(tr!("panels.cmake.compile_db_invalid").to_string())
             } else {
                 Some(tr!("panels.cmake.compile_db_missing").to_string())
             }
@@ -2132,11 +2128,7 @@ fn render_cmake_status_summary(
         .into_any_element()
 }
 
-#[inline(never)]
-fn render_cmake_alerts(
-    wb: &PinaraWorkbench,
-    cx: &mut Context<PinaraWorkbench>,
-) -> Option<AnyElement> {
+pub(crate) fn notify_cmake_issues(wb: &mut PinaraWorkbench) {
     let st = &wb.cmake_project;
     let is_cmake_family = matches!(
         st.active_provider_kind(),
@@ -2156,197 +2148,40 @@ fn render_cmake_alerts(
                 .flatten()
         });
 
-    let preset_error_count = if is_cmake_family {
-        st.presets
-            .as_ref()
-            .map(|c| {
-                c.issues
-                    .iter()
-                    .filter(|i| i.severity == PresetIssueSeverity::Error)
-                    .count()
-            })
-            .unwrap_or(0)
-    } else {
-        0
-    };
-
-    if st.project_config_error.is_none()
-        && st.local_config_error.is_none()
-        && st.keil_parse_error.is_none()
-        && st.makefile_parse_error.is_none()
-        && st.last_configure_error.is_none()
-        && st.file_api_error.is_none()
-        && mismatch_detail.is_none()
-        && preset_error_count == 0
-        && st.last_notice.is_none()
-    {
-        return None;
-    }
-
-    let border_color = cx.theme().border;
-    let danger_color = cx.theme().danger;
-    let warning_color = cx.theme().warning;
-    let secondary_bg = cx.theme().secondary;
-
-    let mut box_el = v_flex().w_full().gap_1();
-
-    if let Some(err) = &st.project_config_error {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px_2()
-                .py_1()
-                .text_xs()
-                .text_color(danger_color)
-                .bg(secondary_bg)
-                .border_1()
-                .border_color(danger_color)
-                .rounded_sm()
-                .child(tr!("panels.cmake.alert_project_cfg_failed", err = err)),
-        );
-    }
-
-    if let Some(err) = &st.local_config_error {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px_2()
-                .py_1()
-                .text_xs()
-                .text_color(danger_color)
-                .bg(secondary_bg)
-                .border_1()
-                .border_color(danger_color)
-                .rounded_sm()
-                .child(tr!("panels.cmake.alert_local_cfg_failed", err = err)),
-        );
-    }
-
-    if let Some(err) = &st.keil_parse_error {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px_2()
-                .py_1()
-                .text_xs()
-                .text_color(danger_color)
-                .bg(secondary_bg)
-                .border_1()
-                .border_color(danger_color)
-                .rounded_sm()
-                .child(tr!("panels.cmake.alert_keil_parse_failed", err = err)),
-        );
-    }
-
-    if let Some(err) = &st.makefile_parse_error {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px_2()
-                .py_1()
-                .text_xs()
-                .text_color(danger_color)
-                .bg(secondary_bg)
-                .border_1()
-                .border_color(danger_color)
-                .rounded_sm()
-                .child(tr!("panels.cmake.alert_makefile_parse_failed", err = err)),
-        );
-    }
-
-    if let Some(err) = &st.last_configure_error {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px_2()
-                .py_1()
-                .text_xs()
-                .text_color(danger_color)
-                .bg(secondary_bg)
-                .border_1()
-                .border_color(danger_color)
-                .rounded_sm()
-                .child(tr!("panels.cmake.alert_configure_failed", err = err)),
-        );
-    }
-
-    if let Some(err) = &st.file_api_error {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px_2()
-                .py_1()
-                .text_xs()
-                .text_color(warning_color)
-                .bg(secondary_bg)
-                .border_1()
-                .border_color(warning_color)
-                .rounded_sm()
-                .child(tr!("panels.cmake.alert_file_api_warning", err = err)),
-        );
-    }
-
     if let Some(detail) = mismatch_detail {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px_2()
-                .py_1()
-                .text_xs()
-                .text_color(warning_color)
-                .bg(secondary_bg)
-                .border_1()
-                .border_color(warning_color)
-                .rounded_sm()
-                .child(tr!("panels.cmake.alert_compiler_mismatch", detail = detail)),
-        );
+        wb.notices
+            .warning(tr!("panels.cmake.alert_compiler_mismatch", detail = detail));
     }
-
-    if preset_error_count > 0
-        && let Some(catalog) = &st.presets
-    {
+    if let Some(err) = &st.project_config_error {
+        wb.notices
+            .error(tr!("panels.cmake.alert_project_cfg_failed", err = err));
+    }
+    if let Some(err) = &st.local_config_error {
+        wb.notices
+            .error(tr!("panels.cmake.alert_local_cfg_failed", err = err));
+    }
+    if let Some(err) = &st.keil_parse_error {
+        wb.notices
+            .error(tr!("panels.cmake.alert_keil_parse_failed", err = err));
+    }
+    if let Some(err) = &st.makefile_parse_error {
+        wb.notices
+            .error(tr!("panels.cmake.alert_makefile_parse_failed", err = err));
+    }
+    if is_cmake_family && let Some(catalog) = &st.presets {
         for issue in catalog
             .issues
             .iter()
             .filter(|i| i.severity == PresetIssueSeverity::Error)
             .take(4)
         {
-            box_el = box_el.child(
-                div()
-                    .w_full()
-                    .px_2()
-                    .py_1()
-                    .text_xs()
-                    .text_color(danger_color)
-                    .bg(secondary_bg)
-                    .border_1()
-                    .border_color(danger_color)
-                    .rounded_sm()
-                    .child(tr!(
-                        "panels.cmake.alert_presets_error",
-                        file = issue.file.display(),
-                        message = issue.message
-                    )),
-            );
+            wb.notices.error(tr!(
+                "panels.cmake.alert_presets_error",
+                file = issue.file.display(),
+                message = issue.message
+            ));
         }
     }
-
-    if let Some(notice) = &st.last_notice {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px_2()
-                .py_1()
-                .text_xs()
-                .bg(secondary_bg)
-                .border_1()
-                .border_color(border_color)
-                .rounded_sm()
-                .child(notice.clone()),
-        );
-    }
-
-    Some(box_el.into_any_element())
 }
 
 #[inline(never)]

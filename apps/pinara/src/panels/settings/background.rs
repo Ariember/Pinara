@@ -150,15 +150,5 @@ fn render_image(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> AnyE
             control,
             cx,
         ))
-        .when_some(wb.background_notice(), |body, notice| {
-            body.child(
-                div()
-                    .px(px(14.))
-                    .pb_2()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(notice.to_owned()),
-            )
-        })
         .into_any_element()
 }

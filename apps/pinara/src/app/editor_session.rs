@@ -162,7 +162,7 @@ impl PinaraWorkbench {
                 if !written {
                     this.editor_session.close_failed = true;
                     this.push_log(tr!("workbench.editor_session.save_failed"));
-                    this.status_notice = tr!("workbench.editor_session.save_failed").into();
+                    this.report_error(tr!("workbench.editor_session.save_failed").into());
                     cx.notify();
                     return;
                 }
@@ -225,7 +225,7 @@ impl PinaraWorkbench {
                         Err(_) => {
                             this.editor_session.load_failed = true;
                             this.editor_session.startup = None;
-                            this.status_notice = tr!("workbench.editor_session.load_failed").into();
+                            this.report_error(tr!("workbench.editor_session.load_failed").into());
                         }
                     }
                     cx.notify();

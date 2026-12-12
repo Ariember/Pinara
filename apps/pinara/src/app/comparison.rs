@@ -234,7 +234,7 @@ impl PinaraWorkbench {
         };
         let error = restore(tab, window, cx).err();
         if let Some(error) = error {
-            self.status_notice = error.to_string();
+            self.report_error(error.to_string());
         }
         cx.notify();
     }

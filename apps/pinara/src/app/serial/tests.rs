@@ -38,24 +38,38 @@ fn late_data_and_recording_results_cannot_update_the_next_session() {
         bytes: bytes.to_vec(),
         recording_dropped: None,
     };
-    panel.apply(1, data(b"old"));
+    assert!(panel.apply(1, data(b"old")).is_none());
     panel.apply(
         1,
         Update::Written(Ok((SerialTimestamp::now(), b"old TX".to_vec()))),
     );
     panel.apply(1, Update::Gap(100));
-    panel.apply(
-        1,
-        Update::Capture {
-            active: true,
-            message: "old".into(),
-        },
+    assert!(
+        panel
+            .apply(
+                1,
+                Update::Capture {
+                    active: true,
+                    message: Err("old".into())
+                }
+            )
+            .is_none()
     );
-    panel.apply(2, data(b"new"));
+    assert!(panel.apply(2, data(b"new")).is_none());
     assert_eq!(panel.log.lines()[0].raw(), b"new");
     assert_eq!(panel.log.missing_bytes, 0);
     assert!(!panel.recording);
     assert!(panel.file_status.is_empty());
+    assert_eq!(
+        panel.apply(
+            2,
+            Update::Capture {
+                active: false,
+                message: Err("disk full".into())
+            }
+        ),
+        Some(Err("disk full".into()))
+    );
 }
 
 #[test]

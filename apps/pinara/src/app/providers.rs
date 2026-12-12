@@ -518,7 +518,7 @@ impl PinaraWorkbench {
                 "workbench.build.unsupported_project_file",
                 path = file_path.display()
             );
-            self.status_notice = msg.clone();
+            self.report_error(msg.clone());
             self.push_log(msg);
             cx.notify();
             return;
@@ -591,8 +591,7 @@ impl PinaraWorkbench {
             "workbench.build.entry_selected_notice",
             label = &entry.display_label
         );
-        self.status_notice = notice.clone();
-        self.cmake_project.last_notice = Some(notice);
+        self.report_success(notice);
 
         self.refresh_cmake_workspace_readonly(window, cx);
     }
@@ -643,8 +642,7 @@ impl PinaraWorkbench {
             target = &target.target_name,
             compiler = target.compiler.badge_label()
         );
-        self.cmake_project.last_notice = Some(notice.clone());
-        self.status_notice = notice;
+        self.report_success(notice);
         self.refresh_derived_clangd_database_if_trusted(window, cx);
         cx.notify();
     }
@@ -656,8 +654,7 @@ impl PinaraWorkbench {
             "workbench.build.keil_backend_selected_notice",
             backend = mode.label()
         );
-        self.cmake_project.last_notice = Some(notice.clone());
-        self.status_notice = notice;
+        self.report_success(notice);
         cx.notify();
     }
 
@@ -699,8 +696,7 @@ impl PinaraWorkbench {
             "workbench.build.makefile_goal_selected_notice",
             goal = &goal
         );
-        self.cmake_project.last_notice = Some(notice.clone());
-        self.status_notice = notice;
+        self.report_success(notice);
         self.refresh_derived_clangd_database_if_trusted(window, cx);
         cx.notify();
     }
@@ -834,8 +830,7 @@ impl PinaraWorkbench {
                         this.cmake_project.recompute_dirty();
                         let notice =
                             tr!("workbench.build.local_config_saved", path = path.display());
-                        this.cmake_project.last_notice = Some(notice.clone());
-                        this.status_notice = notice.clone();
+                        this.report_success(notice.clone());
                         this.push_log(notice);
 
                         if recheck_cmake_preset_on_done
@@ -852,7 +847,7 @@ impl PinaraWorkbench {
                     Err(err) => {
                         let msg = tr!("workbench.build.local_config_save_failed", err = err);
                         this.cmake_project.local_config_error = Some(msg.clone());
-                        this.status_notice = msg.clone();
+                        this.report_error(msg.clone());
                         this.push_log(tr!("workbench.build.log_error", msg = msg));
                     }
                 }
@@ -1049,6 +1044,7 @@ impl PinaraWorkbench {
                     Err(err) => {
                         this.cmake_project.derived_compile_db = None;
                         this.cmake_project.derived_db_error = Some(err.to_string());
+                        this.notices.error(err.to_string());
                         this.push_log(tr!("workbench.build.derived_db_failed_log", err = err));
                     }
                 }

@@ -1248,7 +1248,7 @@ impl PinaraWorkbench {
         {
             let max = pinara_engine::debug::MAX_WATCH_EXPRESSIONS;
             if self.debug_panel.inspection.watch_entries.len() >= max {
-                self.status_notice = tr!("devices.debug.watch_limit_reached", max = max);
+                self.report_warning(tr!("devices.debug.watch_limit_reached", max = max));
                 cx.notify();
                 return;
             }
@@ -1689,6 +1689,7 @@ impl PinaraWorkbench {
                     Err(err) => {
                         svd.loaded_asset = None;
                         svd.catalog = None;
+                        wb.notices.error(err.clone());
                         svd.error = Some(err);
                     }
                 }
@@ -1889,7 +1890,7 @@ impl PinaraWorkbench {
                 .map_or_else(|| raw.parse::<u64>(), |h| u64::from_str_radix(h, 16))
                 .ok()
             else {
-                self.status_notice = tr!("devices.debug.rtt_invalid_manual_address", input = raw);
+                self.report_warning(tr!("devices.debug.rtt_invalid_manual_address", input = raw));
                 cx.notify();
                 return;
             };
@@ -1936,7 +1937,7 @@ impl PinaraWorkbench {
                 Ok(parsed) if !parsed.is_empty() => parsed,
                 Ok(_) => return,
                 Err(err) => {
-                    self.status_notice = tr!("devices.debug.rtt_invalid_hex_payload", detail = err);
+                    self.report_warning(tr!("devices.debug.rtt_invalid_hex_payload", detail = err));
                     cx.notify();
                     return;
                 }

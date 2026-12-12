@@ -92,6 +92,9 @@ impl PinaraWorkbench {
             Ok(snapshot) => snapshot,
             Err(error) => {
                 self.workspace_search.error = Some(error.to_string());
+                if let Some(err) = &self.workspace_search.error {
+                    self.notices.error(err.clone());
+                }
                 cx.notify();
                 return;
             }
@@ -150,6 +153,9 @@ impl PinaraWorkbench {
                         Err(PinaraError::Cancelled(_)) => {}
                         Err(error) => wb.workspace_search.error = Some(error.to_string()),
                     }
+                }
+                if let Some(err) = &wb.workspace_search.error {
+                    wb.notices.error(err.clone());
                 }
                 cx.notify();
             });
@@ -215,6 +221,9 @@ impl PinaraWorkbench {
         if !unchanged {
             self.workspace_search.error =
                 Some(tr!("workbench.search_options.stale_preview").to_string());
+            if let Some(err) = &self.workspace_search.error {
+                self.notices.error(err.clone());
+            }
             cx.notify();
             return;
         }
@@ -227,6 +236,9 @@ impl PinaraWorkbench {
                 "workbench.search_options.blocked_document",
                 path = blocked.path.display()
             ));
+            if let Some(err) = &self.workspace_search.error {
+                self.notices.error(err.clone());
+            }
             cx.notify();
             return;
         }
@@ -254,7 +266,7 @@ impl PinaraWorkbench {
             tab.editor.replace_selected_text(changed, window, cx);
         }
         self.workspace_search.error = None;
-        self.status_notice = tr!("workbench.search_options.applied", files = count);
+        self.report_success(tr!("workbench.search_options.applied", files = count));
         cx.notify();
     }
 }

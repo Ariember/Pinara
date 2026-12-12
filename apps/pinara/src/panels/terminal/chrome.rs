@@ -921,92 +921,23 @@ fn render_terminal_dock_body(
         .filter(|t| t.group_id == tab.group_id)
         .collect();
     if panes.len() == 1 {
-        return render_pane(tab, cx);
+        return render_pane(tab);
     }
     let mut split = h_resizable(("terminal-panes", tab.group_id));
     for pane in panes {
         split = split.child(
             resizable_panel()
                 .size_range(px(80.)..gpui_kit::Pixels::MAX)
-                .child(render_pane(pane, cx)),
+                .child(render_pane(pane)),
         );
     }
     split.into_any_element()
 }
 
-fn render_pane(tab: &super::TerminalTab, cx: &mut Context<PinaraWorkbench>) -> AnyElement {
-    let theme = cx.theme();
-    let muted_fg = theme.muted_foreground;
-    let danger = theme.danger;
-    let border = theme.border;
-    let id = tab.id;
-    let banner = if let Some(err) = &tab.error_message {
-        Some(
-            h_flex()
-                .w_full()
-                .px_3()
-                .py_1p5()
-                .gap_2()
-                .items_center()
-                .justify_between()
-                .bg(danger.opacity(0.12))
-                .border_b_1()
-                .border_color(danger.opacity(0.35))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(danger)
-                        .child(tr!("panels.terminal.spawn_failed_banner", err = err)),
-                )
-                .child(
-                    Button::new(("terminal-error-open-settings", id))
-                        .outline()
-                        .xsmall()
-                        .compact()
-                        .label(tr!("panels.terminal.btn_terminal_settings"))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.open_settings_modal(Some(SettingsPage::Terminal), window, cx);
-                        })),
-                )
-                .into_any_element(),
-        )
-    } else {
-        tab.exited_code.map(|code| {
-            h_flex()
-                .w_full()
-                .px_3()
-                .py_1()
-                .gap_2()
-                .items_center()
-                .justify_between()
-                .bg(theme.muted.opacity(0.55))
-                .border_b_1()
-                .border_color(border)
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(muted_fg)
-                        .child(tr!("panels.terminal.exited_banner", code = code)),
-                )
-                .child(
-                    Button::new(("terminal-exited-restart-banner", id))
-                        .outline()
-                        .xsmall()
-                        .compact()
-                        .icon(PinaraIcon::Refresh.sized(12.0))
-                        .label(tr!("panels.terminal.btn_restart"))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.restart_terminal_tab(id, window, cx);
-                        })),
-                )
-                .into_any_element()
-        })
-    };
-
+fn render_pane(tab: &super::TerminalTab) -> AnyElement {
     v_flex()
         .size_full()
         .min_h_0()
-        .children(banner)
         .child(div().w_full().flex_1().min_h_0().child(tab.surface.clone()))
         .into_any_element()
 }

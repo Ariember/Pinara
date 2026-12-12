@@ -95,7 +95,6 @@ pub(super) struct QuickOpen {
     search_worker: Option<Worker>,
     source_loading: bool,
     filtering: bool,
-    notice: Option<String>,
     history: NavigationHistory,
     replay: Option<Replay>,
     suppress_navigation_recording: bool,
@@ -305,10 +304,9 @@ impl PinaraWorkbench {
                             .scroll
                             .scroll_to_item(0, ScrollStrategy::Top);
                     }
-                    Err(error) => {
-                        this.quick_open.notice =
-                            Some(tr!("workbench.quick_open.search_failed", error = error))
-                    }
+                    Err(error) => this
+                        .notices
+                        .error(tr!("workbench.quick_open.search_failed", error = error)),
                 }
                 cx.notify();
             });
@@ -361,15 +359,16 @@ impl PinaraWorkbench {
                 || self.tab_strip.active_id() != Some(document))
         {
             self.prepare_quick_open_source(cx);
-            self.quick_open.notice = Some(tr!("workbench.quick_open.symbol_stale").to_string());
+            self.notices
+                .warning(tr!("workbench.quick_open.symbol_stale").to_string());
             return;
         }
         if let Target::Language { document, .. } = candidate.target
             && (!self.tabs.contains_key(&document) || self.tab_strip.active_id() != Some(document))
         {
             self.prepare_quick_open_source(cx);
-            self.quick_open.notice =
-                Some(tr!("workbench.quick_open.language_document_changed").into());
+            self.notices
+                .warning(tr!("workbench.quick_open.language_document_changed").into());
             return;
         }
         self.close_quick_open(window, cx);
@@ -486,7 +485,7 @@ impl PinaraWorkbench {
             target.path.is_some() || self.tabs.contains_key(&target.document)
         });
         let Some(target) = target else {
-            self.status_notice = tr!("workbench.quick_open.history_end").to_string();
+            self.report_warning(tr!("workbench.quick_open.history_end").to_string());
             cx.notify();
             return;
         };

@@ -95,12 +95,17 @@ impl PinaraWorkbench {
                 let proceed = automatic && this.settings_ui.config.auto_update
                     && matches!(&this.updates, UpdateState::Checking(token) if !token.is_cancelled())
                     && matches!(result, Ok(Update::Available(_)));
-                let notify = matches!(result, Ok(Update::Installed(_)) | Err(UpdateError::Rollback));
+                let notify = !automatic || matches!(result, Ok(Update::Installed(_)) | Err(_));
+                let failed = result.is_err();
                 this.updates = UpdateState::Done(result);
                 if proceed {
                     this.start_update(true, window, cx);
                 } else if notify {
-                    this.status_notice = this.updates.message();
+                    if failed {
+                        this.report_error(this.updates.message());
+                    } else {
+                        this.report_success(this.updates.message());
+                    }
                 }
                 cx.notify();
             });

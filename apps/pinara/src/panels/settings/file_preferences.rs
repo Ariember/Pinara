@@ -6,19 +6,12 @@ use super::*;
 pub(super) fn exclusion_input(
     window: &mut Window,
     cx: &mut Context<PinaraWorkbench>,
-) -> (Entity<TextareaState>, Subscription) {
-    let input = cx.new(|cx| {
+) -> Entity<TextareaState> {
+    cx.new(|cx| {
         TextareaState::new(window, cx)
             .rows(3)
             .placeholder(tr!("workbench.file_preferences.exclude_placeholder"))
-    });
-    let subscription = cx.subscribe_in(&input, window, |wb, _, event, _, cx| {
-        if matches!(event, InputEvent::Change) {
-            wb.settings_ui.tree_exclude_error = None;
-            cx.notify();
-        }
-    });
-    (input, subscription)
+    })
 }
 
 fn parse_patterns(text: &str) -> Result<Vec<String>, String> {
@@ -48,6 +41,9 @@ fn configuration_error(patterns: &[String]) -> Option<String> {
 }
 
 impl SettingsModalState {
+    pub(crate) fn exclusion_error(&self) -> Option<String> {
+        configuration_error(&self.config.tree_exclude_patterns)
+    }
     pub(crate) fn sync_exclusions(
         &mut self,
         window: &mut Window,
@@ -55,7 +51,6 @@ impl SettingsModalState {
     ) {
         let patterns = &self.config.tree_exclude_patterns;
         let bounded = bounded_patterns(patterns);
-        self.tree_exclude_error = configuration_error(patterns);
         let value = if bounded {
             patterns.join("\n")
         } else {
@@ -231,16 +226,14 @@ fn render_exclusions(
                     wb.settings_ui.sync_exclusions(window, cx);
                 }
                 Err(error) => {
-                    wb.settings_ui.tree_exclude_error = Some(error);
+                    wb.notices.error(tr!(
+                        "workbench.file_preferences.exclusion_error",
+                        reason = error
+                    ));
                     cx.notify();
                 }
             }
         }));
-    let error = wb
-        .settings_ui
-        .tree_exclude_error
-        .clone()
-        .or_else(|| configuration_error(&wb.settings_ui.config.tree_exclude_patterns));
     v_flex()
         .w_full()
         .child(render_setting_row(
@@ -258,19 +251,6 @@ fn render_exclusions(
                     .aria_label(item.label()),
             ),
         )
-        .when_some(error, |body, error| {
-            body.child(
-                div()
-                    .px_3()
-                    .pb_2()
-                    .text_xs()
-                    .text_color(cx.theme().danger)
-                    .child(tr!(
-                        "workbench.file_preferences.exclusion_error",
-                        reason = error
-                    )),
-            )
-        })
         .into_any_element()
 }
 

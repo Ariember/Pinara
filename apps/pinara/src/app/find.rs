@@ -333,6 +333,9 @@ impl PinaraWorkbench {
                 Vec::new()
             }
         };
+        if let Some(error) = search.error() {
+            self.notices.error(error.to_owned());
+        }
         search.source = Some(source);
         search
             .lines
@@ -448,10 +451,10 @@ impl PinaraWorkbench {
         self.sync_editor_find_query_inner(false, cx);
         let search = &self.editor_bars.search;
         if search.matches.len() > MAX_SELECTIONS {
-            self.status_notice = pinara_core::tr!(
+            self.report_warning(pinara_core::tr!(
                 "panels.editor_bars.too_many_selections",
                 limit = MAX_SELECTIONS
-            );
+            ));
             cx.notify();
             return;
         }
@@ -525,7 +528,7 @@ impl PinaraWorkbench {
         ) {
             Ok(change) => change,
             Err(error) => {
-                self.status_notice = error;
+                self.report_error(error);
                 cx.notify();
                 return;
             }
@@ -574,6 +577,8 @@ impl PinaraWorkbench {
             self.editor_bars.goto_invalid = false;
         } else {
             self.editor_bars.goto_invalid = true;
+            self.notices
+                .error(pinara_core::tr!("panels.editor_bars.invalid_location").into());
         }
         cx.notify();
     }

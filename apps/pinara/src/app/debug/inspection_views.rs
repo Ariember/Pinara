@@ -1250,14 +1250,6 @@ impl PinaraWorkbench {
             );
         }
 
-        if let Some(err) = &svd.error {
-            body = body.child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().danger)
-                    .child(err.clone()),
-            );
-        }
         if svd.loading {
             return body
                 .child(

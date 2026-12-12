@@ -326,6 +326,7 @@ impl PinaraWorkbench {
         let message = self.git_panel.commit_input.read(cx).value().to_string();
         if let Some(blocker) = self.git_panel.commit_blocker(snap, staging_area, &message) {
             self.git_panel.error = Some(blocker.to_string());
+            self.notices.warning(blocker.to_string());
             cx.notify();
             return;
         }
@@ -1171,6 +1172,7 @@ impl PinaraWorkbench {
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
                         this.git_panel.log.error = Some(err.to_string());
+                        this.notices.error(err.to_string());
                     }
                 }
                 cx.notify();
@@ -1244,6 +1246,7 @@ impl PinaraWorkbench {
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
                         this.git_panel.log.detail_error = Some(err.to_string());
+                        this.notices.error(err.to_string());
                     }
                 }
                 cx.notify();
@@ -1334,7 +1337,7 @@ impl PinaraWorkbench {
                     }
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
-                        this.status_notice = tr!("git.log.read_commit_diff_failed", err = err);
+                        this.report_error(tr!("git.log.read_commit_diff_failed", err = err));
                     }
                 }
                 cx.notify();
@@ -1916,7 +1919,7 @@ impl PinaraWorkbench {
                             input.set_value(restored_msg, window, cx);
                         });
                         this.push_log(tr!("git.panel.log_undo_commit_done"));
-                        this.status_notice = tr!("git.panel.done_undo_commit").to_string();
+                        this.report_success(tr!("git.panel.done_undo_commit").to_string());
                     },
                 );
             }
@@ -1953,7 +1956,7 @@ impl PinaraWorkbench {
                     )
                 };
                 this.push_log(format!("[Git] {command_label} · {summary}"));
-                this.status_notice = summary;
+                this.report_success(summary);
             },
         );
     }
@@ -2014,7 +2017,7 @@ impl PinaraWorkbench {
                             msg = msg.as_str()
                         ));
                         this.git_panel.error = Some(msg.clone());
-                        this.status_notice = msg;
+                        this.report_error(msg);
                     }
                 }
                 // Failed multi-step operations can still change HEAD, the index, or conflicts.

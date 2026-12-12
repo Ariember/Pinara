@@ -21,10 +21,10 @@ impl PinaraWorkbench {
                 only.is_none_or(|id| tab.meta.id == id) && !tab.meta.disk_metadata.read_only
             })
             .collect();
-        self.status_notice = if editors.is_empty() {
-            pinara_core::tr!("workbench.actions.disk_file_readonly")
+        if editors.is_empty() {
+            self.report_warning(pinara_core::tr!("workbench.actions.disk_file_readonly").into());
         } else if editors.iter().any(|tab| tab.editor.is_composing(cx)) {
-            pinara_core::tr!("workbench.commands.readonly_composing")
+            self.report_warning(pinara_core::tr!("workbench.commands.readonly_composing").into());
         } else {
             let lock = editors.iter().any(|tab| !tab.editor.is_manual_readonly());
             for tab in editors {
@@ -33,14 +33,16 @@ impl PinaraWorkbench {
                 }
                 tab.editor.set_manual_readonly(lock, cx);
             }
-            match (only, lock) {
-                (Some(_), true) => pinara_core::tr!("workbench.actions.tab_locked_readonly"),
-                (Some(_), false) => pinara_core::tr!("workbench.actions.tab_unlocked_readonly"),
-                (None, true) => pinara_core::tr!("workbench.commands.all_locked"),
-                (None, false) => pinara_core::tr!("workbench.commands.all_unlocked"),
-            }
+            self.report_success(
+                match (only, lock) {
+                    (Some(_), true) => pinara_core::tr!("workbench.actions.tab_locked_readonly"),
+                    (Some(_), false) => pinara_core::tr!("workbench.actions.tab_unlocked_readonly"),
+                    (None, true) => pinara_core::tr!("workbench.commands.all_locked"),
+                    (None, false) => pinara_core::tr!("workbench.commands.all_unlocked"),
+                }
+                .to_owned(),
+            );
         }
-        .to_owned();
         cx.notify();
     }
 

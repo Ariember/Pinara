@@ -12,6 +12,7 @@ mod exit_drafts;
 mod file_preferences;
 pub(crate) mod find;
 mod flash;
+pub(crate) mod notices;
 mod panes;
 pub(crate) mod preference_transfer;
 mod providers;
@@ -433,6 +434,7 @@ pub struct PinaraWorkbench {
     pub(crate) io_tasks: HashMap<u64, Task<()>>,
     next_task_id: u64,
     pub(crate) status_notice: String,
+    pub(crate) notices: notices::Notices,
     success_notice: Option<(String, Task<()>)>,
     process_state: ProcessUiState,
     active_cancel: Option<CancelToken>,
@@ -751,6 +753,7 @@ impl PinaraWorkbench {
             io_tasks: HashMap::new(),
             next_task_id: 1,
             status_notice: String::new(),
+            notices: Default::default(),
             success_notice: None,
             process_state: ProcessUiState::Idle,
             active_cancel: None,
@@ -917,6 +920,7 @@ impl PinaraWorkbench {
         self.sidebar_visible = true;
         self.sync_tree_state(cx);
         self.status_notice.clear();
+        self.notices = Default::default();
         cx.notify();
 
         let cancel = CancelToken::new();
@@ -996,10 +1000,10 @@ impl PinaraWorkbench {
                             ws.mark_failed(&root_key, err.to_string());
                         }
                         this.sync_tree_state(cx);
-                        this.status_notice = pinara_core::tr!(
+                        this.report_error(pinara_core::tr!(
                             "workbench.interaction.status_open_folder_failed",
                             err = &err
-                        );
+                        ));
                         this.push_log(pinara_core::tr!(
                             "workbench.interaction.log_open_folder_failed",
                             err = &err
@@ -1213,8 +1217,9 @@ impl PinaraWorkbench {
     /// the currently active open file in the sidebar tree.
     pub fn locate_active_file_in_tree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(active_path) = self.active_tab_path().map(Path::to_path_buf) else {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_no_open_file_to_locate").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_no_open_file_to_locate").to_string(),
+            );
             cx.notify();
             return;
         };
@@ -1233,8 +1238,9 @@ impl PinaraWorkbench {
         let cleaned_target = pinara_core::strip_windows_verbatim_prefix(&target_path);
         if !self.is_path_in_workspace(&cleaned_target) {
             self.pending_reveal_path = None;
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_file_outside_workspace").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_file_outside_workspace").to_string(),
+            );
             cx.notify();
             return;
         }
@@ -1276,9 +1282,10 @@ impl PinaraWorkbench {
             let Some(node) = ws.find_node(&key) else {
                 // Ancestor not yet present (e.g. hidden/ignored by filter)
                 self.pending_reveal_path = None;
-                self.status_notice =
+                self.report_warning(
                     pinara_core::tr!("workbench.interaction.status_file_in_hidden_or_ignored_dir")
-                        .to_string();
+                        .to_string(),
+                );
                 cx.notify();
                 return;
             };
@@ -1319,10 +1326,10 @@ impl PinaraWorkbench {
             }
         });
         if revealed {
-            self.status_notice = pinara_core::tr!(
+            self.report_success(pinara_core::tr!(
                 "workbench.interaction.status_located_in_tree",
                 path = target_path.display()
-            );
+            ));
         }
         cx.notify();
     }
@@ -1341,8 +1348,9 @@ impl PinaraWorkbench {
             let key = FilePathKey::from_path(&subdir);
             self.load_directory_children(epoch, subdir, key, window, cx);
         }
-        self.status_notice =
-            pinara_core::tr!("workbench.interaction.status_refreshing_workspace_tree").to_string();
+        self.report_info(
+            pinara_core::tr!("workbench.interaction.status_refreshing_workspace_tree").to_string(),
+        );
         cx.notify();
     }
 
@@ -1460,8 +1468,9 @@ impl PinaraWorkbench {
             || !self.pending_opens.is_empty()
             || self.tabs.values().any(|tab| tab.is_saving)
         {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_wait_for_file_ops").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_wait_for_file_ops").to_string(),
+            );
             cx.notify();
             return false;
         }
@@ -1547,8 +1556,9 @@ impl PinaraWorkbench {
         let rename_from = draft.rename_from;
         let destination = parent.join(&name);
         if self.tree_path_is_mutating(&destination) {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_path_mutating_retry").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_path_mutating_retry").to_string(),
+            );
             cx.notify();
             return;
         }
@@ -1563,10 +1573,12 @@ impl PinaraWorkbench {
                         .find_by_path(&destination.join(relative))
                         .is_some_and(|other| other != doc_id)
                 {
-                    self.status_notice = pinara_core::tr!(
-                        "workbench.interaction.status_rename_target_open_in_other_tab"
-                    )
-                    .to_string();
+                    self.report_warning(
+                        pinara_core::tr!(
+                            "workbench.interaction.status_rename_target_open_in_other_tab"
+                        )
+                        .to_string(),
+                    );
                     cx.notify();
                     return;
                 }
@@ -1620,15 +1632,15 @@ impl PinaraWorkbench {
                         }
                         this.load_directory_children(epoch, parent, parent_key, window, cx);
                         if rename_from.is_some() {
-                            this.status_notice = pinara_core::tr!(
+                            this.report_success(pinara_core::tr!(
                                 "workbench.interaction.status_renamed_to",
                                 path = path.display()
-                            );
+                            ));
                         } else {
-                            this.status_notice = pinara_core::tr!(
+                            this.report_success(pinara_core::tr!(
                                 "workbench.interaction.status_created_path",
                                 path = path.display()
-                            );
+                            ));
                             if !is_dir {
                                 this.open_path(path.clone(), window, cx);
                             }
@@ -1639,19 +1651,20 @@ impl PinaraWorkbench {
                         }
                     }
                     Ok(Err(err)) => {
-                        this.status_notice = pinara_core::tr!(
+                        this.report_error(pinara_core::tr!(
                             "workbench.interaction.status_file_op_failed",
                             err = &err
-                        );
+                        ));
                         this.push_log(pinara_core::tr!(
                             "workbench.interaction.log_file_op_failed",
                             err = &err
                         ));
                     }
                     Err(_) => {
-                        this.status_notice =
+                        this.report_error(
                             pinara_core::tr!("workbench.interaction.status_file_op_timeout")
-                                .to_string();
+                                .to_string(),
+                        );
                     }
                 }
                 cx.notify();
@@ -1734,6 +1747,9 @@ impl PinaraWorkbench {
                         );
                     }
                 }
+                if let Some(err) = &st.error {
+                    this.notices.error(err.clone());
+                }
                 cx.notify();
             });
         });
@@ -1771,9 +1787,10 @@ impl PinaraWorkbench {
             return;
         };
         if is_untitled {
-            self.status_notice =
+            self.report_warning(
                 pinara_core::tr!("workbench.interaction.status_untitled_cannot_reopen_encoding")
-                    .to_string();
+                    .to_string(),
+            );
             cx.notify();
             return;
         }
@@ -1875,11 +1892,11 @@ impl PinaraWorkbench {
                 .lsp_compatibility_note()
                 .map(|n| pinara_core::tr!("workbench.interaction.paren_note_suffix", note = n))
                 .unwrap_or_default();
-            self.status_notice = pinara_core::tr!(
+            self.report_success(pinara_core::tr!(
                 "workbench.interaction.status_target_encoding_changed",
                 encoding = target_encoding.label(),
                 lsp_note = &lsp_note
-            );
+            ));
             self.push_log(pinara_core::tr!(
                 "workbench.interaction.log_target_encoding_changed",
                 path = &path_display,
@@ -1948,8 +1965,9 @@ impl PinaraWorkbench {
             {
                 self.finish_navigation(false, cx);
             }
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_path_mutating_retry").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_path_mutating_retry").to_string(),
+            );
             cx.notify();
             return;
         }
@@ -1984,9 +2002,10 @@ impl PinaraWorkbench {
                 return;
             };
             if tab.is_saving || tab.editor.is_composing(cx) {
-                self.status_notice =
+                self.report_warning(
                     pinara_core::tr!("workbench.interaction.status_reload_blocked_saving_or_ime")
-                        .to_string();
+                        .to_string(),
+                );
                 cx.notify();
                 return;
             }
@@ -2030,10 +2049,10 @@ impl PinaraWorkbench {
                         || tab.is_saving
                         || tab.editor.is_composing(cx)
                     {
-                        this.status_notice = pinara_core::tr!(
+                        this.report_warning(pinara_core::tr!(
                             "workbench.interaction.status_reload_skipped_kept_edits",
                             path = &display_path
-                        );
+                        ));
                         cx.notify();
                         return;
                     }
@@ -2132,9 +2151,10 @@ impl PinaraWorkbench {
 
                         if this.save_as_targets.contains(&loaded.meta.path_key) {
                             this.complete_pane_preview(&original_path, None, window, cx);
-                            this.status_notice =
+                            this.report_warning(
                                 pinara_core::tr!("workbench.interaction.status_wait_for_file_ops")
-                                    .to_string();
+                                    .to_string(),
+                            );
                             cx.notify();
                             return;
                         }
@@ -2265,7 +2285,7 @@ impl PinaraWorkbench {
                         }
                         let missing = matches!(&err, PinaraError::FileIo { source, .. }
                             if source.kind() == std::io::ErrorKind::NotFound);
-                        this.status_notice = match nav.map(|nav| nav.target) {
+                        this.report_error(match nav.map(|nav| nav.target) {
                             Some(JumpTarget::Definition(..)) if missing => pinara_core::tr!(
                                 "workbench.build.lsp_def_file_missing",
                                 path = original_path.display()
@@ -2278,7 +2298,7 @@ impl PinaraWorkbench {
                                 "workbench.interaction.status_open_failed",
                                 err = &err
                             ),
-                        };
+                        });
                         this.push_log(pinara_core::tr!(
                             "workbench.interaction.log_error_message",
                             msg = &err
@@ -2384,10 +2404,10 @@ impl PinaraWorkbench {
         let line_ending = LineEnding::default_for_platform();
         let meta = DocumentMeta::new_untitled(assigned_id, name.clone(), line_ending);
         self.open_memory_tab(meta, String::new(), None, window, cx);
-        self.status_notice = pinara_core::tr!(
+        self.report_success(pinara_core::tr!(
             "workbench.interaction.status_new_untitled_created",
             name = &name
-        );
+        ));
         self.push_log(pinara_core::tr!(
             "workbench.interaction.log_new_untitled_created",
             name = &name
@@ -2512,8 +2532,9 @@ impl PinaraWorkbench {
 
     pub fn save_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(active_id) = self.tab_strip.active_id() else {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_no_open_doc_to_save").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_no_open_doc_to_save").to_string(),
+            );
             cx.notify();
             return;
         };
@@ -2527,8 +2548,9 @@ impl PinaraWorkbench {
     pub fn save_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let dirty_ids = self.tab_strip.dirty_tab_ids();
         if dirty_ids.is_empty() {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_all_docs_saved").to_string();
+            self.report_success(
+                pinara_core::tr!("workbench.interaction.status_all_docs_saved").to_string(),
+            );
             cx.notify();
             return;
         }
@@ -2591,8 +2613,9 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) -> SaveStart {
         let Some(is_untitled) = self.tabs.get(&doc_id).map(|tab| tab.meta.is_untitled) else {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_doc_closed").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_doc_closed").to_string(),
+            );
             return SaveStart::Blocked;
         };
         if is_untitled {
@@ -2601,8 +2624,9 @@ impl PinaraWorkbench {
                 .get(&doc_id)
                 .is_some_and(|tab| tab.editor.is_composing(cx))
             {
-                self.status_notice =
-                    pinara_core::tr!("workbench.interaction.status_save_blocked_ime").to_string();
+                self.report_warning(
+                    pinara_core::tr!("workbench.interaction.status_save_blocked_ime").to_string(),
+                );
                 cx.notify();
                 return SaveStart::Blocked;
             }
@@ -2620,20 +2644,23 @@ impl PinaraWorkbench {
             .get(&doc_id)
             .is_some_and(|tab| self.tree_path_is_mutating(&tab.meta.path))
         {
-            self.status_notice =
+            self.report_warning(
                 pinara_core::tr!("workbench.interaction.status_save_blocked_path_mutating")
-                    .to_string();
+                    .to_string(),
+            );
             cx.notify();
             return SaveStart::Blocked;
         }
         let Some(tab) = self.tabs.get_mut(&doc_id) else {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_doc_closed").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_doc_closed").to_string(),
+            );
             return SaveStart::Blocked;
         };
         if tab.editor.is_composing(cx) {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_save_blocked_ime").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_save_blocked_ime").to_string(),
+            );
             cx.notify();
             return SaveStart::Blocked;
         }
@@ -2694,7 +2721,7 @@ impl PinaraWorkbench {
                     this.pending_window_close_after_saves = false;
                     let msg =
                         pinara_core::tr!("workbench.workflow.err_save_channel_closed").to_string();
-                    this.status_notice = msg.clone();
+                    this.report_error(msg.clone());
                     this.push_log(msg);
                     this.on_document_save_settled_for_build(doc_id, true, window, cx);
                     cx.notify();
@@ -2730,7 +2757,7 @@ impl PinaraWorkbench {
                             let eol = tab.meta.line_ending.label();
                             let byte_len = tab.meta.disk_fingerprint.byte_len;
                             let cur_ver = tab.meta.version;
-                            this.status_notice = if is_clean {
+                            this.report_success(if is_clean {
                                 pinara_core::tr!(
                                     "workbench.interaction.status_saved_file",
                                     path = &path_disp,
@@ -2745,7 +2772,7 @@ impl PinaraWorkbench {
                                     version = saved_version,
                                     current_version = cur_ver
                                 )
-                            };
+                            });
                             log_msg = Some(pinara_core::tr!(
                                 "workbench.interaction.log_saved_atomic",
                                 path = &path_disp,
@@ -2843,10 +2870,10 @@ impl PinaraWorkbench {
                         }
                         Err(err) => {
                             save_failed = true;
-                            this.status_notice = pinara_core::tr!(
+                            this.report_error(pinara_core::tr!(
                                 "workbench.interaction.status_save_failed",
                                 err = &err
-                            );
+                            ));
                             log_msg = Some(pinara_core::tr!(
                                 "workbench.interaction.log_save_failed",
                                 err = &err
@@ -2883,9 +2910,10 @@ impl PinaraWorkbench {
                 !tab.meta.is_untitled && self.tree_path_is_mutating(&tab.meta.path)
             })
         {
-            self.status_notice =
+            self.report_warning(
                 pinara_core::tr!("workbench.interaction.status_save_as_blocked_path_mutating")
-                    .to_string();
+                    .to_string(),
+            );
         } else if let Some(conflict_id) = self.tab_strip.find_by_path(path)
             && conflict_id != doc_id
         {
@@ -2893,15 +2921,18 @@ impl PinaraWorkbench {
                 path: path.to_owned(),
                 existing_doc_id: conflict_id.0,
             };
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_save_as_failed", err = &err);
+            self.report_error(pinara_core::tr!(
+                "workbench.interaction.status_save_as_failed",
+                err = &err
+            ));
             self.push_log(pinara_core::tr!(
                 "workbench.interaction.log_error_message",
                 msg = &err
             ));
         } else if self.pending_opens.contains_key(&key) || self.save_as_targets.contains(&key) {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_wait_for_file_ops").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_wait_for_file_ops").to_string(),
+            );
         } else {
             return true;
         }
@@ -2955,14 +2986,17 @@ impl PinaraWorkbench {
                 match resolved {
                     Ok(Ok((target, pending))) => {
                         if tab.editor.is_composing(cx) {
-                            this.status_notice = pinara_core::tr!(
-                                "workbench.interaction.status_save_as_blocked_ime"
-                            )
-                            .to_string();
+                            this.report_warning(
+                                pinara_core::tr!(
+                                    "workbench.interaction.status_save_as_blocked_ime"
+                                )
+                                .to_string(),
+                            );
                         } else if pending.is_some_and(|key| this.pending_opens.contains_key(&key)) {
-                            this.status_notice =
+                            this.report_warning(
                                 pinara_core::tr!("workbench.interaction.status_wait_for_file_ops")
-                                    .to_string();
+                                    .to_string(),
+                            );
                         } else if this.save_as_target_available(doc_id, &target) {
                             this.write_resolved_save_as(
                                 doc_id,
@@ -2977,19 +3011,20 @@ impl PinaraWorkbench {
                         }
                     }
                     Ok(Err(err)) => {
-                        this.status_notice = pinara_core::tr!(
+                        this.report_error(pinara_core::tr!(
                             "workbench.interaction.status_save_as_failed",
                             err = &err
-                        );
+                        ));
                         this.push_log(pinara_core::tr!(
                             "workbench.interaction.log_save_as_failed",
                             err = &err
                         ));
                     }
                     Err(_) => {
-                        this.status_notice =
+                        this.report_error(
                             pinara_core::tr!("workbench.workflow.err_save_channel_closed")
-                                .to_string();
+                                .to_string(),
+                        );
                     }
                 }
                 this.cancel_save_as_close(options.close_after_save);
@@ -3094,7 +3129,7 @@ impl PinaraWorkbench {
                     this.pending_window_close_after_saves = false;
                     let msg =
                         pinara_core::tr!("workbench.workflow.err_save_channel_closed").to_string();
-                    this.status_notice = msg.clone();
+                    this.report_error(msg.clone());
                     this.push_log(msg);
                     this.on_document_save_settled_for_build(doc_id, true, window, cx);
                     cx.notify();
@@ -3174,7 +3209,7 @@ impl PinaraWorkbench {
                                 .lsp_compatibility_note()
                                 .map(|n| format!(" | {n}"))
                                 .unwrap_or_default();
-                            this.status_notice = match (was_untitled, is_clean) {
+                            this.report_success(match (was_untitled, is_clean) {
                                 (true, true) => pinara_core::tr!(
                                     "workbench.interaction.status_saved_untitled_file",
                                     path = new_path.display(),
@@ -3205,7 +3240,7 @@ impl PinaraWorkbench {
                                     version = saved_version,
                                     current_version = cur_ver
                                 ),
-                            };
+                            });
                             log_msg = Some(if was_untitled {
                                 pinara_core::tr!(
                                     "workbench.interaction.log_saved_untitled_file",
@@ -3317,10 +3352,10 @@ impl PinaraWorkbench {
                         }
                         Err(err) => {
                             save_failed = true;
-                            this.status_notice = pinara_core::tr!(
+                            this.report_error(pinara_core::tr!(
                                 "workbench.interaction.status_save_as_failed",
                                 err = &err
-                            );
+                            ));
                             log_msg = Some(pinara_core::tr!(
                                 "workbench.interaction.log_save_as_failed",
                                 err = &err
@@ -3471,9 +3506,10 @@ impl PinaraWorkbench {
                         this.pump_pending_save_as_queue(window, cx);
                     } else {
                         this.cancel_save_as_close(close_after_save);
-                        this.status_notice =
+                        this.report_info(
                             pinara_core::tr!("workbench.interaction.status_save_cancelled")
-                                .to_string();
+                                .to_string(),
+                        );
                         cx.notify();
                         this.pump_pending_save_as_queue(window, cx);
                     }
@@ -3555,7 +3591,7 @@ impl PinaraWorkbench {
 
     fn force_close_tab(&mut self, doc_id: DocumentId, window: &mut Window, cx: &mut Context<Self>) {
         if self.tabs.get(&doc_id).is_some_and(|tab| tab.is_saving) {
-            self.status_notice = pinara_core::tr!("workbench.panes.wait_for_save").into();
+            self.report_warning(pinara_core::tr!("workbench.panes.wait_for_save").into());
             cx.notify();
             return;
         }
@@ -3584,10 +3620,10 @@ impl PinaraWorkbench {
                 }
                 self.last_closed_path = Some(removed.path.clone());
             }
-            self.status_notice = pinara_core::tr!(
+            self.report_info(pinara_core::tr!(
                 "workbench.interaction.status_closed_file",
                 path = removed.path.display()
-            );
+            ));
             self.push_log(pinara_core::tr!(
                 "workbench.interaction.log_closed_file",
                 path = removed.path.display()
@@ -3663,9 +3699,10 @@ impl PinaraWorkbench {
             && let Some(tab) = self.tabs.get(&active_id)
         {
             if tab.meta.is_untitled {
-                self.status_notice =
+                self.report_warning(
                     pinara_core::tr!("workbench.interaction.status_untitled_cannot_reload")
-                        .to_string();
+                        .to_string(),
+                );
                 cx.notify();
                 return;
             }
@@ -3676,8 +3713,9 @@ impl PinaraWorkbench {
         if let Some(path) = self.last_closed_path.clone() {
             self.open_path(path, window, cx);
         } else {
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_no_file_to_reopen").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.interaction.status_no_file_to_reopen").to_string(),
+            );
             cx.notify();
         }
     }
@@ -3697,10 +3735,10 @@ impl PinaraWorkbench {
             tab.meta.mark_edited();
             self.tab_strip.set_dirty(doc_id, tab.meta.is_dirty());
             self.promote_pane_preview(doc_id);
-            self.status_notice = pinara_core::tr!(
+            self.report_success(pinara_core::tr!(
                 "workbench.interaction.status_line_ending_changed",
                 line_ending = ending.label()
-            );
+            ));
             cx.notify();
         }
     }
@@ -3719,9 +3757,10 @@ impl PinaraWorkbench {
             return;
         };
         if tab.meta.is_untitled {
-            self.status_notice =
+            self.report_warning(
                 pinara_core::tr!("workbench.interaction.status_untitled_cannot_compare_disk")
-                    .to_string();
+                    .to_string(),
+            );
             cx.notify();
             return;
         }
@@ -3778,11 +3817,11 @@ impl PinaraWorkbench {
                                 "workbench.interaction.log_diff_truncated"
                             ));
                         }
-                        this.status_notice = pinara_core::tr!(
+                        this.report_info(pinara_core::tr!(
                             "workbench.interaction.status_diff_summary",
                             label = label,
                             headline = &headline
-                        );
+                        ));
                         if let Some(DocumentBanner::ExternalModified {
                             doc_id: cur_id,
                             diff_headline,
@@ -3794,10 +3833,10 @@ impl PinaraWorkbench {
                         }
                     }
                     Err(err) => {
-                        this.status_notice = pinara_core::tr!(
+                        this.report_error(pinara_core::tr!(
                             "workbench.interaction.status_diff_failed",
                             err = &err
-                        );
+                        ));
                         this.push_log(pinara_core::tr!(
                             "workbench.interaction.log_diff_read_disk_failed",
                             err = &err
@@ -4561,6 +4600,12 @@ impl PinaraWorkbench {
                         this.settings_ui.config_load_error = None;
                         this.settings_ui.last_save_error = None;
                         this.settings_ui.config = loaded.settings;
+                        if let Some(err) = this.settings_ui.exclusion_error() {
+                            this.notices.error(pinara_core::tr!(
+                                "workbench.file_preferences.exclusion_error",
+                                reason = err
+                            ));
+                        }
                         if this.settings_ui.config.auto_update {
                             this.start_update(true, window, cx);
                         }
@@ -4592,6 +4637,10 @@ impl PinaraWorkbench {
                     Err(err) => {
                         ui::apply_window_typography(&this.settings_ui.config, window, cx);
                         this.settings_ui.config_load_error = Some(err.to_string());
+                        this.notices.error(pinara_core::tr!(
+                            "settings.general.config_io_error",
+                            err = err
+                        ));
                         this.push_log(pinara_core::tr!(
                             "workbench.interaction.log_settings_load_failed",
                             err = &err
@@ -4614,7 +4663,7 @@ impl PinaraWorkbench {
             return true;
         };
         self.settings_ui.last_save_error = Some(message.to_owned());
-        self.status_notice = message.to_owned();
+        self.report_error(message.to_owned());
         cx.notify();
         false
     }
@@ -4632,6 +4681,10 @@ impl PinaraWorkbench {
         mutate(&mut next);
         if let Err(error) = next.validate() {
             self.settings_ui.last_save_error = Some(error.to_string());
+            self.notices.error(pinara_core::tr!(
+                "settings.general.config_io_error",
+                err = error
+            ));
             cx.notify();
             return;
         }
@@ -4679,8 +4732,9 @@ impl PinaraWorkbench {
         if self.settings_ui.last_save_error.is_some() {
             return;
         }
-        self.status_notice =
-            pinara_core::tr!("workbench.interaction.status_settings_reset_all").to_string();
+        self.report_success(
+            pinara_core::tr!("workbench.interaction.status_settings_reset_all").to_string(),
+        );
         cx.notify();
     }
 
@@ -4824,11 +4878,11 @@ impl PinaraWorkbench {
             self.refresh_git_status(window, cx);
             self.build_panel.trust_gate_pending_action = None;
             self.refresh_derived_clangd_database_if_trusted(window, cx);
-            self.status_notice = if enable_auto_trust_new {
+            self.report_success(if enable_auto_trust_new {
                 pinara_core::tr!("workbench.interaction.status_trust_enabled_with_auto").to_string()
             } else {
                 pinara_core::tr!("workbench.interaction.status_trust_enabled").to_string()
-            };
+            });
             self.push_log(pinara_core::tr!(
                 "workbench.interaction.log_trust_user_trusted",
                 path = root.display()
@@ -4838,8 +4892,9 @@ impl PinaraWorkbench {
             self.invalidate_pending_trust_requests();
             self.reset_workspace_git(window, cx);
             self.reconcile_lsp_session(false, cx);
-            self.status_notice =
-                pinara_core::tr!("workbench.interaction.status_trust_restricted").to_string();
+            self.report_success(
+                pinara_core::tr!("workbench.interaction.status_trust_restricted").to_string(),
+            );
             self.push_log(pinara_core::tr!(
                 "workbench.interaction.log_trust_user_restricted",
                 path = root.display()
@@ -4853,8 +4908,9 @@ impl PinaraWorkbench {
         if self.settings_ui.last_save_error.is_some() {
             return;
         }
-        self.status_notice =
-            pinara_core::tr!("workbench.interaction.status_trust_decisions_cleared").to_string();
+        self.report_success(
+            pinara_core::tr!("workbench.interaction.status_trust_decisions_cleared").to_string(),
+        );
         cx.notify();
     }
 
@@ -4897,7 +4953,7 @@ impl PinaraWorkbench {
         if self.settings_ui.last_save_error.is_some() {
             return;
         }
-        self.status_notice = pinara_core::tr!("workbench.language.changed").to_owned();
+        self.report_success(pinara_core::tr!("workbench.language.changed").to_owned());
     }
 
     fn apply_app_settings_live(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -5004,6 +5060,10 @@ impl PinaraWorkbench {
                 this.settings_ui.saving = false;
                 if let Err(err) = result {
                     this.settings_ui.last_save_error = Some(err.to_string());
+                    this.notices.error(pinara_core::tr!(
+                        "settings.general.config_io_error",
+                        err = err
+                    ));
                     this.push_log(pinara_core::tr!(
                         "workbench.interaction.log_settings_save_failed",
                         err = &err
@@ -5017,14 +5077,16 @@ impl PinaraWorkbench {
 
     pub fn copy_text_to_clipboard(&mut self, text: String, notice: &str, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(text));
-        self.status_notice = notice.to_string();
+        self.report_success(notice.to_string());
         cx.notify();
     }
 
     pub fn open_external_url(&mut self, url: &str, cx: &mut Context<Self>) {
         cx.open_url(url);
-        self.status_notice =
-            pinara_core::tr!("workbench.interaction.status_opened_in_browser", url = url);
+        self.report_success(pinara_core::tr!(
+            "workbench.interaction.status_opened_in_browser",
+            url = url
+        ));
         cx.notify();
     }
 
@@ -5137,10 +5199,10 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) {
         if self.quick_install.is_installing(target) {
-            self.status_notice = pinara_core::tr!(
+            self.report_warning(pinara_core::tr!(
                 "workbench.interaction.status_install_already_running",
                 target = target.display_name()
-            );
+            ));
             cx.notify();
             return;
         }
@@ -5151,21 +5213,21 @@ impl PinaraWorkbench {
             None => recommended_recipe_for_target(target, &available_mgrs).copied(),
         };
         let Some(recipe) = recipe else {
-            self.status_notice = pinara_core::tr!(
+            self.report_warning(pinara_core::tr!(
                 "workbench.interaction.status_install_no_recipe",
                 target = target.display_name()
-            );
+            ));
             cx.notify();
             return;
         };
 
         let Some(resolved_manager) = self.quick_install.inventory.get(recipe.manager).cloned()
         else {
-            self.status_notice = pinara_core::tr!(
+            self.report_warning(pinara_core::tr!(
                 "workbench.interaction.status_install_manager_missing",
                 manager = recipe.manager.display_name(),
                 target = target.display_name()
-            );
+            ));
             cx.notify();
             return;
         };
@@ -5271,7 +5333,7 @@ impl PinaraWorkbench {
                                     job.status = InstallJobUiStatus::Succeeded {
                                         summary: summary.clone(),
                                     };
-                                    this.status_notice = summary.clone();
+                                    this.report_success(summary.clone());
                                     this.push_log(pinara_core::tr!(
                                         "workbench.interaction.log_install_succeeded",
                                         summary = &summary
@@ -5290,11 +5352,11 @@ impl PinaraWorkbench {
                                         summary: summary.clone(),
                                         detail: detail.clone(),
                                     };
-                                    this.status_notice = pinara_core::tr!(
+                                    this.report_error(pinara_core::tr!(
                                         "workbench.interaction.status_install_failed",
                                         target = target.display_name(),
                                         summary = &summary
-                                    );
+                                    ));
                                     this.push_log(pinara_core::tr!(
                                         "workbench.interaction.log_install_failed",
                                         target = target.display_name(),
@@ -5315,11 +5377,11 @@ impl PinaraWorkbench {
                                         summary: summary.clone(),
                                         detail,
                                     };
-                                    this.status_notice = pinara_core::tr!(
+                                    this.report_error(pinara_core::tr!(
                                         "workbench.interaction.status_install_timed_out",
                                         target = target.display_name(),
                                         summary = &summary
-                                    );
+                                    ));
                                     this.push_log(pinara_core::tr!(
                                         "workbench.interaction.log_install_timed_out",
                                         target = target.display_name(),
@@ -5328,10 +5390,10 @@ impl PinaraWorkbench {
                                 }
                                 InstallOutcome::Cancelled => {
                                     job.status = InstallJobUiStatus::Cancelled;
-                                    this.status_notice = pinara_core::tr!(
+                                    this.report_info(pinara_core::tr!(
                                         "workbench.interaction.status_install_cancelled",
                                         target = target.display_name()
-                                    );
+                                    ));
                                     this.push_log(pinara_core::tr!(
                                         "workbench.interaction.log_install_cancelled",
                                         target = target.display_name()
@@ -5346,7 +5408,7 @@ impl PinaraWorkbench {
                                         summary: summary.clone(),
                                         detail: hint,
                                     };
-                                    this.status_notice = summary;
+                                    this.report_error(summary);
                                 }
                             }
                             cx.notify();
@@ -5444,6 +5506,15 @@ impl PinaraWorkbench {
                         this.tools_settings.config_existed_on_disk = loaded.existed_on_disk;
                         this.tools_settings.migrated_from_schema = loaded.migrated_from_schema;
                         this.tools_settings.config_load_error = None;
+                        this.notices
+                            .clear_action(notices::NoticeAction::ReloadTools);
+                        if let Some(from) = loaded.migrated_from_schema {
+                            this.notices.warning(pinara_core::tr!(
+                                "settings.tools.alert_migrated_v1",
+                                from = from,
+                                to = pinara_core::USER_TOOLS_SCHEMA_VERSION
+                            ));
+                        }
                         this.tools_settings.dirty = false;
                         this.tools_settings.sync_inputs_from_draft(window, cx);
                         let mx_val = this
@@ -5464,6 +5535,11 @@ impl PinaraWorkbench {
                     Err(err) => {
                         let msg = err.to_string();
                         this.tools_settings.config_load_error = Some(msg.clone());
+                        this.notices.push(
+                            BannerTone::Danger,
+                            pinara_core::tr!("settings.tools.alert_load_failed", error = &msg),
+                            Some(notices::NoticeAction::ReloadTools),
+                        );
                         this.tools_settings.config_existed_on_disk = true;
                         this.push_log(pinara_core::tr!(
                             "workbench.interaction.log_tools_config_load_failed",
@@ -5478,7 +5554,6 @@ impl PinaraWorkbench {
     }
 
     pub fn reload_tools_config_from_disk(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.tools_settings.last_save_notice = None;
         self.status_notice =
             pinara_core::tr!("workbench.interaction.status_reloading_tools_config").to_string();
         cx.notify();
@@ -5495,7 +5570,6 @@ impl PinaraWorkbench {
         let cancel = CancelToken::new();
         self.tools_settings.active_probe_cancel = Some(cancel.clone());
         self.tools_settings.probing_all = true;
-        self.tools_settings.last_save_notice = None;
 
         let config = self.tools_settings.draft_config.clone();
         let esp_selection = self
@@ -5534,6 +5608,9 @@ impl PinaraWorkbench {
                 this.tools_settings.probing_all = false;
                 this.tools_settings.active_probe_cancel = None;
                 this.tools_settings.esp_idf = esp;
+                if let Some(err) = &this.tools_settings.esp_idf.error {
+                    this.notices.error(err.clone());
+                }
                 this.sync_esp_build_dir(window, cx);
                 let counts = report.summary_counts();
                 let mut detail_parts = Vec::new();
@@ -5596,6 +5673,8 @@ impl PinaraWorkbench {
                 this.refresh_derived_clangd_database_if_trusted(window, cx);
                 this.push_log(summary_line);
                 if has_drift {
+                    this.notices
+                        .warning(pinara_core::tr!("settings.tools.alert_version_drift").into());
                     this.push_log(pinara_core::tr!(
                         "workbench.interaction.log_toolchain_version_drift"
                     ));
@@ -5608,6 +5687,11 @@ impl PinaraWorkbench {
                         missing = counts.missing,
                         invalid = counts.invalid
                     );
+                    if counts.invalid > 0 {
+                        this.notices.warning(this.status_notice.clone());
+                    } else {
+                        this.notices.success(this.status_notice.clone());
+                    }
                 }
                 cx.notify();
             });
@@ -5625,8 +5709,9 @@ impl PinaraWorkbench {
             *epoch = epoch.saturating_add(1);
         }
         self.tools_settings.cancel_all_probes();
-        self.status_notice =
-            pinara_core::tr!("workbench.interaction.status_toolchain_probe_cancelled").to_string();
+        self.report_info(
+            pinara_core::tr!("workbench.interaction.status_toolchain_probe_cancelled").to_string(),
+        );
         self.push_log(pinara_core::tr!(
             "workbench.interaction.log_toolchain_probe_cancelled"
         ));
@@ -5671,7 +5756,6 @@ impl PinaraWorkbench {
             .draft_config
             .set_tool_path(kind, next_path);
         self.tools_settings.recompute_dirty();
-        self.tools_settings.last_save_notice = None;
         cx.notify();
     }
 
@@ -5688,7 +5772,6 @@ impl PinaraWorkbench {
         self.tools_settings
             .sync_single_input(kind, display, window, cx);
         self.tools_settings.recompute_dirty();
-        self.tools_settings.last_save_notice = None;
         cx.notify();
 
         if verify_now {
@@ -5878,7 +5961,11 @@ impl PinaraWorkbench {
                         detail = cand.status.detail_message()
                     )
                 };
-                this.status_notice = log_msg.clone();
+                if cand.status.is_available() {
+                    this.report_success(log_msg.clone());
+                } else {
+                    this.report_error(log_msg.clone());
+                }
                 this.push_log(log_msg);
                 cx.notify();
             });
@@ -5956,7 +6043,6 @@ impl PinaraWorkbench {
         if !exists {
             self.tools_settings.draft_config.extra_search_dirs.push(dir);
             self.tools_settings.recompute_dirty();
-            self.tools_settings.last_save_notice = None;
             self.start_toolchain_probe(window, cx);
         }
     }
@@ -5973,7 +6059,6 @@ impl PinaraWorkbench {
                 .extra_search_dirs
                 .remove(idx);
             self.tools_settings.recompute_dirty();
-            self.tools_settings.last_save_notice = None;
             self.start_toolchain_probe(window, cx);
         }
     }
@@ -5981,7 +6066,6 @@ impl PinaraWorkbench {
     pub fn set_tool_probe_timeout_secs(&mut self, secs: u64, cx: &mut Context<Self>) {
         self.tools_settings.draft_config.probe_timeout_secs = secs;
         self.tools_settings.recompute_dirty();
-        self.tools_settings.last_save_notice = None;
         cx.notify();
     }
 
@@ -6010,7 +6094,6 @@ impl PinaraWorkbench {
             }
         }
         self.tools_settings.recompute_dirty();
-        self.tools_settings.last_save_notice = None;
         self.sync_cmake_presets_for_active_toolchain(window, cx);
         self.reconcile_lsp_session(false, cx);
         cx.notify();
@@ -6046,7 +6129,6 @@ impl PinaraWorkbench {
     ) {
         self.tools_settings.draft_config.keil_mdk_root = root;
         self.tools_settings.recompute_dirty();
-        self.tools_settings.last_save_notice = None;
         self.start_toolchain_probe(window, cx);
     }
 
@@ -6091,7 +6173,6 @@ impl PinaraWorkbench {
                 .manual_compiler_paths
                 .push(path);
             self.tools_settings.recompute_dirty();
-            self.tools_settings.last_save_notice = None;
             self.start_toolchain_probe(window, cx);
         }
     }
@@ -6127,7 +6208,6 @@ impl PinaraWorkbench {
         {
             self.tools_settings.draft_config.st_search_dirs.push(dir);
             self.tools_settings.recompute_dirty();
-            self.tools_settings.last_save_notice = None;
             self.start_toolchain_probe(window, cx);
         }
     }
@@ -6141,7 +6221,6 @@ impl PinaraWorkbench {
         if idx < self.tools_settings.draft_config.st_search_dirs.len() {
             self.tools_settings.draft_config.st_search_dirs.remove(idx);
             self.tools_settings.recompute_dirty();
-            self.tools_settings.last_save_notice = None;
             self.start_toolchain_probe(window, cx);
         }
     }
@@ -6184,7 +6263,6 @@ impl PinaraWorkbench {
         {
             self.tools_settings.draft_config.cmsis_pack_roots.push(dir);
             self.tools_settings.recompute_dirty();
-            self.tools_settings.last_save_notice = None;
             self.start_toolchain_probe(window, cx);
         }
     }
@@ -6201,7 +6279,6 @@ impl PinaraWorkbench {
                 .cmsis_pack_roots
                 .remove(idx);
             self.tools_settings.recompute_dirty();
-            self.tools_settings.last_save_notice = None;
             self.start_toolchain_probe(window, cx);
         }
     }
@@ -6398,7 +6475,6 @@ impl PinaraWorkbench {
         }
 
         self.tools_settings.saving = true;
-        self.tools_settings.last_save_notice = None;
         self.status_notice =
             pinara_core::tr!("workbench.interaction.status_saving_tools_config").to_string();
         cx.notify();
@@ -6451,13 +6527,10 @@ impl PinaraWorkbench {
                                 entry.version_drift = None;
                             }
                         }
-                        this.tools_settings.last_save_notice = Some(
+                        this.report_success(
                             pinara_core::tr!("workbench.interaction.status_tools_config_saved")
                                 .to_string(),
                         );
-                        this.status_notice =
-                            pinara_core::tr!("workbench.interaction.status_tools_config_saved")
-                                .to_string();
                         this.push_log(pinara_core::tr!(
                             "workbench.interaction.log_tools_config_saved",
                             path = saved_path.display()
@@ -6468,8 +6541,7 @@ impl PinaraWorkbench {
                             "workbench.interaction.status_save_tools_config_failed",
                             err = &err
                         );
-                        this.tools_settings.last_save_notice = Some(msg.clone());
-                        this.status_notice = msg.clone();
+                        this.report_error(msg.clone());
                         this.push_log(pinara_core::tr!(
                             "workbench.interaction.log_error_message",
                             msg = &msg
@@ -6721,6 +6793,12 @@ impl PinaraWorkbench {
                         this.cmake_project.selected_preset = info.cmake.selected_preset.clone();
                         this.cmake_project.effective_build_dir = info.cmake.effective_build_dir;
                         this.cmake_project.file_api_error = info.cmake.cached_file_api_error;
+                        if let Some(err) = &this.cmake_project.file_api_error {
+                            this.notices.warning(pinara_core::tr!(
+                                "panels.cmake.alert_file_api_warning",
+                                err = err
+                            ));
+                        }
                         this.cmake_project.detected_toolchain_files =
                             info.cmake.detected_toolchain_files;
 
@@ -6763,6 +6841,7 @@ impl PinaraWorkbench {
                                 Some(p.clone());
                         }
                         this.cmake_project.recompute_dirty();
+                        crate::panels::cmake_project::notify_cmake_issues(this);
 
                         if std::mem::replace(
                             &mut this.cmake_project.persist_project_config_after_inspect,
@@ -6795,6 +6874,12 @@ impl PinaraWorkbench {
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
                         this.cmake_project.file_api_error = Some(err.to_string());
+                        if let Some(err) = &this.cmake_project.file_api_error {
+                            this.notices.warning(pinara_core::tr!(
+                                "panels.cmake.alert_file_api_warning",
+                                err = err
+                            ));
+                        }
                         this.push_log(pinara_core::tr!(
                             "workbench.build.cmake_readonly_scan_failed",
                             err = err
@@ -6888,6 +6973,12 @@ impl PinaraWorkbench {
                         this.cmake_project.selected_preset = selected_preset;
                         this.cmake_project.effective_build_dir = effective_build_dir;
                         this.cmake_project.file_api_error = snap_err;
+                        if let Some(err) = &this.cmake_project.file_api_error {
+                            this.notices.warning(pinara_core::tr!(
+                                "panels.cmake.alert_file_api_warning",
+                                err = err
+                            ));
+                        }
                         if let Some(snap) = cached_snap {
                             let cur_target = this.cmake_project.selected_target.clone();
                             let resolved = snap
@@ -6903,6 +6994,12 @@ impl PinaraWorkbench {
                     }
                     Err(err) => {
                         this.cmake_project.file_api_error = Some(err.to_string());
+                        if let Some(err) = &this.cmake_project.file_api_error {
+                            this.notices.warning(pinara_core::tr!(
+                                "panels.cmake.alert_file_api_warning",
+                                err = err
+                            ));
+                        }
                     }
                 }
                 cx.notify();
@@ -6975,10 +7072,6 @@ impl PinaraWorkbench {
         self.cmake_project.file_api = None;
         self.cmake_project.file_api_error = None;
         self.cmake_project.last_configure_error = None;
-        self.cmake_project.last_notice = Some(pinara_core::tr!(
-            "workbench.build.cmake_preset_switched_checking_reply",
-            preset = &preset.name
-        ));
         self.cmake_project.recompute_dirty();
         self.reconcile_lsp_session(false, cx);
         cx.notify();
@@ -7055,6 +7148,12 @@ impl PinaraWorkbench {
                         }
                         this.cmake_project.effective_build_dir = eff_dir;
                         this.cmake_project.file_api_error = maybe_err;
+                        if let Some(err) = &this.cmake_project.file_api_error {
+                            this.notices.warning(pinara_core::tr!(
+                                "panels.cmake.alert_file_api_warning",
+                                err = err
+                            ));
+                        }
                         if let Some(snap) = maybe_snap {
                             let configured_target = this.cmake_project.selected_target.clone();
                             let resolved_target = snap
@@ -7066,14 +7165,14 @@ impl PinaraWorkbench {
                                 this.cmake_project.project_config.build.target = Some(t);
                                 this.cmake_project.recompute_dirty();
                             }
-                            this.cmake_project.last_notice = Some(pinara_core::tr!(
+                            this.notices.success(pinara_core::tr!(
                                 "workbench.build.cmake_preset_reply_loaded",
                                 preset = &expected_preset,
                                 index_file = &snap.index_file
                             ));
                             this.cmake_project.file_api = Some(snap);
                         } else if this.cmake_project.file_api_error.is_none() {
-                            this.cmake_project.last_notice = Some(pinara_core::tr!(
+                            this.notices.warning(pinara_core::tr!(
                                 "workbench.build.cmake_preset_no_reply",
                                 preset = expected_preset
                             ));
@@ -7081,6 +7180,12 @@ impl PinaraWorkbench {
                     }
                     Err(err) => {
                         this.cmake_project.file_api_error = Some(err.to_string());
+                        if let Some(err) = &this.cmake_project.file_api_error {
+                            this.notices.warning(pinara_core::tr!(
+                                "panels.cmake.alert_file_api_warning",
+                                err = err
+                            ));
+                        }
                     }
                 }
                 this.reconcile_lsp_session(false, cx);
@@ -7142,7 +7247,7 @@ impl PinaraWorkbench {
         self.cmake_project.project_config.build.target = Some(target_name.clone());
         self.cmake_project.toolchain_verification = None;
         self.cmake_project.recompute_dirty();
-        self.cmake_project.last_notice = Some(pinara_core::tr!(
+        self.notices.success(pinara_core::tr!(
             "workbench.build.cmake_target_selected",
             target = &target_name
         ));
@@ -7171,7 +7276,7 @@ impl PinaraWorkbench {
         match preview_minimal_presets(&source_dir, &spec) {
             Ok(preview) => {
                 self.cmake_project.last_configure_error = None;
-                self.cmake_project.last_notice = Some(pinara_core::tr!(
+                self.notices.success(pinara_core::tr!(
                     "workbench.build.cmake_presets_preview_ready",
                     preset = preset_name
                 ));
@@ -7180,6 +7285,9 @@ impl PinaraWorkbench {
             Err(err) => {
                 self.cmake_project.preset_draft_preview = None;
                 self.cmake_project.last_configure_error = Some(err.to_string());
+                if let Some(err) = &self.cmake_project.last_configure_error {
+                    self.notices.error(err.clone());
+                }
             }
         }
         cx.notify();
@@ -7246,8 +7354,7 @@ impl PinaraWorkbench {
                             path = path.display(),
                             presets = preview.added_preset_names.join(", ")
                         );
-                        this.cmake_project.last_notice = Some(notice.clone());
-                        this.status_notice = notice.clone();
+                        this.report_success(notice.clone());
                         this.push_log(format!("[CMake] {notice}"));
                         this.refresh_cmake_workspace_readonly(window, cx);
                     }
@@ -7271,8 +7378,8 @@ impl PinaraWorkbench {
                                     .to_string()
                             }
                         };
-                        this.cmake_project.last_notice = None;
                         this.cmake_project.last_configure_error = Some(msg.clone());
+                        this.notices.error(msg.clone());
                         this.push_log(format!("[CMake] {msg}"));
                     }
                     Err(err) => {
@@ -7281,6 +7388,7 @@ impl PinaraWorkbench {
                             err = err
                         );
                         this.cmake_project.last_configure_error = Some(msg.clone());
+                        this.notices.error(msg.clone());
                         this.push_log(pinara_core::tr!("workbench.build.log_error", msg = msg));
                     }
                 }
@@ -7361,6 +7469,9 @@ impl PinaraWorkbench {
         else {
             self.cmake_project.last_configure_error =
                 Some(pinara_core::tr!("workbench.build.cmake_open_project_first").to_string());
+            if let Some(err) = &self.cmake_project.last_configure_error {
+                self.notices.error(err.clone());
+            }
             cx.notify();
             return;
         };
@@ -7369,6 +7480,9 @@ impl PinaraWorkbench {
             Ok(frontend) => frontend,
             Err(reason) => {
                 self.cmake_project.last_configure_error = Some(reason.into());
+                if let Some(err) = &self.cmake_project.last_configure_error {
+                    self.notices.error(err.clone());
+                }
                 self.push_log(format!("[CMake] {reason}"));
                 cx.notify();
                 return;
@@ -7378,6 +7492,7 @@ impl PinaraWorkbench {
         let Some(preset) = self.cmake_project.active_configure_preset().cloned() else {
             let msg = pinara_core::tr!("workbench.build.cmake_preset_missing").to_string();
             self.cmake_project.last_configure_error = Some(msg.clone());
+            self.notices.error(msg.clone());
             self.push_log(format!("[CMake] {msg}"));
             cx.notify();
             return;
@@ -7399,10 +7514,6 @@ impl PinaraWorkbench {
         self.cmake_project.configuring = true;
         self.cmake_project.last_configure_error = None;
         self.cmake_project.file_api_error = None;
-        self.cmake_project.last_notice = Some(pinara_core::tr!(
-            "workbench.build.cmake_configure_notice",
-            preset = &preset.name
-        ));
         self.results_tab = Some(ResultsTab::Output);
         self.status_notice = pinara_core::tr!(
             "workbench.build.cmake_configure_status",
@@ -7537,8 +7648,7 @@ impl PinaraWorkbench {
                                 )
                             };
                             this.cmake_project.last_configure_error = Some(msg.clone());
-                            this.cmake_project.last_notice = None;
-                            this.status_notice = msg.clone();
+                            this.report_error(msg.clone());
                             this.push_log(format!("[CMake] {msg}"));
                             this.apply_build_diagnostics(outcome.diagnostics, cx);
                         } else if let Some(snap) = outcome.snapshot {
@@ -7588,8 +7698,7 @@ impl PinaraWorkbench {
                             this.cmake_project.file_api_error = None;
                             if let Some(err_msg) = verification_failed_error {
                                 this.cmake_project.last_configure_error = Some(err_msg.clone());
-                                this.cmake_project.last_notice = None;
-                                this.status_notice = err_msg.clone();
+                                this.report_error(err_msg.clone());
                                 this.push_log(pinara_core::tr!(
                                     "workbench.build.log_error",
                                     msg = err_msg
@@ -7605,8 +7714,7 @@ impl PinaraWorkbench {
                                     target = target_label
                                 );
                                 this.cmake_project.last_configure_error = None;
-                                this.cmake_project.last_notice = Some(notice.clone());
-                                this.status_notice = notice.clone();
+                                this.report_success(notice.clone());
                                 this.push_log(pinara_core::tr!(
                                     "workbench.build.cmake_configure_done_log",
                                     notice = &notice,
@@ -7623,7 +7731,7 @@ impl PinaraWorkbench {
                             });
                             this.cmake_project.file_api = None;
                             this.cmake_project.file_api_error = Some(err.clone());
-                            this.status_notice = err.clone();
+                            this.report_error(err.clone());
                             this.push_log(pinara_core::tr!(
                                 "workbench.build.log_cmake_warning",
                                 msg = err
@@ -7631,14 +7739,13 @@ impl PinaraWorkbench {
                         }
                     }
                     Err(PinaraError::Cancelled(msg)) => {
-                        this.cmake_project.last_notice = Some(msg.clone());
-                        this.status_notice = msg.clone();
+                        this.report_info(msg.clone());
                         this.push_log(format!("[CMake] {msg}"));
                     }
                     Err(err) => {
                         let msg = err.to_string();
                         this.cmake_project.last_configure_error = Some(msg.clone());
-                        this.status_notice = msg.clone();
+                        this.report_error(msg.clone());
                         this.push_log(pinara_core::tr!("workbench.build.log_error", msg = msg));
                     }
                 }
@@ -7656,8 +7763,7 @@ impl PinaraWorkbench {
             self.cmake_project.configure_epoch =
                 self.cmake_project.configure_epoch.saturating_add(1);
             let msg = pinara_core::tr!("workbench.build.cmake_configure_cancelled").to_string();
-            self.cmake_project.last_notice = Some(msg.clone());
-            self.status_notice = msg.clone();
+            self.report_info(msg.clone());
             self.push_log(format!("[CMake] {msg}"));
             self.drain_deferred_cubemx_regeneration_headless(cx);
             cx.notify();
@@ -7743,8 +7849,7 @@ impl PinaraWorkbench {
                             "workbench.build.project_config_saved",
                             path = path.display()
                         );
-                        this.cmake_project.last_notice = Some(notice.clone());
-                        this.status_notice = notice.clone();
+                        this.report_success(notice.clone());
                         this.push_log(format!("[CMake] {notice}"));
                     }
                     Err(err) => {
@@ -7753,6 +7858,7 @@ impl PinaraWorkbench {
                             err = err
                         );
                         this.cmake_project.project_config_error = Some(msg.clone());
+                        this.notices.error(msg.clone());
                         this.push_log(pinara_core::tr!("workbench.build.log_error", msg = msg));
                     }
                 }
@@ -7772,17 +7878,19 @@ impl PinaraWorkbench {
     pub fn set_build_parallel_jobs(&mut self, jobs: usize, cx: &mut Context<Self>) {
         self.build_panel.set_parallel_jobs(jobs);
         let actual = self.build_panel.parallel_jobs;
-        self.status_notice =
-            pinara_core::tr!("workbench.build.build_parallel_jobs_updated", jobs = actual);
+        self.report_success(pinara_core::tr!(
+            "workbench.build.build_parallel_jobs_updated",
+            jobs = actual
+        ));
         cx.notify();
     }
 
     pub fn toggle_build_unsaved_policy(&mut self, cx: &mut Context<Self>) {
         self.build_panel.toggle_unsaved_policy();
-        self.status_notice = pinara_core::tr!(
+        self.report_success(pinara_core::tr!(
             "workbench.build.build_unsaved_policy_updated",
             policy = self.build_panel.unsaved_policy.label()
-        );
+        ));
         cx.notify();
     }
 
@@ -7937,10 +8045,10 @@ impl PinaraWorkbench {
                         cx,
                     );
                 } else {
-                    wb.status_notice = pinara_core::tr!(
+                    wb.report_warning(pinara_core::tr!(
                         "panels.build_output.symbol_source_unavailable",
                         symbol = sym_label
-                    );
+                    ));
                     cx.notify();
                 }
             });
@@ -8051,7 +8159,7 @@ impl PinaraWorkbench {
         window.defer(cx, move |window, cx| {
             focus_editor.update(cx, |state, cx| state.focus(window, cx));
         });
-        self.status_notice = match nav.target {
+        self.report_info(match nav.target {
             JumpTarget::Bookmark(_) => {
                 pinara_core::tr!("workbench.actions.bookmark_jumped", line = landed.line + 1)
             }
@@ -8067,7 +8175,7 @@ impl PinaraWorkbench {
                 line = landed.line + 1,
                 col = landed.character + 1
             ),
-        };
+        });
         self.finish_navigation(true, cx);
         true
     }
@@ -8096,16 +8204,16 @@ impl PinaraWorkbench {
         else {
             if let Some(ov) = &diag.memory_overflow {
                 let unknown = pinara_core::tr!("workbench.build.unknown");
-                self.status_notice = pinara_core::tr!(
+                self.report_warning(pinara_core::tr!(
                     "workbench.build.diag_memory_overflow_no_source",
                     region = ov.region.as_deref().unwrap_or(unknown),
                     section = ov.section.as_deref().unwrap_or(unknown)
-                );
+                ));
             } else {
-                self.status_notice = pinara_core::tr!(
+                self.report_warning(pinara_core::tr!(
                     "workbench.build.diag_no_source_location",
                     message = diag.message
-                );
+                ));
             }
             cx.notify();
             return;
@@ -8133,8 +8241,10 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) {
         if !path_exists && self.tab_strip.find_by_path(&path).is_none() {
-            self.status_notice =
-                pinara_core::tr!("workbench.build.diag_file_missing", path = path.display());
+            self.report_warning(pinara_core::tr!(
+                "workbench.build.diag_file_missing",
+                path = path.display()
+            ));
             cx.notify();
             return;
         }
@@ -8157,8 +8267,9 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) {
         let Some(next_id) = self.build_panel.diagnostics.next_navigable_id(forward) else {
-            self.status_notice =
-                pinara_core::tr!("workbench.build.diag_none_navigable").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.build.diag_none_navigable").to_string(),
+            );
             cx.notify();
             return;
         };
@@ -8320,7 +8431,7 @@ impl PinaraWorkbench {
                 pinara_core::tr!("workbench.build.log_error", msg = &msg),
                 current_unix_ms(),
             );
-            self.status_notice = msg;
+            self.report_error(msg);
             cx.notify();
             return;
         }
@@ -8335,7 +8446,7 @@ impl PinaraWorkbench {
                 pinara_core::tr!("workbench.build.log_mutex", msg = &msg),
                 current_unix_ms(),
             );
-            self.status_notice = msg;
+            self.report_warning(msg);
             cx.notify();
             return;
         }
@@ -8362,7 +8473,7 @@ impl PinaraWorkbench {
                 pinara_core::tr!("workbench.build.log_error", msg = &msg),
                 current_unix_ms(),
             );
-            self.status_notice = msg;
+            self.report_error(msg);
             cx.notify();
             return;
         }
@@ -8504,7 +8615,7 @@ impl PinaraWorkbench {
                 stderr_truncated: false,
                 job_cleanup_error: None,
             });
-            self.status_notice = headline.clone();
+            self.report_error(headline.clone());
             self.on_workflow_save_failed(headline, cx);
             cx.notify();
             return;
@@ -8798,8 +8909,8 @@ impl PinaraWorkbench {
 
                             let finished_task_id = summary.task_id;
                             this.build_panel.linker_overflows = outcome.linker_overflows;
-                            this.record_build_result(summary, cx);
                             this.apply_build_diagnostics(outcome.diagnostics, cx);
+                            this.record_build_result(summary, cx);
                             if this.build_panel.auto_scroll {
                                 this.build_panel.log_scroll_handle.scroll_to_bottom();
                             }
@@ -8847,7 +8958,31 @@ impl PinaraWorkbench {
     }
 
     fn record_build_result(&mut self, summary: BuildRunSummary, cx: &mut Context<Self>) {
-        if crate::panels::build_output::is_plain_success(&summary) {
+        self.notices
+            .clear_action(notices::NoticeAction::Diagnostics);
+        self.notices
+            .clear_action(notices::NoticeAction::BuildOutput);
+        if let Some((tone, message)) =
+            crate::panels::build_output::build_notice(&self.build_panel, &summary)
+        {
+            let collection = &self.build_panel.diagnostics.collection;
+            let (message, action) = if collection.has_unrecognized_failure_output {
+                (
+                    format!(
+                        "{}\n{}",
+                        message,
+                        pinara_core::tr!("panels.diagnostics.unrecognized_banner")
+                    ),
+                    Some(notices::NoticeAction::BuildOutput),
+                )
+            } else {
+                (
+                    message,
+                    (!collection.is_empty()).then_some(notices::NoticeAction::Diagnostics),
+                )
+            };
+            self.notices.push(tone, message, action);
+        } else if crate::panels::build_output::is_plain_success(&summary) {
             self.show_success_notice(Self::build_success_message(&summary), cx);
         }
         self.build_panel.last_run = Some(summary);
@@ -8955,7 +9090,7 @@ impl PinaraWorkbench {
             stderr_truncated: false,
             job_cleanup_error: None,
         });
-        self.status_notice = reason.clone();
+        self.report_info(reason.clone());
         self.push_log(pinara_core::tr!("workbench.build.log_build", msg = reason));
         if self.build_panel.auto_scroll {
             self.build_panel.log_scroll_handle.scroll_to_bottom();
@@ -8980,7 +9115,7 @@ impl PinaraWorkbench {
             tab.editor.set_highlight_rows(vec![], cx);
             pinara_core::tr!("workbench.build.gutter_preview_disabled").to_string()
         };
-        self.status_notice = msg;
+        self.report_info(msg);
         cx.notify();
     }
 
@@ -9161,8 +9296,9 @@ impl PinaraWorkbench {
 
     fn on_save_as(&mut self, _: &SaveAs, window: &mut Window, cx: &mut Context<Self>) {
         let Some(active_id) = self.tab_strip.active_id() else {
-            self.status_notice =
-                pinara_core::tr!("workbench.build.no_open_doc_save_as").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.build.no_open_doc_save_as").to_string(),
+            );
             cx.notify();
             return;
         };
@@ -9404,8 +9540,10 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) {
         let Some(path) = target.path else {
-            self.status_notice =
-                pinara_core::tr!("workbench.build.lsp_unsupported_uri", uri = target.uri);
+            self.report_warning(pinara_core::tr!(
+                "workbench.build.lsp_unsupported_uri",
+                uri = target.uri
+            ));
             cx.notify();
             return;
         };
@@ -9432,7 +9570,7 @@ impl PinaraWorkbench {
             Some(pinara_core::tr!("workbench.build.lsp_stopped_hint").to_string());
         self.build_panel.diagnostics.clear_lsp_diagnostics();
         self.sync_all_open_tab_diagnostics(cx);
-        self.status_notice = pinara_core::tr!("workbench.build.lsp_stopped_notice").to_string();
+        self.report_info(pinara_core::tr!("workbench.build.lsp_stopped_notice").to_string());
         cx.notify();
     }
 
@@ -9603,10 +9741,10 @@ impl PinaraWorkbench {
                 self.build_panel.diagnostics.clear_lsp_diagnostics();
                 self.sync_all_open_tab_diagnostics(cx);
                 if force_restart {
-                    self.status_notice = pinara_core::tr!(
+                    self.report_error(pinara_core::tr!(
                         "workbench.build.lsp_start_failed_notice",
                         reason = u.reason
-                    );
+                    ));
                 }
             }
             LspBindingPlan::Ready(ready) => {
@@ -9632,6 +9770,7 @@ impl PinaraWorkbench {
                             reason: msg.clone(),
                         };
                         self.lsp_state.last_error = Some(msg.clone());
+                        self.notices.error(msg);
                         cx.notify();
                         return;
                     }
@@ -9697,8 +9836,10 @@ impl PinaraWorkbench {
                 }
                 if let LspLifecycleStatus::Failed { reason } = &status {
                     self.lsp_state.last_error = Some(reason.clone());
-                    self.status_notice =
-                        pinara_core::tr!("workbench.build.lsp_failed_notice", reason = reason);
+                    self.report_error(pinara_core::tr!(
+                        "workbench.build.lsp_failed_notice",
+                        reason = reason
+                    ));
                 } else if status == LspLifecycleStatus::Ready {
                     self.lsp_state.last_error = None;
                     self.lsp_state.indexing_message = None;
@@ -9786,8 +9927,10 @@ impl PinaraWorkbench {
                     reason: detail.clone(),
                 };
                 self.lsp_state.last_error = Some(detail.clone());
-                self.status_notice =
-                    pinara_core::tr!("workbench.build.lsp_crashed_notice", detail = detail);
+                self.report_error(pinara_core::tr!(
+                    "workbench.build.lsp_crashed_notice",
+                    detail = detail
+                ));
                 cx.notify();
             }
         }
@@ -12569,11 +12712,11 @@ impl PinaraWorkbench {
             } else {
                 pinara_core::tr!("workbench.actions.indent_tabs")
             };
-            self.status_notice = pinara_core::tr!(
+            self.report_success(pinara_core::tr!(
                 "workbench.actions.tab_indent_updated",
                 mode = mode,
                 width = tab_width
-            );
+            ));
             cx.notify();
         }
     }
@@ -12588,10 +12731,10 @@ impl PinaraWorkbench {
             tab.editor.set_language_by_id(lang_id, cx);
             let display = tab.editor.language_display();
             self.outline_panel.invalidate();
-            self.status_notice = pinara_core::tr!(
+            self.report_success(pinara_core::tr!(
                 "workbench.actions.syntax_highlight_updated",
                 display = display
-            );
+            ));
             cx.notify();
         }
     }
@@ -12606,10 +12749,10 @@ impl PinaraWorkbench {
             }
             let display = tab.editor.language_display();
             self.outline_panel.invalidate();
-            self.status_notice = pinara_core::tr!(
+            self.report_success(pinara_core::tr!(
                 "workbench.actions.syntax_highlight_auto_updated",
                 display = display
-            );
+            ));
             cx.notify();
         }
     }
@@ -12624,8 +12767,10 @@ impl PinaraWorkbench {
 
     pub(crate) fn reveal_entry_in_explorer(&mut self, target: PathBuf, cx: &mut Context<Self>) {
         if let Err(err) = reveal_in_file_manager(&target) {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.reveal_in_explorer_failed", err = err);
+            self.report_error(pinara_core::tr!(
+                "workbench.actions.reveal_in_explorer_failed",
+                err = err
+            ));
             cx.notify();
         }
     }
@@ -12656,8 +12801,9 @@ impl PinaraWorkbench {
             return;
         };
         if self.workspace_epoch != epoch {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.delete_workspace_switched").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.delete_workspace_switched").to_string(),
+            );
             cx.notify();
             return;
         }
@@ -12713,14 +12859,16 @@ impl PinaraWorkbench {
                                 this.refresh_git_status(window, cx);
                             }
                         }
-                        this.status_notice = pinara_core::tr!(
+                        this.report_success(pinara_core::tr!(
                             "workbench.actions.deleted_keep_buffers",
                             path = target.display()
-                        );
+                        ));
                     }
                     Err(err) => {
-                        this.status_notice =
-                            pinara_core::tr!("workbench.actions.delete_failed", err = err);
+                        this.report_error(pinara_core::tr!(
+                            "workbench.actions.delete_failed",
+                            err = err
+                        ));
                     }
                 }
                 cx.notify();
@@ -12769,8 +12917,9 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) {
         let Some(active_id) = self.tab_strip.active_id() else {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.format_no_open_doc").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.format_no_open_doc").to_string(),
+            );
             cx.notify();
             return;
         };
@@ -12789,8 +12938,9 @@ impl PinaraWorkbench {
             return;
         };
         if tab.editor.is_composing(cx) {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.format_ime_composing").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.format_ime_composing").to_string(),
+            );
             cx.notify();
             return;
         }
@@ -12798,8 +12948,9 @@ impl PinaraWorkbench {
             if save_after {
                 self.save_document(doc_id, close_after_save, window, cx);
             } else {
-                self.status_notice =
-                    pinara_core::tr!("workbench.actions.format_readonly").to_string();
+                self.report_warning(
+                    pinara_core::tr!("workbench.actions.format_readonly").to_string(),
+                );
                 cx.notify();
             }
             return;
@@ -12861,7 +13012,7 @@ impl PinaraWorkbench {
                     this.format_tasks.remove(&doc_id);
                     let msg =
                         pinara_core::tr!("workbench.workflow.err_save_channel_closed").to_string();
-                    this.status_notice = msg.clone();
+                    this.report_error(msg.clone());
                     this.push_log(msg);
                     this.on_document_save_settled_for_build(doc_id, true, window, cx);
                     cx.notify();
@@ -12878,28 +13029,29 @@ impl PinaraWorkbench {
                                 || tab.editor.is_composing(cx)
                                 || tab.is_readonly()
                             {
-                                this.status_notice =
+                                this.report_warning(
                                     pinara_core::tr!("workbench.actions.format_doc_stale")
-                                        .to_string();
+                                        .to_string(),
+                                );
                             } else if outcome.changed {
                                 tab.editor
                                     .apply_formatted_text(outcome.formatted_text, window, cx);
-                                this.status_notice = pinara_core::tr!(
+                                this.report_success(pinara_core::tr!(
                                     "workbench.actions.format_doc_done",
                                     formatter = outcome.formatter_name
-                                );
+                                ));
                             } else if !save_after {
-                                this.status_notice = pinara_core::tr!(
+                                this.report_info(pinara_core::tr!(
                                     "workbench.actions.format_doc_unchanged",
                                     formatter = outcome.formatter_name
-                                );
+                                ));
                             }
                         }
                     }
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
                         if !save_after {
-                            this.status_notice = err.to_string();
+                            this.report_error(err.to_string());
                             this.push_log(pinara_core::tr!(
                                 "workbench.actions.log_format_error",
                                 err = err
@@ -12996,6 +13148,8 @@ impl PinaraWorkbench {
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
                         this.git_panel.error = Some(err.to_string());
+                        this.notices
+                            .error(pinara_core::tr!("git.panel.error_retry_hint", err = err));
                     }
                 }
                 cx.notify();
@@ -13330,10 +13484,10 @@ impl PinaraWorkbench {
                     }
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
-                        this.status_notice = pinara_core::tr!(
+                        this.report_error(pinara_core::tr!(
                             "workbench.actions.git_read_revision_failed",
                             err = err,
-                        )
+                        ));
                     }
                 }
                 cx.notify();
@@ -13409,7 +13563,7 @@ impl PinaraWorkbench {
 
     pub fn trigger_active_find_references(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(active_id) = self.tab_strip.active_id() else {
-            self.status_notice = pinara_core::tr!("workbench.actions.refs_no_open_doc").to_string();
+            self.report_warning(pinara_core::tr!("workbench.actions.refs_no_open_doc").to_string());
             cx.notify();
             return;
         };
@@ -13423,8 +13577,9 @@ impl PinaraWorkbench {
             self.editor_context.references_error =
                 Some(pinara_core::tr!("workbench.actions.refs_unsupported_detail").to_string());
             self.results_tab = Some(ResultsTab::References);
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.refs_unavailable_notice").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.refs_unavailable_notice").to_string(),
+            );
             cx.notify();
             return;
         }
@@ -13516,25 +13671,29 @@ impl PinaraWorkbench {
                             .collect();
                         let count = items.len();
                         this.editor_context.references_items = items;
-                        this.status_notice = if count == 0 {
+                        this.report_info(if count == 0 {
                             pinara_core::tr!("workbench.actions.refs_none_found").to_string()
                         } else {
                             pinara_core::tr!("workbench.actions.refs_found_count", count = count)
-                        };
+                        });
                     }
                     Ok(LspFeatureOutcome::Stale(_)) => {
-                        this.status_notice =
-                            pinara_core::tr!("workbench.actions.refs_stale").to_string();
+                        this.report_warning(
+                            pinara_core::tr!("workbench.actions.refs_stale").to_string(),
+                        );
                     }
                     Ok(LspFeatureOutcome::Unavailable) => {
                         this.editor_context.references_error = Some(
                             pinara_core::tr!("workbench.actions.refs_lsp_unavailable").to_string(),
                         );
+                        this.notices.error(
+                            pinara_core::tr!("workbench.actions.refs_lsp_unavailable").into(),
+                        );
                     }
                     Err(err) => {
                         let msg = pinara_core::tr!("workbench.actions.refs_failed", err = err);
                         this.editor_context.references_error = Some(msg.clone());
-                        this.status_notice = msg;
+                        this.report_error(msg);
                     }
                 }
                 cx.notify();
@@ -13571,7 +13730,7 @@ impl PinaraWorkbench {
             preview,
         });
         self.sync_bookmarks_for_tab(active_id, cx);
-        self.status_notice = if added {
+        self.report_success(if added {
             pinara_core::tr!(
                 "workbench.actions.bookmark_added",
                 path = display_path,
@@ -13583,7 +13742,7 @@ impl PinaraWorkbench {
                 path = display_path,
                 line = line_1based
             )
-        };
+        });
         cx.notify();
     }
 
@@ -13601,10 +13760,10 @@ impl PinaraWorkbench {
                 .remove_bookmark(active_id, path_key.as_ref(), line_1based);
         self.sync_bookmarks_for_tab(active_id, cx);
         if removed {
-            self.status_notice = pinara_core::tr!(
+            self.report_success(pinara_core::tr!(
                 "workbench.actions.bookmark_removed_line",
                 line = line_1based
-            );
+            ));
         }
         cx.notify();
     }
@@ -13618,11 +13777,11 @@ impl PinaraWorkbench {
         for id in tab_ids {
             self.sync_bookmarks_for_tab(id, cx);
         }
-        self.status_notice = pinara_core::tr!(
+        self.report_success(pinara_core::tr!(
             "workbench.actions.bookmark_removed",
             path = removed.display_path,
             line = removed.line_1based
-        );
+        ));
         cx.notify();
     }
 
@@ -13632,7 +13791,7 @@ impl PinaraWorkbench {
         for id in tab_ids {
             self.sync_bookmarks_for_tab(id, cx);
         }
-        self.status_notice = pinara_core::tr!("workbench.actions.bookmarks_cleared").to_string();
+        self.report_success(pinara_core::tr!("workbench.actions.bookmarks_cleared").to_string());
         cx.notify();
     }
 
@@ -13683,8 +13842,10 @@ impl PinaraWorkbench {
                     cx,
                 );
             }
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.bookmark_jumped", line = line_1based);
+            self.report_info(pinara_core::tr!(
+                "workbench.actions.bookmark_jumped",
+                line = line_1based
+            ));
             cx.notify();
             return;
         }
@@ -13707,19 +13868,20 @@ impl PinaraWorkbench {
             return;
         };
         if tab.editor.is_composing(cx) {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.format_ime_composing").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.format_ime_composing").to_string(),
+            );
             cx.notify();
             return;
         }
         if tab.is_readonly() {
-            self.status_notice = pinara_core::tr!("workbench.actions.format_readonly").to_string();
+            self.report_warning(pinara_core::tr!("workbench.actions.format_readonly").to_string());
             cx.notify();
             return;
         }
         let sel_range = tab.editor.selected_byte_range(cx);
         if sel_range.is_empty() {
-            self.status_notice = pinara_core::tr!("workbench.actions.format_sel_empty").to_string();
+            self.report_warning(pinara_core::tr!("workbench.actions.format_sel_empty").to_string());
             cx.notify();
             return;
         }
@@ -13788,42 +13950,45 @@ impl PinaraWorkbench {
                                 || tab.editor.is_composing(cx)
                                 || tab.is_readonly()
                             {
-                                this.status_notice =
+                                this.report_warning(
                                     pinara_core::tr!("workbench.actions.format_sel_stale")
-                                        .to_string();
+                                        .to_string(),
+                                );
                             } else if !outcome.changed {
-                                this.status_notice = pinara_core::tr!(
+                                this.report_info(pinara_core::tr!(
                                     "workbench.actions.format_sel_unchanged",
                                     formatter = outcome.formatter_name
-                                );
+                                ));
                             } else if outcome.replaces_whole_document {
                                 tab.editor
                                     .apply_formatted_text(outcome.formatted_text, window, cx);
-                                this.status_notice = pinara_core::tr!(
+                                this.report_success(pinara_core::tr!(
                                     "workbench.actions.format_sel_done",
                                     formatter = outcome.formatter_name
-                                );
+                                ));
                             } else if tab.editor.selected_byte_range(cx) == (start_byte..end_byte) {
                                 tab.editor.replace_selected_text(
                                     outcome.formatted_text,
                                     window,
                                     cx,
                                 );
-                                this.status_notice = pinara_core::tr!(
+                                this.report_success(pinara_core::tr!(
                                     "workbench.actions.format_sel_done",
                                     formatter = outcome.formatter_name
-                                );
+                                ));
                             } else {
-                                this.status_notice = pinara_core::tr!(
-                                    "workbench.actions.format_sel_changed_skipped"
-                                )
-                                .to_string();
+                                this.report_warning(
+                                    pinara_core::tr!(
+                                        "workbench.actions.format_sel_changed_skipped"
+                                    )
+                                    .to_string(),
+                                );
                             }
                         }
                     }
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
-                        this.status_notice = err.to_string();
+                        this.report_error(err.to_string());
                         this.push_log(pinara_core::tr!(
                             "workbench.actions.log_format_sel_error",
                             err = err
@@ -13853,7 +14018,7 @@ impl PinaraWorkbench {
             return;
         };
         if tab.is_readonly() {
-            self.status_notice = pinara_core::tr!("workbench.actions.paste_readonly").to_string();
+            self.report_warning(pinara_core::tr!("workbench.actions.paste_readonly").to_string());
             cx.notify();
             return;
         }
@@ -13865,7 +14030,7 @@ impl PinaraWorkbench {
             return;
         };
         if tab.editor.is_composing(cx) {
-            self.status_notice = pinara_core::tr!("editor.commands.composing").to_string();
+            self.report_warning(pinara_core::tr!("editor.commands.composing").to_string());
             cx.notify();
             return;
         }
@@ -13911,8 +14076,9 @@ impl PinaraWorkbench {
             return;
         };
         if tab.meta.is_untitled {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.git_history_untitled").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.git_history_untitled").to_string(),
+            );
             cx.notify();
             return;
         }
@@ -13922,14 +14088,16 @@ impl PinaraWorkbench {
             .as_ref()
             .map(|s| s.repo_root.clone())
         else {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.git_history_not_repo").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.git_history_not_repo").to_string(),
+            );
             cx.notify();
             return;
         };
         let Some(rel_path) = repo_relative_path(&repo_root, &tab.meta.path) else {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.git_file_outside_repo").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.git_file_outside_repo").to_string(),
+            );
             cx.notify();
             return;
         };
@@ -13985,6 +14153,7 @@ impl PinaraWorkbench {
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
                         this.editor_context.history_error = Some(err.to_string());
+                        this.notices.error(err.to_string());
                     }
                 }
                 cx.notify();
@@ -14008,8 +14177,9 @@ impl PinaraWorkbench {
             return;
         };
         if tab.meta.is_untitled {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.git_blame_untitled").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.git_blame_untitled").to_string(),
+            );
             cx.notify();
             return;
         }
@@ -14019,14 +14189,16 @@ impl PinaraWorkbench {
             .as_ref()
             .map(|s| s.repo_root.clone())
         else {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.git_blame_not_repo").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.git_blame_not_repo").to_string(),
+            );
             cx.notify();
             return;
         };
         let Some(rel_path) = repo_relative_path(&repo_root, &tab.meta.path) else {
-            self.status_notice =
-                pinara_core::tr!("workbench.actions.git_file_outside_repo").to_string();
+            self.report_warning(
+                pinara_core::tr!("workbench.actions.git_file_outside_repo").to_string(),
+            );
             cx.notify();
             return;
         };
@@ -14063,15 +14235,15 @@ impl PinaraWorkbench {
                             && tab.meta.path_key == start_path
                         {
                             tab.editor.set_blame_lines(lines, cx);
-                            this.status_notice = pinara_core::tr!(
+                            this.report_success(pinara_core::tr!(
                                 "workbench.actions.git_blame_enabled",
                                 count = count
-                            );
+                            ));
                         }
                     }
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
-                        this.status_notice = err.to_string();
+                        this.report_error(err.to_string());
                         this.push_log(pinara_core::tr!(
                             "workbench.actions.log_git_blame_error",
                             err = err
@@ -14097,7 +14269,7 @@ impl PinaraWorkbench {
         if let Some(tab) = self.tabs.get_mut(&doc_id) {
             tab.editor.clear_blame_lines(cx);
         }
-        self.status_notice = pinara_core::tr!("workbench.actions.git_blame_disabled").to_string();
+        self.report_info(pinara_core::tr!("workbench.actions.git_blame_disabled").to_string());
         cx.notify();
     }
 
@@ -14428,12 +14600,16 @@ impl Render for PinaraWorkbench {
         let session_banner = self.render_session_failure(cx);
         let success_notice = self.render_success_notice(cx);
         let flash_warning = self.render_flash_warning(cx);
+        let notices = self.render_notices(cx);
         let has_notices = success_notice.is_some()
+            || !notices.is_empty()
             || flash_warning.is_some()
+            || self.build_panel.trust_gate_pending_action.is_some()
             || pending_banner.is_some()
             || doc_banner.is_some()
             || draft_banner.is_some()
             || session_banner.is_some();
+        let trust_banner = crate::panels::build_output::render_build_trust_gate(self, cx);
         let main_view = self.render_editor_area(window, cx);
         let editor_card =
             self.render_editor_card_shell(sidebar_occupied_w, title_bar, main_view, cx);
@@ -14688,22 +14864,6 @@ impl Render for PinaraWorkbench {
                     )
                     .children(status_bar_view),
             )
-            .when(has_notices, |root| {
-                root.child(
-                    v_flex()
-                        .absolute()
-                        .right(px(16.))
-                        .bottom(px(40.))
-                        .gap_2()
-                        .items_end()
-                        .children(success_notice)
-                        .children(flash_warning)
-                        .children(pending_banner)
-                        .children(draft_banner)
-                        .children(session_banner)
-                        .children(doc_banner),
-                )
-            })
             .children(settings_modal)
             .children(git_modal)
             .children(bookmarks_modal)
@@ -14713,6 +14873,27 @@ impl Render for PinaraWorkbench {
             .children(workspace_trust_modal)
             .children(self.render_quick_open(cx))
             .children(self.render_recent(cx))
+            .when(has_notices, |root| {
+                root.child(
+                    v_flex()
+                        .id("workbench-notices")
+                        .max_h((window.viewport_size().height - px(64.)).max(px(100.)))
+                        .overflow_y_scroll()
+                        .absolute()
+                        .right(px(16.))
+                        .bottom(px(40.))
+                        .gap_2()
+                        .items_end()
+                        .children(notices)
+                        .children(success_notice)
+                        .children(flash_warning)
+                        .children(pending_banner)
+                        .children(draft_banner)
+                        .children(session_banner)
+                        .children(trust_banner)
+                        .children(doc_banner),
+                )
+            })
     }
 }
 
@@ -18153,6 +18334,13 @@ mod tests {
                 "expected CompileFailed, got {:?}",
                 run.status
             );
+            if let BuildStatus::Failed { headline, .. } = &run.status {
+                assert!(
+                    wb.notices
+                        .latest_error()
+                        .is_some_and(|msg| msg.contains(headline))
+                );
+            }
             let logs = wb.build_log_buffer().joined_text();
             assert!(
                 logs.contains("error:"),

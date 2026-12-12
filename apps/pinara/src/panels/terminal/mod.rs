@@ -343,7 +343,7 @@ impl PinaraWorkbench {
 
     pub fn open_or_focus_terminal_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.settings_ui.config.terminal_enabled {
-            self.status_notice = tr!("panels.terminal.module_disabled_notice").to_string();
+            self.report_warning(tr!("panels.terminal.module_disabled_notice").to_string());
             cx.notify();
             return;
         }
@@ -359,7 +359,7 @@ impl PinaraWorkbench {
 
     pub fn toggle_terminal_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.settings_ui.config.terminal_enabled {
-            self.status_notice = tr!("panels.terminal.module_disabled_notice").to_string();
+            self.report_warning(tr!("panels.terminal.module_disabled_notice").to_string());
             cx.notify();
             return;
         }
@@ -568,6 +568,8 @@ impl PinaraWorkbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.notices
+            .clear_action(crate::app::notices::NoticeAction::RestartTerminal(tab_id));
         let Some((command, preferred_cwd, size)) = self.terminal_panel.tab(tab_id).map(|t| {
             (
                 t.shell.command.clone(),
@@ -649,6 +651,11 @@ impl PinaraWorkbench {
                         if let Some(tab) = wb.terminal_panel.tab_mut(tab_id) {
                             tab.spawning = false;
                             tab.error_message = Some(msg.clone());
+                            wb.notices.push(
+                                crate::ui::BannerTone::Danger,
+                                tr!("panels.terminal.spawn_failed_banner", err = &msg),
+                                Some(crate::app::notices::NoticeAction::TerminalSettings),
+                            );
                         }
                         wb.on_terminal_tab_launch_failed(tab_id, &msg, cx);
                         cx.notify();
@@ -661,6 +668,11 @@ impl PinaraWorkbench {
                         if let Some(tab) = wb.terminal_panel.tab_mut(tab_id) {
                             tab.spawning = false;
                             tab.error_message = Some(msg.clone());
+                            wb.notices.push(
+                                crate::ui::BannerTone::Danger,
+                                tr!("panels.terminal.spawn_failed_banner", err = &msg),
+                                Some(crate::app::notices::NoticeAction::TerminalSettings),
+                            );
                         }
                         wb.on_terminal_tab_launch_failed(tab_id, &msg, cx);
                         cx.notify();
@@ -713,8 +725,9 @@ impl PinaraWorkbench {
                                     if let Some(sess) = &tab.session
                                         && !sess.write(reply)
                                     {
-                                        wb.status_notice =
-                                            tr!("panels.terminal.input_not_sent").to_string();
+                                        wb.notices.error(
+                                            tr!("panels.terminal.input_not_sent").to_string(),
+                                        );
                                     }
                                 }
                                 tab.clamp_scroll();
@@ -731,6 +744,17 @@ impl PinaraWorkbench {
                             TerminalEvent::Exited(code) => {
                                 tab.exited_code = Some(code);
                                 tab.session = None;
+                                wb.notices.push(
+                                    if code == 0 {
+                                        crate::ui::BannerTone::Info
+                                    } else {
+                                        crate::ui::BannerTone::Danger
+                                    },
+                                    tr!("panels.terminal.exited_banner", code = code),
+                                    Some(crate::app::notices::NoticeAction::RestartTerminal(
+                                        tab_id,
+                                    )),
+                                );
                                 wb.on_terminal_tab_exited(tab_id, code, cx);
                                 cx.notify();
                                 false
@@ -803,6 +827,8 @@ impl PinaraWorkbench {
         if self.terminal_panel.renaming_tab_id == Some(tab_id) {
             self.terminal_panel.renaming_tab_id = None;
         }
+        self.notices
+            .clear_action(crate::app::notices::NoticeAction::RestartTerminal(tab_id));
         let group = self.terminal_panel.tabs.remove(idx).group_id;
 
         if self.terminal_panel.tabs.is_empty() {
@@ -843,7 +869,14 @@ impl PinaraWorkbench {
             return;
         };
         self.terminal_panel.renaming_tab_id = None;
-        self.terminal_panel.tabs.retain(|tab| tab.group_id == group);
+        self.terminal_panel.tabs.retain(|tab| {
+            if tab.group_id == group {
+                return true;
+            }
+            self.notices
+                .clear_action(crate::app::notices::NoticeAction::RestartTerminal(tab.id));
+            false
+        });
         self.terminal_panel.activate(keep_tab_id);
         if self.terminal_panel.find_open {
             self.refresh_terminal_find_matches(false, cx);
@@ -870,6 +903,8 @@ impl PinaraWorkbench {
             .is_some_and(|t| t.exited_code.is_some());
         for tab in &mut self.terminal_panel.tabs {
             if tab.exited_code.is_some() {
+                self.notices
+                    .clear_action(crate::app::notices::NoticeAction::RestartTerminal(tab.id));
                 tab.terminate();
             }
         }
@@ -898,7 +933,7 @@ impl PinaraWorkbench {
                 if tab.session.as_ref().is_some_and(|s| s.write(bytes)) {
                     tab.screen.note_input(interrupt);
                 } else {
-                    self.status_notice = tr!("panels.terminal.input_not_sent").to_string();
+                    self.report_error(tr!("panels.terminal.input_not_sent").to_string());
                 }
             }
             cx.notify();
@@ -912,7 +947,7 @@ impl PinaraWorkbench {
                 // ConPTY can send only the changed suffix of a prompt. Keep its cursor line
                 // and coordinates until the shell repaints in response to Ctrl+L.
                 if !session.write(vec![0x0c]) {
-                    self.status_notice = tr!("panels.terminal.input_not_sent").to_string();
+                    self.report_error(tr!("panels.terminal.input_not_sent").to_string());
                     cx.notify();
                     return;
                 }
@@ -1024,7 +1059,7 @@ impl PinaraWorkbench {
             tab.selection = None;
         }
         cx.write_to_clipboard(ClipboardItem::new_string(text));
-        self.status_notice = tr!("panels.terminal.copied_selection_notice").to_string();
+        self.report_success(tr!("panels.terminal.copied_selection_notice").to_string());
         cx.notify();
         true
     }
@@ -1468,10 +1503,10 @@ impl PinaraWorkbench {
                                     cx,
                                 );
                             } else {
-                                wb.status_notice = tr!(
+                                wb.report_error(tr!(
                                     "panels.terminal.link_file_missing_notice",
                                     path = raw_path
-                                );
+                                ));
                                 cx.notify();
                             }
                         });

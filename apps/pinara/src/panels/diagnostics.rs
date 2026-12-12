@@ -300,7 +300,6 @@ pub fn render_diagnostics_body(
     cx: &mut Context<PinaraWorkbench>,
 ) -> AnyElement {
     let toolbar = render_diagnostics_toolbar(wb, cx);
-    let unrecognized_banner = render_unrecognized_failure_banner(wb, cx);
     let list = render_diagnostics_list(wb, window, cx);
 
     v_flex()
@@ -308,7 +307,6 @@ pub fn render_diagnostics_body(
         .min_h_0()
         .w_full()
         .child(toolbar)
-        .children(unrecognized_banner)
         .child(list)
         .into_any_element()
 }
@@ -512,50 +510,6 @@ fn render_diagnostics_toolbar(
                 ),
         )
         .into_any_element()
-}
-
-#[inline(never)]
-fn render_unrecognized_failure_banner(
-    wb: &PinaraWorkbench,
-    cx: &mut Context<PinaraWorkbench>,
-) -> Option<AnyElement> {
-    if !wb
-        .build_panel
-        .diagnostics
-        .collection
-        .has_unrecognized_failure_output
-    {
-        return None;
-    }
-    let warn_bg = cx.theme().warning.opacity(0.16);
-    let border_color = cx.theme().border;
-    Some(
-        h_flex()
-            .w_full()
-            .px_3()
-            .py_1()
-            .gap_2()
-            .justify_between()
-            .items_center()
-            .bg(warn_bg)
-            .border_b_1()
-            .border_color(border_color)
-            .child(
-                div()
-                    .text_xs()
-                    .child(tr!("panels.diagnostics.unrecognized_banner")),
-            )
-            .child(
-                Button::new("btn-diag-open-raw-build-log")
-                    .primary()
-                    .xsmall()
-                    .label(tr!("panels.diagnostics.btn_open_raw_log"))
-                    .on_click(cx.listener(|this, _, _window, cx| {
-                        this.open_results_tab(ResultsTab::Output, cx);
-                    })),
-            )
-            .into_any_element(),
-    )
 }
 
 #[inline(never)]

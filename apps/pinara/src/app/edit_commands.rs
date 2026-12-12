@@ -233,17 +233,17 @@ impl EditCommand {
         let editor = tab.editor.entity().clone();
         let readonly = tab.is_readonly() || !editor.read(cx).is_editable();
         if self.is_markdown() && tab.editor.language_id() != "markdown" {
-            wb.status_notice = tr!("editor.commands.markdown_only").to_string();
+            wb.report_warning(tr!("editor.commands.markdown_only").to_string());
             cx.notify();
             return;
         }
         if editor.read(cx).is_composing() {
-            wb.status_notice = tr!("editor.commands.composing").to_string();
+            wb.report_warning(tr!("editor.commands.composing").to_string());
             cx.notify();
             return;
         }
         if self.changes_text() && readonly {
-            wb.status_notice = tr!("editor.commands.readonly").to_string();
+            wb.report_warning(tr!("editor.commands.readonly").to_string());
             cx.notify();
             return;
         }
@@ -266,7 +266,7 @@ impl EditCommand {
                 {
                     wb.set_tab_indentation(doc_id, width, spaces, cx);
                 } else {
-                    wb.status_notice = tr!("editor.commands.indent_unknown").to_string();
+                    wb.report_warning(tr!("editor.commands.indent_unknown").to_string());
                     cx.notify();
                 }
                 return;
@@ -290,7 +290,10 @@ impl EditCommand {
             Ok(true) => return,
             Ok(false) => {}
             Err(selection::SelectionLimit) => {
-                wb.status_notice = tr!("editor.commands.selection_limit", limit = MAX_SELECTIONS);
+                wb.report_warning(tr!(
+                    "editor.commands.selection_limit",
+                    limit = MAX_SELECTIONS
+                ));
                 cx.notify();
                 return;
             }
@@ -324,7 +327,7 @@ impl EditCommand {
                 }
             }
             Err(error) => {
-                wb.status_notice = error.message();
+                wb.report_warning(error.message());
                 cx.notify();
             }
         }

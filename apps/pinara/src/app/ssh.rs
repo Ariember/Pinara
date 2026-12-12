@@ -125,6 +125,7 @@ impl PinaraWorkbench {
         let host = match self.ssh.host(cx) {
             Ok(host) => host,
             Err(error) => {
+                self.notices.error(error.clone());
                 self.ssh.error = Some(error);
                 return;
             }
@@ -182,7 +183,10 @@ impl PinaraWorkbench {
                     Ok(Response::File(doc)) => {
                         wb.open_ssh_tab(RemoteFile { host, path }, *doc, window, cx)
                     }
-                    Err(error) => wb.ssh.error = Some(error),
+                    Err(error) => {
+                        wb.notices.error(error.clone());
+                        wb.ssh.error = Some(error);
+                    }
                 }
                 cx.notify();
             });
@@ -210,7 +214,7 @@ impl PinaraWorkbench {
             window,
             cx,
         );
-        self.status_notice = format!("SSH {} · {}", file.host.address(), file.path);
+        self.report_success(format!("SSH {} · {}", file.host.address(), file.path));
         self.ssh.files.insert(id, file);
     }
 
@@ -249,7 +253,7 @@ impl PinaraWorkbench {
                     Ok(fp) => {
                         let clean = tab.meta.record_save_completed(version, fp);
                         wb.tab_strip.set_dirty(id, !clean);
-                        wb.status_notice = if clean {
+                        let msg = if clean {
                             tr!("workbench.window.ssh_saved", path = &wb.ssh.files[&id].path)
                         } else {
                             tr!(
@@ -258,6 +262,7 @@ impl PinaraWorkbench {
                                 current_version = tab.meta.version
                             )
                         };
+                        wb.report_success(msg);
                         if clean && close {
                             wb.force_close_tab(id, window, cx);
                         }
@@ -267,8 +272,10 @@ impl PinaraWorkbench {
                     }
                     Err(err) => {
                         wb.pending_window_close_after_saves = false;
-                        wb.status_notice =
-                            tr!("workbench.interaction.status_save_failed", err = &err);
+                        wb.report_error(tr!(
+                            "workbench.interaction.status_save_failed",
+                            err = &err
+                        ));
                         wb.ssh.error = Some(wb.status_notice.clone());
                         wb.push_log(wb.status_notice.clone());
                     }
@@ -433,6 +440,7 @@ impl PinaraWorkbench {
                                     );
                                 }
                                 Err(err) => {
+                                    wb.notices.error(err.clone());
                                     wb.ssh.error = Some(err);
                                     cx.notify();
                                 }
@@ -445,14 +453,6 @@ impl PinaraWorkbench {
                         .text_xs()
                         .text_color(muted)
                         .child(tr!("workbench.window.ssh_hint")),
-                )
-            })
-            .when_some(st.error.as_ref(), |view, error| {
-                view.child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().danger)
-                        .child(error.clone()),
                 )
             })
             .child(div().flex_1().min_h_0().child(rows))

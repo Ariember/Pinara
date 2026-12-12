@@ -30,7 +30,6 @@ use crate::ui::Tag;
 pub(in crate::app) struct ProbeCheckUiState {
     pub(super) cancel: Option<CancelToken>,
     pub(super) task: Option<Task<()>>,
-    pub(super) last_success: Option<String>,
 }
 
 impl Drop for ProbeCheckUiState {
@@ -51,7 +50,6 @@ pub(in crate::app) struct StLinkMaintenanceModalState {
     pub cancel: Option<CancelToken>,
     pub task: Option<Task<()>>,
     pub outcome: Option<StLinkMaintenanceOutcome>,
-    pub error: Option<String>,
 }
 
 impl Drop for StLinkMaintenanceModalState {
@@ -125,7 +123,6 @@ impl PinaraWorkbench {
         };
         let cancel = CancelToken::new();
         self.flash_panel.probe_check.cancel = Some(cancel.clone());
-        self.flash_panel.probe_check.last_success = None;
         self.flash_panel.warning = None;
         let locks = self.runtime.device_locks();
         let job = self.runtime.handle().spawn(async move {
@@ -138,19 +135,20 @@ impl PinaraWorkbench {
                 if this.workspace_epoch != epoch {
                     return;
                 }
-                this.flash_panel.probe_check.cancel = None;
-                this.flash_panel.probe_check.task = None;
-                match res
-                    .map_err(|err| err.to_string())
-                    .and_then(|outcome| format_probe_check_outcome(&outcome))
-                {
-                    Ok(summary) => this.flash_panel.probe_check.last_success = Some(summary),
-                    Err(message) => this.flash_panel.warning = Some(message),
-                }
+                this.finish_probe_check(res.map_err(|err| err.to_string()));
                 cx.notify();
             });
         }));
         cx.notify();
+    }
+
+    pub(super) fn finish_probe_check(&mut self, result: Result<ProbeCheckOutcome, String>) {
+        self.flash_panel.probe_check.cancel = None;
+        self.flash_panel.probe_check.task = None;
+        match result.and_then(|outcome| format_probe_check_outcome(&outcome)) {
+            Ok(summary) => self.notices.success(summary),
+            Err(message) => self.flash_panel.warning = Some(message),
+        }
     }
 
     pub(crate) fn is_stlink_maintenance_modal_open(&self) -> bool {
@@ -222,7 +220,6 @@ impl PinaraWorkbench {
             cancel: None,
             task: None,
             outcome: None,
-            error: None,
         });
         if self.ready_cube_programmer_path().is_some() {
             self.trigger_stlink_maintenance_action(StLinkMaintenanceAction::ReadDeviceInfo, cx);
@@ -242,16 +239,14 @@ impl PinaraWorkbench {
         let ws_id = ws.workspace_id;
         let working_dir = ws.root_path.clone();
         let Some(chip) = self.active_target_chip() else {
-            if let Some(m) = self.flash_panel.maintenance_modal.as_mut() {
-                m.error = Some(tr!("devices.flash.err_select_chip").to_owned());
-            }
+            self.notices
+                .error(tr!("devices.flash.err_select_chip").to_owned());
             cx.notify();
             return;
         };
         let Some(cube_exe) = self.ready_cube_programmer_path() else {
-            if let Some(m) = self.flash_panel.maintenance_modal.as_mut() {
-                m.error = Some(tr!("devices.flash.err_detect_cube_programmer").to_owned());
-            }
+            self.notices
+                .error(tr!("devices.flash.err_detect_cube_programmer").to_owned());
             cx.notify();
             return;
         };
@@ -263,11 +258,8 @@ impl PinaraWorkbench {
             _ => return,
         };
         if probe_to_check.raw_serial_str().is_none() {
-            if let Some(m) = self.flash_panel.maintenance_modal.as_mut() {
-                m.error = Some(
-                    tr!("core.flash.err_maintenance_requires_unique_stlink_serial").to_owned(),
-                );
-            }
+            self.notices
+                .error(tr!("core.flash.err_maintenance_requires_unique_stlink_serial").to_owned());
             cx.notify();
             return;
         }
@@ -278,9 +270,7 @@ impl PinaraWorkbench {
                 true,
             )
         {
-            if let Some(m) = self.flash_panel.maintenance_modal.as_mut() {
-                m.error = Some(err.to_owned());
-            }
+            self.notices.error(err.to_owned());
             cx.notify();
             return;
         }
@@ -298,7 +288,6 @@ impl PinaraWorkbench {
             modal.inspecting_target = true;
             modal.pending_destructive = None;
             modal.destructive_confirmed = false;
-            modal.error = None;
             modal.outcome = None;
 
             let cancel = CancelToken::new();
@@ -330,16 +319,18 @@ impl PinaraWorkbench {
                         m.inspecting_target = false;
                         match res {
                             Ok(Ok(session)) => {
+                                this.notices
+                                    .success(session.inspect_outcome().summary_message.clone());
                                 m.outcome = Some(session.inspect_outcome().clone());
                                 m.session = Some(session);
                             }
                             Ok(Err(failed_outcome)) => {
-                                m.error = Some(failed_outcome.summary_message.clone());
+                                this.notices.error(failed_outcome.summary_message.clone());
                                 m.outcome = Some(failed_outcome);
                                 m.session = None;
                             }
                             Err(join_err) => {
-                                m.error = Some(join_err.to_string());
+                                this.notices.error(join_err.to_string());
                                 m.session = None;
                             }
                         }
@@ -357,7 +348,7 @@ impl PinaraWorkbench {
         // Destructive action: MUST hold a live target-verified `StLinkMaintenanceSession` lease and
         // explicit user checkbox confirmation bound to that exact observed target & erase scope!
         if !modal.destructive_confirmed || modal.pending_destructive != Some(action) {
-            modal.error = Some(tr!(
+            self.notices.error(tr!(
                 "core.flash.err_maintenance_confirmation_required",
                 action = action.label()
             ));
@@ -369,7 +360,8 @@ impl PinaraWorkbench {
             .as_ref()
             .and_then(|s| s.build_confirmation(action))
         else {
-            modal.error = Some(tr!("devices.flash.maint_read_target_first_hint").to_owned());
+            self.notices
+                .error(tr!("devices.flash.maint_read_target_first_hint").to_owned());
             cx.notify();
             return;
         };
@@ -378,7 +370,6 @@ impl PinaraWorkbench {
 
         let cancel = CancelToken::new();
         modal.cancel = Some(cancel.clone());
-        modal.error = None;
         modal.outcome = None;
 
         let job = self.runtime.handle().spawn(async move {
@@ -400,12 +391,14 @@ impl PinaraWorkbench {
                     m.pending_destructive = None;
                     match res {
                         Ok(outcome) => {
-                            if !outcome.succeeded {
-                                m.error = Some(outcome.summary_message.clone());
+                            if outcome.succeeded {
+                                this.notices.success(outcome.summary_message.clone());
+                            } else {
+                                this.notices.error(outcome.summary_message.clone());
                             }
                             m.outcome = Some(outcome);
                         }
-                        Err(err) => m.error = Some(err.to_string()),
+                        Err(err) => this.notices.error(err.to_string()),
                     }
                     cx.notify();
                 }
@@ -607,7 +600,6 @@ impl PinaraWorkbench {
                             {
                                 m.pending_destructive = Some(StLinkMaintenanceAction::MassErase);
                                 m.destructive_confirmed = false;
-                                m.error = None;
                                 cx.notify();
                             }
                         })),
@@ -625,7 +617,6 @@ impl PinaraWorkbench {
                                 m.pending_destructive =
                                     Some(StLinkMaintenanceAction::UnlockReadProtectionLevel0);
                                 m.destructive_confirmed = false;
-                                m.error = None;
                                 cx.notify();
                             }
                         })),
@@ -746,41 +737,20 @@ impl PinaraWorkbench {
             );
         }
 
-        if let Some(err) = &modal.error {
+        if let Some(outcome) = &modal.outcome {
             card = card.child(
                 div()
-                    .text_size(rems(12.5 / 16.))
-                    .text_color(danger_fg)
-                    .child(err.clone()),
+                    .id("stlink-maint-output-scroll")
+                    .max_h(px(180.))
+                    .w_full()
+                    .overflow_y_scrollbar()
+                    .p_2()
+                    .rounded(px(6.))
+                    .bg(secondary_bg)
+                    .font_family(theme.mono_font_family.clone())
+                    .text_size(rems(11.5 / 16.))
+                    .child(outcome.raw_output.clone()),
             );
-        }
-
-        if let Some(outcome) = &modal.outcome {
-            let color = if outcome.succeeded {
-                success_fg
-            } else {
-                danger_fg
-            };
-            card = card
-                .child(
-                    div()
-                        .text_size(rems(12.5 / 16.))
-                        .text_color(color)
-                        .child(outcome.summary_message.clone()),
-                )
-                .child(
-                    div()
-                        .id("stlink-maint-output-scroll")
-                        .max_h(px(180.))
-                        .w_full()
-                        .overflow_y_scrollbar()
-                        .p_2()
-                        .rounded(px(6.))
-                        .bg(secondary_bg)
-                        .font_family(theme.mono_font_family.clone())
-                        .text_size(rems(11.5 / 16.))
-                        .child(outcome.raw_output.clone()),
-                );
         }
 
         card = card.child(

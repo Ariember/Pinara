@@ -107,6 +107,73 @@ pub(in crate::app) fn f103_workbench<'a>(
 }
 
 #[gpui_kit::test]
+fn probe_success_notice_keeps_telemetry_and_expires_outside_flash_panel(cx: &mut TestAppContext) {
+    use pinara_core::{ParsedOpenOcdOutput, TaskId, WorkspaceEpoch, WorkspaceId};
+    use pinara_engine::flash::ProbeCheckOutcome;
+    use std::time::Duration;
+    cx.background_executor.allow_parking();
+    let root = unique_test_dir("probe-notice");
+    let (wb, vcx) = cx.add_window_view(|window, cx| {
+        gpui_kit::init(cx);
+        PinaraWorkbench::new_with_config(
+            EngineRuntime::new().unwrap(),
+            None,
+            None,
+            WorkbenchConfig {
+                config_dir: Some(root.join("config")),
+                auto_probe_tools_on_startup: false,
+                ..Default::default()
+            },
+            window,
+            cx,
+        )
+    });
+    vcx.update(|window, cx| {
+        wb.update(cx, |w, cx| {
+            w.settings_ui.config.show_build_flash_success = false;
+            w.notices.error("previous failure".into());
+            w.finish_probe_check(Ok(ProbeCheckOutcome {
+                task_id: TaskId(1),
+                workspace_id: WorkspaceId(1),
+                workspace_epoch: WorkspaceEpoch(1),
+                connected: true,
+                failure_kind: None,
+                failure_message: None,
+                parsed_output: ParsedOpenOcdOutput {
+                    target_voltage_v: Some(3.21),
+                    swd_dpidr: Some("0x1ba01477".into()),
+                    device_id: Some("0x00006410".into()),
+                    flash_size_kib: Some(64),
+                    ..Default::default()
+                },
+                process_result: None,
+                duration_ms: 446,
+            }));
+            cx.notify();
+        });
+        window.render_frame(cx);
+        let notice = window.find("operation-notice-2");
+        assert!(notice.visible());
+        for field in ["446 ms", "0x1ba01477", "0x00006410", "64 KiB", "3.21 V"] {
+            assert!(notice.label().unwrap().contains(field));
+        }
+        let viewport = window.viewport_size();
+        assert!(notice.bounds().center().x > viewport.width / 2.);
+        assert!(notice.bounds().center().y > viewport.height / 2.);
+        window.click("dismiss-notice-1", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("operation-notice-1").is_none());
+        assert!(window.find("operation-notice-2").visible());
+    });
+    vcx.executor().advance_clock(Duration::from_secs(4));
+    vcx.run_until_parked();
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("operation-notice-2").is_none());
+    });
+}
+
+#[gpui_kit::test]
 fn long_flash_log_keeps_the_current_stage_visible(cx: &mut TestAppContext) {
     use pinara_core::FlashStage;
     use pinara_engine::process::CancelToken;
@@ -527,7 +594,10 @@ sys.exit(0)
     wb.read_with(vcx, |w, _| {
         let m = w.flash_panel.maintenance_modal.as_ref().unwrap();
         assert!(m.session.is_none());
-        assert!(m.error.is_some());
+        assert_eq!(
+            w.notices.latest_error(),
+            Some(m.outcome.as_ref().unwrap().summary_message.as_str())
+        );
         assert!(w.runtime.device_locks().active_leases().is_empty());
     });
     click(vcx, "stlink-maint-select-erase");
@@ -601,7 +671,10 @@ sys.exit(0)
     wb.read_with(vcx, |w, _| {
         let m = w.flash_panel.maintenance_modal.as_ref().unwrap();
         assert!(!m.outcome.as_ref().unwrap().succeeded);
-        assert!(m.error.is_some());
+        assert_eq!(
+            w.notices.latest_error(),
+            Some(m.outcome.as_ref().unwrap().summary_message.as_str())
+        );
         assert!(w.runtime.device_locks().active_leases().is_empty());
     });
 

@@ -69,7 +69,7 @@ impl PinaraWorkbench {
         }
         let notice = tr!("settings.transfer.unavailable").to_owned();
         self.preference_transfer.notice = Some(notice.clone());
-        self.status_notice = notice;
+        self.report_warning(notice);
         cx.notify();
         false
     }
@@ -123,9 +123,15 @@ impl PinaraWorkbench {
                             wb.preference_transfer.preview = Some(Preview { import, changes });
                             wb.open_settings_modal(Some(SettingsPage::General), window, cx);
                         }
-                        Err(error) => wb.preference_transfer.notice = Some(error),
+                        Err(error) => {
+                            wb.notices.error(error.clone());
+                            wb.preference_transfer.notice = Some(error);
+                        }
                     },
-                    Err(error) => wb.preference_transfer.notice = Some(error),
+                    Err(error) => {
+                        wb.notices.error(error.clone());
+                        wb.preference_transfer.notice = Some(error);
+                    }
                 }
                 cx.notify();
             });
@@ -201,10 +207,17 @@ impl PinaraWorkbench {
             return;
         }
         self.preference_transfer.worker = None;
-        let notice = result
-            .map(|()| tr!("settings.transfer.exported").to_owned())
-            .unwrap_or_else(|error| error);
-        self.status_notice = notice.clone();
+        let notice = match result {
+            Ok(()) => {
+                let msg = tr!("settings.transfer.exported").to_owned();
+                self.report_success(msg.clone());
+                msg
+            }
+            Err(err) => {
+                self.report_error(err.clone());
+                err
+            }
+        };
         self.preference_transfer.notice = Some(notice);
         cx.notify();
     }
@@ -216,7 +229,7 @@ impl PinaraWorkbench {
         let Some(preview) = &mut self.preference_transfer.preview else {
             return;
         };
-        let result = (|| {
+        let result: Result<_, String> = (|| {
             if preview.refresh(&self.settings_ui.config)? {
                 return Err(tr!("settings.transfer.changed").into());
             }
@@ -229,8 +242,13 @@ impl PinaraWorkbench {
                 self.preference_transfer.cancel();
                 self.update_app_settings(|settings| *settings = next, window, cx);
                 self.preference_transfer.notice = Some(tr!("settings.transfer.applied").into());
+                self.notices
+                    .success(tr!("settings.transfer.applied").into());
             }
-            Err(error) => self.preference_transfer.notice = Some(error),
+            Err(error) => {
+                self.notices.error(error.clone());
+                self.preference_transfer.notice = Some(error);
+            }
         }
         cx.notify();
     }

@@ -141,6 +141,7 @@ impl PinaraWorkbench {
             Err(error) => {
                 self.custom_theme_ui.preview = None;
                 self.custom_theme_ui.notice = Some(error.to_string());
+                self.notices.error(error.to_string());
             }
         }
         cx.notify();

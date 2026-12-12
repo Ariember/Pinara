@@ -930,7 +930,6 @@ fn render_git_operation_banner(
 fn render_git_no_repo_body(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> AnyElement {
     let git = &wb.git_panel;
     let muted_fg = cx.theme().muted_foreground;
-    let warning_fg = cx.theme().warning;
     let busy = git.loading || git.busy_label.is_some();
     let has_workspace = wb.workspace.is_some();
 
@@ -946,26 +945,8 @@ fn render_git_no_repo_body(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbenc
             .into_any_element();
     }
 
-    if let Some(ref err) = git.error {
-        return v_flex()
-            .w_full()
-            .flex_1()
-            .p_4()
-            .gap_2()
-            .child(
-                h_flex()
-                    .gap_1p5()
-                    .items_start()
-                    .child(PinaraIcon::Warning.sized(14.).text_color(warning_fg))
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_xs()
-                            .text_color(warning_fg)
-                            .child(tr!("git.panel.error_retry_hint", err = err.as_str())),
-                    ),
-            )
-            .into_any_element();
+    if git.error.is_some() {
+        return div().flex_1().into_any_element();
     }
 
     // No-repository empty state: stacked Primary "初始化仓库" + Normal "克隆仓库…"
@@ -2423,7 +2404,6 @@ fn render_git_compose_card(
     let primary_hover = theme.button_primary_hover;
     let muted_fg = theme.muted_foreground;
     let warning_fg = theme.warning;
-    let danger_fg = theme.danger;
 
     let staging_area = wb.settings_ui.config.git_staging_area;
     let message = git.commit_input.read(cx).value().to_string();
@@ -2631,19 +2611,6 @@ fn render_git_compose_card(
             .pb_2()
             .gap_1p5()
             .flex_shrink_0()
-            .when_some(git.error.clone(), |col, err| {
-                col.child(
-                    div()
-                        .w_full()
-                        .px_2()
-                        .py_1()
-                        .rounded(px(6.))
-                        .bg(danger_fg.opacity(0.12))
-                        .text_xs()
-                        .text_color(danger_fg)
-                        .child(err),
-                )
-            })
             .child(
                 v_flex()
                     .w_full()

@@ -328,7 +328,7 @@ impl PinaraWorkbench {
 
     fn toggle_breakpoint(&mut self, requested: SourceLine, cx: &mut Context<Self>) {
         if !self.debug_panel.can_edit() {
-            self.status_notice = tr!("devices.debug.pause_target_first").into();
+            self.report_warning(tr!("devices.debug.pause_target_first").into());
             cx.notify();
             return;
         }
@@ -479,6 +479,7 @@ impl PinaraWorkbench {
                 panel.status = state.label().into();
                 if state == DebugState::Verified {
                     panel.verification = Verification::Passed;
+                    self.notices.success(panel.verification.label().into());
                 }
                 if !panel.halted() {
                     panel.stopped = None;
@@ -658,6 +659,7 @@ impl PinaraWorkbench {
             }
             DebugEvent::RttDownlinkOutcome(result) => {
                 if let Err(err) = result {
+                    self.notices.error(err.clone());
                     panel.error = err;
                 }
             }
@@ -667,6 +669,9 @@ impl PinaraWorkbench {
             DebugEvent::RunResult(result) => {
                 panel.pending = false;
                 panel.error = result.err().unwrap_or_default();
+                if !panel.error.is_empty() {
+                    self.notices.error(panel.error.clone());
+                }
             }
             DebugEvent::Breakpoint(cmd, result) => {
                 panel.pending = false;
@@ -686,6 +691,7 @@ impl PinaraWorkbench {
                             bp.error = None;
                         }
                         Err(e) => {
+                            self.notices.error(e.clone());
                             bp.error = Some(e);
                         }
                     }
@@ -875,6 +881,7 @@ impl PinaraWorkbench {
         if let Err(err) =
             self.start_debug_with_verified_artifact(artifact, mode, None, None, None, window, cx)
         {
+            self.notices.error(err.clone());
             self.debug_panel.error = err;
             cx.notify();
         }
@@ -1054,6 +1061,11 @@ impl PinaraWorkbench {
                     panel.task = None;
                     if failed {
                         wb.status_notice = panel.status.clone();
+                        if pending_wf.is_none() {
+                            wb.notices.error(panel.status.clone());
+                        }
+                    } else {
+                        wb.notices.success(panel.status.clone());
                     }
                     if let Some(lease) = pending_lease {
                         wb.resume_suspended_serial(&lease, cx);
@@ -1636,12 +1648,7 @@ impl PinaraWorkbench {
                     ),
             );
         }
-        let status = panel
-            .state
-            .filter(|_| active)
-            .map(|state| state.label())
-            .unwrap_or(&panel.status);
-        if !status.is_empty() {
+        if let Some(status) = panel.state.filter(|_| active).map(|state| state.label()) {
             row = row.child(
                 div()
                     .text_xs()
@@ -1670,17 +1677,6 @@ impl PinaraWorkbench {
                 "devices.debug.stop_no_source_location",
                 reason = panel.reason.as_str()
             ));
-        }
-        if active && panel.snapshot.is_some() {
-            context = context.child(
-                div()
-                    .text_color(match panel.verification {
-                        Verification::Passed => cx.theme().success,
-                        Verification::Unknown => cx.theme().warning,
-                        Verification::Unverified => muted,
-                    })
-                    .child(panel.verification.label()),
-            );
         }
         if has_details {
             context = context.child(
@@ -1712,13 +1708,6 @@ impl PinaraWorkbench {
         for notice in notices {
             body = body.child(div().text_color(cx.theme().warning).child(notice));
         }
-        if !panel.error.is_empty() {
-            body = body.child(
-                div()
-                    .text_color(cx.theme().danger)
-                    .child(panel.error.clone()),
-            );
-        }
         if has_details && panel.details_expanded {
             if let Some(snapshot) = &panel.snapshot {
                 let label = if active {
@@ -1730,9 +1719,7 @@ impl PinaraWorkbench {
                     "{label} {} · {}",
                     snapshot.artifact_id, snapshot.elf_sha256
                 ));
-                if !active {
-                    details = details.child(panel.verification.label());
-                }
+                details = details.child(panel.verification.label());
             }
             body = body.child(details);
         }

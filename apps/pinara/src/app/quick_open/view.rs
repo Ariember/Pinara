@@ -216,16 +216,6 @@ pub(super) fn render(
                 })),
         )
         .child(body)
-        .when_some(state.notice.clone(), |panel, notice| {
-            panel.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(notice),
-            )
-        })
         .child(
             h_flex()
                 .border_t_1()

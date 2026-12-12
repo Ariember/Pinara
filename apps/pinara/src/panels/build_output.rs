@@ -795,7 +795,6 @@ fn render_output_toolbar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>
 #[inline(never)]
 fn render_output_body(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> AnyElement {
     let toolbar = render_output_toolbar(wb, cx);
-    let banner = render_build_status_banner(wb, cx);
     let memory_strip = render_firmware_memory_strip(wb, cx);
     let logs = render_output_lines(wb, cx);
 
@@ -804,7 +803,6 @@ fn render_output_body(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -
         .min_h_0()
         .w_full()
         .child(toolbar)
-        .children(banner)
         .children(memory_strip)
         .child(logs)
         .into_any_element()
@@ -900,114 +898,105 @@ fn build_success_details(last: &BuildRunSummary) -> String {
 }
 
 #[inline(never)]
-fn render_build_status_banner(
+pub(crate) fn render_build_trust_gate(
     wb: &PinaraWorkbench,
     cx: &mut Context<PinaraWorkbench>,
 ) -> Option<AnyElement> {
     let bp = &wb.build_panel;
-    let border_color = cx.theme().border;
-    let warn_bg = cx.theme().warning.opacity(0.10);
-    let danger_bg = cx.theme().danger.opacity(0.10);
-    let muted_fg = cx.theme().muted_foreground;
 
     if let Some(pending_action) = bp.trust_gate_pending_action {
-        return Some(
+        return Some(crate::ui::banner(
+            crate::ui::BannerTone::Warning,
+            PinaraIcon::Warning,
+            tr!(
+                "panels.build_output.trust_gate_message",
+                action = pending_action.label()
+            ),
             h_flex()
-                .w_full()
-                .px_3()
-                .py_1()
-                .gap_2()
-                .justify_between()
-                .items_center()
-                .bg(warn_bg)
-                .border_b_1()
-                .border_color(border_color)
-                .child(div().text_xs().child(tr!(
-                    "panels.build_output.trust_gate_message",
-                    action = pending_action.label()
-                )))
+                .gap_1()
                 .child(
-                    h_flex()
-                        .gap_1()
-                        .child(
-                            Button::new("btn-trust-and-build-confirm")
-                                .primary()
-                                .xsmall()
-                                .label(tr!(
-                                    "panels.build_output.trust_gate_confirm",
-                                    action = pending_action.label()
-                                ))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.trust_and_run_build(pending_action, window, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("btn-trust-and-build-dismiss")
-                                .ghost()
-                                .xsmall()
-                                .label(tr!("panels.build_output.btn_cancel"))
-                                .on_click(cx.listener(|this, _, _window, cx| {
-                                    this.dismiss_build_trust_gate(cx);
-                                })),
-                        ),
+                    Button::new("btn-trust-and-build-confirm")
+                        .primary()
+                        .xsmall()
+                        .label(tr!(
+                            "panels.build_output.trust_gate_confirm",
+                            action = pending_action.label()
+                        ))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.trust_and_run_build(pending_action, window, cx);
+                        })),
                 )
-                .into_any_element(),
-        );
+                .child(
+                    Button::new("btn-trust-and-build-dismiss")
+                        .ghost()
+                        .xsmall()
+                        .label(tr!("panels.build_output.btn_cancel"))
+                        .on_click(cx.listener(|this, _, _window, cx| {
+                            this.dismiss_build_trust_gate(cx);
+                        })),
+                ),
+            cx,
+        ));
     }
 
-    let mut summary_line: Option<(gpui_kit::Hsla, String)> = None;
-    if let Some(last) = &bp.last_run {
-        match &last.status {
-            BuildStatus::Succeeded | BuildStatus::SucceededWithWarnings
-                if !is_plain_success(last) =>
-            {
-                summary_line = Some((warn_bg, build_success_details(last)));
-            }
-            BuildStatus::Failed { kind, headline } => {
-                let preserved = bp
-                    .last_successful_build
-                    .as_ref()
-                    .map(|ok| match (&ok.artifact, &ok.verified_elf) {
-                        (Some(a), _) => tr!(
-                            "panels.build_output.preserved_snapshot",
-                            sha = &a.elf_sha256[..12],
-                            path = a.snapshot_elf_path.display()
-                        ),
-                        (None, Some(e)) => {
-                            tr!("panels.build_output.preserved_elf", path = e.path.display())
-                        }
-                        (None, None) => String::new(),
-                    })
-                    .unwrap_or_default();
-                summary_line = Some((
-                    danger_bg,
-                    format!("[{}] {headline}{preserved}", kind.label()),
-                ));
-            }
-            BuildStatus::Cancelled { stage } => {
-                summary_line = Some((
-                    warn_bg,
-                    tr!(
-                        "panels.build_output.summary_cancelled",
-                        stage = stage.label(),
-                        duration_ms = last.duration_ms
-                    ),
-                ));
-            }
-            BuildStatus::TimedOut { stage } => {
-                summary_line = Some((
-                    danger_bg,
-                    tr!(
-                        "panels.build_output.summary_timed_out",
-                        stage = stage.label(),
-                        duration_ms = last.duration_ms
-                    ),
-                ));
-            }
-            _ => {}
+    None
+}
+
+pub(crate) fn build_notice(
+    bp: &BuildPanelState,
+    last: &BuildRunSummary,
+) -> Option<(crate::ui::BannerTone, String)> {
+    use crate::ui::BannerTone;
+    let warn_bg = BannerTone::Warning;
+    let danger_bg = BannerTone::Danger;
+    let mut summary_line = None;
+    match &last.status {
+        BuildStatus::Succeeded | BuildStatus::SucceededWithWarnings if !is_plain_success(last) => {
+            summary_line = Some((warn_bg, build_success_details(last)));
         }
+        BuildStatus::Failed { kind, headline } => {
+            let preserved = bp
+                .last_successful_build
+                .as_ref()
+                .map(|ok| match (&ok.artifact, &ok.verified_elf) {
+                    (Some(a), _) => tr!(
+                        "panels.build_output.preserved_snapshot",
+                        sha = &a.elf_sha256[..12],
+                        path = a.snapshot_elf_path.display()
+                    ),
+                    (None, Some(e)) => {
+                        tr!("panels.build_output.preserved_elf", path = e.path.display())
+                    }
+                    (None, None) => String::new(),
+                })
+                .unwrap_or_default();
+            summary_line = Some((
+                danger_bg,
+                format!("[{}] {headline}{preserved}", kind.label()),
+            ));
+        }
+        BuildStatus::Cancelled { stage } => {
+            summary_line = Some((
+                warn_bg,
+                tr!(
+                    "panels.build_output.summary_cancelled",
+                    stage = stage.label(),
+                    duration_ms = last.duration_ms
+                ),
+            ));
+        }
+        BuildStatus::TimedOut { stage } => {
+            summary_line = Some((
+                danger_bg,
+                tr!(
+                    "panels.build_output.summary_timed_out",
+                    stage = stage.label(),
+                    duration_ms = last.duration_ms
+                ),
+            ));
+        }
+        _ => {}
     }
-
     let gap_note = if bp.log_buffer.has_gaps() {
         Some(tr!(
             "panels.build_output.log_gap_warning",
@@ -1018,57 +1007,11 @@ fn render_build_status_banner(
     } else {
         None
     };
-
-    if summary_line.is_none() && gap_note.is_none() {
-        return None;
+    match (summary_line, gap_note) {
+        (Some((tone, text)), Some(note)) => Some((tone, format!("{text}\n{note}"))),
+        (None, Some(note)) => Some((BannerTone::Warning, note)),
+        (line, None) => line,
     }
-
-    let (bg, main_text) = summary_line.unwrap_or((warn_bg, String::new()));
-    let diag_count = bp.diagnostics.collection.len();
-    let show_diag_shortcut =
-        diag_count > 0 || bp.diagnostics.collection.has_unrecognized_failure_output;
-    Some(
-        v_flex()
-            .w_full()
-            .px_2()
-            .py(px(3.))
-            .gap(px(2.))
-            .bg(bg)
-            .border_b_1()
-            .border_color(border_color)
-            .when(!main_text.is_empty(), |el| {
-                el.child(
-                    h_flex()
-                        .w_full()
-                        .gap_2()
-                        .justify_between()
-                        .items_center()
-                        .child(div().text_xs().child(main_text))
-                        .when(show_diag_shortcut, |row| {
-                            row.child(
-                                Button::new("btn-build-banner-open-diagnostics")
-                                    .ghost()
-                                    .xsmall()
-                                    .label(if diag_count > 0 {
-                                        tr!(
-                                            "panels.build_output.btn_locate_diagnostics",
-                                            count = diag_count
-                                        )
-                                    } else {
-                                        tr!("panels.build_output.btn_open_diagnostics").to_string()
-                                    })
-                                    .on_click(cx.listener(|this, _, _window, cx| {
-                                        this.open_results_tab(ResultsTab::Problems, cx);
-                                    })),
-                            )
-                        }),
-                )
-            })
-            .when_some(gap_note, |el, note| {
-                el.child(div().text_xs().text_color(muted_fg).child(note))
-            })
-            .into_any_element(),
-    )
 }
 
 #[inline(never)]

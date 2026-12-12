@@ -1012,25 +1012,6 @@ fn render_log_commit_list(
     let bg = theme.background;
     let log = &wb.git_panel.log;
 
-    if let Some(ref err) = log.error {
-        return v_flex()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .items_center()
-            .justify_center()
-            .p_4()
-            .gap_1()
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(tr!("git.log.load_failed")),
-            )
-            .child(div().text_xs().text_color(muted_fg).child(err.clone()))
-            .into_any_element();
-    }
-
     if log.commits.is_empty() {
         let (title, detail) = if log.loading {
             (tr!("git.log.loading_commits"), "")
@@ -1919,9 +1900,7 @@ fn render_selected_commit_details(
     content = content.child(div().w_full().h(px(1.)).my_1().bg(border_color));
 
     // Changed files section
-    if let Some(ref err) = log.detail_error {
-        content = content.child(div().text_xs().text_color(theme.warning).child(err.clone()));
-    } else if log.detail_loading && matching_detail.is_none() {
+    if log.detail_loading && matching_detail.is_none() {
         content = content.child(
             div()
                 .text_xs()

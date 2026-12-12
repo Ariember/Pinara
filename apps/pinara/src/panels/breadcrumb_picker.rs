@@ -338,6 +338,10 @@ impl PinaraWorkbench {
                     .breadcrumb_picker
                     .apply_scan_result(req_epoch, &target_dir_key, result)
                 {
+                    if let Some(err) = &this.breadcrumb_picker.error {
+                        this.notices
+                            .error(tr!("workbench.window.breadcrumb_load_failed", err = err));
+                    }
                     cx.notify();
                 }
             });
@@ -706,20 +710,6 @@ fn render_breadcrumb_picker_popover_body(
                 .text_xs()
                 .text_color(muted_fg)
                 .child(tr!("workbench.window.breadcrumb_loading")),
-        );
-    } else if let Some(err) = picker
-        .error
-        .as_deref()
-        .filter(|_| picker.entries.is_empty())
-    {
-        list = list.child(
-            div()
-                .w_full()
-                .px(px(10.))
-                .py(px(8.))
-                .text_xs()
-                .text_color(theme.danger)
-                .child(tr!("workbench.window.breadcrumb_load_failed", err = err)),
         );
     } else if picker.entries.is_empty() {
         list = list.child(

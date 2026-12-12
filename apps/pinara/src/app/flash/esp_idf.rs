@@ -84,7 +84,6 @@ impl PinaraWorkbench {
         self.flash_panel.workflow_run_id = None;
         self.flash_panel.live_log = format!("idf.py -p {} flash\n", port.port_name);
         self.success_notice = None;
-        self.flash_panel.esp_result = None;
         let locks = self.runtime.build_dir_locks();
         let serial_release_timeout = self.serial_release_timeout;
         #[cfg(test)]
@@ -167,7 +166,7 @@ impl PinaraWorkbench {
             let _ = this.update(cx, |this, cx| {
                 if this.workspace_epoch == epoch {
                     if let Some(error) = error {
-                        this.flash_panel.esp_result = Some(error);
+                        this.notices.error(error);
                     } else {
                         this.show_success_notice(tr!("devices.flash.esp_done").to_owned(), cx);
                     }
@@ -251,7 +250,6 @@ impl PinaraWorkbench {
             manifest.entries.len()
         );
         self.success_notice = None;
-        self.flash_panel.esp_result = None;
         let locks = self.runtime.build_dir_locks();
         let serial_release_timeout = self.serial_release_timeout;
         let input_version_counter = self.workspace_input_version.clone();
@@ -392,8 +390,6 @@ impl PinaraWorkbench {
                 if this.workspace_epoch == epoch {
                     if wf_res.is_ok() {
                         this.show_success_notice(display_status, cx);
-                    } else {
-                        this.flash_panel.esp_result = Some(display_status);
                     }
                     // Clear cancel first so `esp_flash_running()` is false before resuming serial!
                     this.flash_panel.cancel = None;
@@ -459,9 +455,6 @@ impl PinaraWorkbench {
                     .child(action),
             )
             .when_some(inputs.err(), |body, reason| body.child(reason))
-            .when_some(self.flash_panel.esp_result.clone(), |body, status| {
-                body.child(status)
-            })
             .child(super::log::render_log(
                 &self.flash_panel.live_log,
                 false,

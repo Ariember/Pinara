@@ -237,8 +237,9 @@ impl PaneCommand {
             Self::SplitDown => wb.split_editor_pane(SplitDirection::Down, window, cx),
             Self::MergeAll => {
                 if wb.tabs.values().any(|tab| tab.editor.is_composing(cx)) {
-                    wb.status_notice =
-                        pinara_core::tr!("workbench.panes.finish_composition").into();
+                    wb.report_warning(
+                        pinara_core::tr!("workbench.panes.finish_composition").into(),
+                    );
                     cx.notify();
                     return;
                 }
@@ -413,7 +414,7 @@ impl PinaraWorkbench {
             .get(&doc_id)
             .is_some_and(|tab| tab.editor.is_composing(cx))
         {
-            self.status_notice = pinara_core::tr!("workbench.panes.finish_composition").into();
+            self.report_warning(pinara_core::tr!("workbench.panes.finish_composition").into());
             cx.notify();
             return;
         }
@@ -452,7 +453,7 @@ impl PinaraWorkbench {
             .get(&doc_id)
             .is_some_and(|tab| tab.editor.is_composing(cx))
         {
-            self.status_notice = pinara_core::tr!("workbench.panes.finish_composition").into();
+            self.report_warning(pinara_core::tr!("workbench.panes.finish_composition").into());
             cx.notify();
             return;
         }
@@ -543,7 +544,7 @@ impl PinaraWorkbench {
 
     fn reopen_closed_pane_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(closed) = self.panes.closed.pop_front() else {
-            self.status_notice = pinara_core::tr!("workbench.panes.no_closed_file").into();
+            self.report_warning(pinara_core::tr!("workbench.panes.no_closed_file").into());
             cx.notify();
             return;
         };

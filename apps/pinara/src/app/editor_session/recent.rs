@@ -152,8 +152,8 @@ impl PinaraWorkbench {
                             entries.retain(|entry| FilePathKey::from_path(entry) != key);
                             this.persist_editor_session(cx);
                         }
-                        this.status_notice = if missing { tr!("workbench.editor_session.unavailable") }
-                            else { tr!("workbench.editor_session.access_failed") }.into();
+                        this.report_warning(if missing { tr!("workbench.editor_session.unavailable") }
+                            else { tr!("workbench.editor_session.access_failed") }.into());
                         cx.notify();
                     }
                 }

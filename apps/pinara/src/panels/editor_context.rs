@@ -514,7 +514,6 @@ pub fn render_references_panel_body(
     let border_color = theme.border;
     let hover_bg = theme.list_hover;
     let primary = theme.primary;
-    let danger = theme.danger;
 
     let ctx = &wb.editor_context;
     let header = h_flex()
@@ -583,14 +582,6 @@ pub fn render_references_panel_body(
             .text_xs()
             .text_color(muted_fg)
             .child(tr!("panels.editor_context.refs_loading_body"))
-            .into_any_element()
-    } else if let Some(err) = ctx.references_error.as_ref() {
-        div()
-            .flex_1()
-            .p_4()
-            .text_xs()
-            .text_color(danger)
-            .child(err.clone())
             .into_any_element()
     } else if ctx.references_items.is_empty() {
         div()
@@ -868,12 +859,12 @@ pub fn render_selection_history_modal(
     let bg = theme.popover;
     let border_color = theme.border;
     let fg = theme.foreground;
+    let danger = theme.danger;
     let muted_fg = theme.muted_foreground;
     let hover_bg = theme.list_hover;
     let active_bg = theme.list_active;
     let primary = theme.primary;
     let success = theme.success;
-    let danger = theme.danger;
     let mono = theme.mono_font_family.clone();
 
     let ctx = &wb.editor_context;
@@ -891,14 +882,6 @@ pub fn render_selection_history_modal(
             .text_xs()
             .text_color(muted_fg)
             .child(tr!("panels.editor_context.history_loading"))
-            .into_any_element()
-    } else if let Some(err) = ctx.history_error.as_ref() {
-        div()
-            .h(px(220.))
-            .p_4()
-            .text_xs()
-            .text_color(danger)
-            .child(err.clone())
             .into_any_element()
     } else if ctx.history_entries.is_empty() {
         div()

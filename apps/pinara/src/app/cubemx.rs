@@ -93,7 +93,6 @@ pub struct CubeMxWorkbenchState {
     pub sync_cancel: Option<CancelToken>,
     pub regeneration_sync_count: u64,
     pub derived_provider_refresh_count: u64,
-    pub last_sync_notice: Option<String>,
     pub derived_compile_db_generator: Option<DerivedCompileDbGenerator>,
 }
 
@@ -148,7 +147,6 @@ impl CubeMxWorkbenchState {
                 sync_cancel: None,
                 regeneration_sync_count: 0,
                 derived_provider_refresh_count: 0,
-                last_sync_notice: None,
                 derived_compile_db_generator: None,
             },
             vec![sub],
@@ -193,7 +191,6 @@ impl CubeMxWorkbenchState {
         self.last_launched_ioc = None;
         self.pending_regeneration = None;
         self.sync_in_flight = false;
-        self.last_sync_notice = None;
     }
 }
 
@@ -413,6 +410,9 @@ impl PinaraWorkbench {
                     .or(probe.resolved_path.as_deref())
                     .map(|p| p.display().to_string())
                     .unwrap_or_default();
+                if let Some(error) = &probe.error {
+                    this.notices.error(error.clone());
+                }
                 this.cubemx_state.probe = probe;
                 if has_manual.is_none() {
                     this.cubemx_state.sync_input_value(display_val, window, cx);
@@ -577,14 +577,14 @@ impl PinaraWorkbench {
             .map(|p| if p.is_absolute() { p } else { ws_root.join(p) })
             .or_else(|| self.active_ioc_full_path())
         else {
-            self.status_notice = tr!("workbench.workflow.status_cubemx_no_ioc").to_string();
+            self.report_warning(tr!("workbench.workflow.status_cubemx_no_ioc").to_string());
             cx.notify();
             return;
         };
 
         let Some(cubemx_exe) = self.resolved_cubemx_executable() else {
             let notice = tr!("workbench.workflow.status_cubemx_locate_in_settings").to_string();
-            self.status_notice = notice.clone();
+            self.report_warning(notice.clone());
             self.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &notice));
             self.open_settings_modal(Some(SettingsPage::Toolchain), window, cx);
             let input_entity = self.cubemx_state.path_input.clone();
@@ -633,12 +633,12 @@ impl PinaraWorkbench {
                             "workbench.workflow.status_cubemx_launched",
                             ioc = &ioc_label
                         );
-                        this.status_notice = msg.clone();
+                        this.report_success(msg.clone());
                         this.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &msg));
                     }
                     Err(err) => {
                         let msg = tr!("workbench.workflow.status_cubemx_launch_failed", err = err);
-                        this.status_notice = msg.clone();
+                        this.report_error(msg.clone());
                         this.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &msg));
                     }
                 }
@@ -682,8 +682,7 @@ impl PinaraWorkbench {
                 "workbench.workflow.status_cubemx_regen_deferred",
                 count = count
             );
-            self.cubemx_state.last_sync_notice = Some(msg.clone());
-            self.status_notice = msg.clone();
+            self.report_warning(msg.clone());
             self.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &msg));
             cx.notify();
             return;
@@ -838,8 +837,7 @@ impl PinaraWorkbench {
     ) {
         if self.cmake_project.ambiguous_entries || self.cmake_project.entry_selection_missing {
             let msg = tr!("workbench.workflow.status_cubemx_regen_readonly").to_string();
-            self.cubemx_state.last_sync_notice = Some(msg.clone());
-            self.status_notice = msg.clone();
+            self.report_warning(msg.clone());
             self.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &msg));
             self.refresh_cmake_workspace_readonly_headless(cx);
             return;
@@ -861,8 +859,7 @@ impl PinaraWorkbench {
         match plan {
             CubeMxRefreshPlan::ReadonlyRescanOnly => {
                 let msg = tr!("workbench.workflow.status_cubemx_regen_readonly").to_string();
-                self.cubemx_state.last_sync_notice = Some(msg.clone());
-                self.status_notice = msg.clone();
+                self.report_warning(msg.clone());
                 self.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &msg));
                 self.refresh_cmake_workspace_readonly_headless(cx);
             }
@@ -907,7 +904,6 @@ impl PinaraWorkbench {
             "workbench.workflow.status_cubemx_regen_reconfiguring",
             count = changed_count
         );
-        self.cubemx_state.last_sync_notice = Some(msg.clone());
         self.status_notice = msg.clone();
         self.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &msg));
         cx.notify();
@@ -1067,8 +1063,7 @@ impl PinaraWorkbench {
                                     }
                                     if let Some(err_msg) = verification_failed_error {
                                         this.cmake_project.last_configure_error = Some(err_msg.clone());
-                                        this.cubemx_state.last_sync_notice = Some(err_msg.clone());
-                                        this.status_notice = err_msg.clone();
+                                        this.report_error(err_msg.clone());
                                         this.push_log(tr!(
                                             "workbench.workflow.log_cubemx_event",
                                             msg = &err_msg
@@ -1082,8 +1077,7 @@ impl PinaraWorkbench {
                                         let done_msg =
                                             tr!("workbench.workflow.status_cubemx_regen_synced")
                                                 .to_string();
-                                        this.cubemx_state.last_sync_notice = Some(done_msg.clone());
-                                        this.status_notice = done_msg.clone();
+                                        this.report_success(done_msg.clone());
                                         this.push_log(tr!(
                                             "workbench.workflow.log_cubemx_event",
                                             msg = &done_msg
@@ -1096,8 +1090,7 @@ impl PinaraWorkbench {
                                     });
                                     this.cmake_project.file_api = None;
                                     this.cmake_project.file_api_error = Some(err.clone());
-                                    this.cubemx_state.last_sync_notice = Some(err.clone());
-                                    this.status_notice = err.clone();
+                                    this.report_error(err.clone());
                                     this.push_log(tr!(
                                         "workbench.build.log_cmake_warning",
                                         msg = err
@@ -1133,8 +1126,7 @@ impl PinaraWorkbench {
                                     status = status_desc
                                 );
                                 this.cmake_project.last_configure_error = Some(fail_msg.clone());
-                                this.cubemx_state.last_sync_notice = Some(fail_msg.clone());
-                                this.status_notice = fail_msg.clone();
+                                this.report_error(fail_msg.clone());
                                 this.push_log(tr!(
                                     "workbench.workflow.log_cubemx_event",
                                     msg = &fail_msg
@@ -1144,16 +1136,14 @@ impl PinaraWorkbench {
                             this.cmake_project.file_api = None;
                             this.cmake_project.effective_build_dir = None;
                             let msg = tr!("workbench.build.cmake_preset_missing").to_string();
-                            this.cubemx_state.last_sync_notice = Some(msg.clone());
-                            this.status_notice = msg;
+                            this.report_error(msg);
                             this.reconcile_lsp_session(false, cx);
                         }
                     }
                     Err(PinaraError::Cancelled(_)) => {}
                     Err(err) => {
                         let msg = err.to_string();
-                        this.cubemx_state.last_sync_notice = Some(msg.clone());
-                        this.status_notice = msg.clone();
+                        this.report_error(msg.clone());
                         this.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &msg));
                     }
                 }
@@ -1193,7 +1183,6 @@ impl PinaraWorkbench {
             count = changed_count,
             provider = provider.display_name()
         );
-        self.cubemx_state.last_sync_notice = Some(msg.clone());
         self.status_notice = msg.clone();
         self.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &msg));
         cx.notify();
@@ -1351,8 +1340,7 @@ impl PinaraWorkbench {
                                 } else {
                                     tr!("workbench.build.reselect_target").to_string()
                                 };
-                                this.cubemx_state.last_sync_notice = Some(msg.clone());
-                                this.status_notice = msg;
+                                this.report_warning(msg);
                                 cx.notify();
                                 this.drain_deferred_cubemx_regeneration_headless(cx);
                                 return;
@@ -1379,13 +1367,11 @@ impl PinaraWorkbench {
                         this.reconcile_lsp_session(true, cx);
                         let done_msg =
                             tr!("workbench.workflow.status_cubemx_regen_synced").to_string();
-                        this.cubemx_state.last_sync_notice = Some(done_msg.clone());
-                        this.status_notice = done_msg.clone();
+                        this.report_success(done_msg.clone());
                         this.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &done_msg));
                     }
                     Err(err) => {
-                        this.cubemx_state.last_sync_notice = Some(err.clone());
-                        this.status_notice = err.clone();
+                        this.report_error(err.clone());
                         this.push_log(tr!("workbench.workflow.log_cubemx_event", msg = &err));
                     }
                 }
@@ -1609,9 +1595,6 @@ impl PinaraWorkbench {
                             this.open_ioc_in_cubemx(None, window, cx);
                         })),
                 )
-                .when_some(self.cubemx_state.last_sync_notice.as_ref(), |card, note| {
-                    card.child(div().text_xs().text_color(muted).child(note.clone()))
-                })
                 .into_any_element(),
         )
     }
@@ -1620,9 +1603,7 @@ impl PinaraWorkbench {
     pub(crate) fn render_cubemx_settings_card(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
-        let danger = theme.danger;
         let success = theme.success;
-        let probe = &self.cubemx_state.probe;
         let resolved_exe = self.resolved_cubemx_executable();
         let has_manual = self
             .tools_settings
@@ -1631,13 +1612,7 @@ impl PinaraWorkbench {
             .is_some();
         let disabled = self.tools_settings.saving || !self.tools_settings.config_loaded;
 
-        let status_el = if let Some(err) = &probe.error {
-            div()
-                .text_xs()
-                .text_color(danger)
-                .child(err.clone())
-                .into_any_element()
-        } else if let Some(resolved) = &resolved_exe {
+        let status_el = if let Some(resolved) = &resolved_exe {
             div()
                 .text_xs()
                 .text_color(success)

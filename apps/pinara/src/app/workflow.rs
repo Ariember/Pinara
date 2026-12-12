@@ -410,7 +410,7 @@ impl PinaraWorkbench {
                 abort_reason: Some(reason),
                 verified_artifact_id: None,
             });
-            self.status_notice = msg;
+            self.report_warning(msg);
             cx.notify();
             return;
         };
@@ -420,7 +420,7 @@ impl PinaraWorkbench {
             || self.cmake_project.configuring
             || self.flash_panel.is_running()
         {
-            self.status_notice = tr!("workbench.workflow.status_workflow_busy").to_string();
+            self.report_warning(tr!("workbench.workflow.status_workflow_busy").to_string());
             cx.notify();
             return;
         }
@@ -439,7 +439,7 @@ impl PinaraWorkbench {
                 }),
                 verified_artifact_id: None,
             });
-            self.status_notice = msg;
+            self.report_warning(msg);
             cx.notify();
             return;
         }
@@ -611,7 +611,7 @@ impl PinaraWorkbench {
             abort_reason: Some(reason),
             verified_artifact_id: None,
         });
-        self.status_notice = msg.clone();
+        self.report_info(msg.clone());
         self.push_log(tr!("workbench.workflow.log_workflow_event", msg = &msg));
         self.drain_deferred_cubemx_regeneration_headless(cx);
         cx.notify();
@@ -669,9 +669,24 @@ impl PinaraWorkbench {
         };
         let intent = taken.identity.intent;
         let target_key = taken.identity.target_key.clone();
+        let min_task = taken.identity.min_fresh_build_task_id;
         self.terminate_workflow_subtasks(run_id, taken, cx);
 
         let msg = reason.message();
+        match &reason {
+            WorkflowAbortReason::BuildCancelled | WorkflowAbortReason::CancelledByUser => self
+                .notices
+                .push(crate::ui::BannerTone::Info, msg.clone(), None),
+            WorkflowAbortReason::FlashFailed { .. } if self.flash_panel.warning.is_some() => {}
+            WorkflowAbortReason::ConfigureOrBuildFailed { .. }
+            | WorkflowAbortReason::BuildTimedOut
+                if self
+                    .build_panel
+                    .last_run
+                    .as_ref()
+                    .is_some_and(|r| r.task_id.0 >= min_task.0 && !r.status.is_success()) => {}
+            _ => self.notices.error(msg.clone()),
+        }
         self.workflow_state.last_outcome = Some(WorkflowOutcomeRecord {
             run_id,
             intent,
@@ -1172,8 +1187,8 @@ impl PinaraWorkbench {
                 }
                 let summary = outcome.summary;
                 let finished_task_id = summary.task_id;
-                this.record_build_result(summary, cx);
                 this.apply_build_diagnostics(outcome.diagnostics, cx);
+                this.record_build_result(summary, cx);
                 this.on_workflow_build_finished(Some(run_id), finished_task_id, window, cx);
                 this.drain_deferred_cubemx_regeneration(window, cx);
                 cx.notify();

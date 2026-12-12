@@ -118,7 +118,10 @@ impl PinaraWorkbench {
                 self.custom_theme_ui.preview = Some(theme);
                 self.custom_theme_ui.notice = None;
             }
-            Err(error) => self.custom_theme_ui.notice = Some(error),
+            Err(error) => {
+                self.notices.error(error.clone());
+                self.custom_theme_ui.notice = Some(error);
+            }
         }
         cx.notify();
     }
@@ -155,6 +158,8 @@ impl PinaraWorkbench {
             self.custom_theme_ui.preview = None;
             self.custom_theme_ui.notice =
                 Some(tr!("settings.custom_theme.preview_required").into());
+            self.notices
+                .warning(tr!("settings.custom_theme.preview_required").into());
             cx.notify();
             return;
         }
@@ -179,6 +184,7 @@ impl PinaraWorkbench {
                 self.update_app_settings(|settings| settings.custom_themes = library, window, cx);
             }
             Err(error) => {
+                self.notices.error(error.clone());
                 self.custom_theme_ui.notice = Some(error);
                 cx.notify();
             }

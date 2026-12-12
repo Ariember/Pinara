@@ -161,7 +161,7 @@ impl PinaraWorkbench {
         if let Some(text) = text {
             self.copy_text_to_clipboard(text, tr!("workbench.file_preferences.copied"), cx);
         } else {
-            self.status_notice = tr!("workbench.file_preferences.path_unavailable").into();
+            self.report_warning(tr!("workbench.file_preferences.path_unavailable").into());
             cx.notify();
         }
     }

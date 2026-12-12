@@ -93,11 +93,11 @@ impl PinaraWorkbench {
                     Effect::Find => this.open_editor_find_bar(false, window, cx),
                     Effect::NextMatch => this.editor_find_next(window, cx),
                     Effect::PreviousMatch => this.editor_find_previous(window, cx),
-                    Effect::ReadOnly => this.status_notice = tr!("editor.vim.readonly").into(),
+                    Effect::ReadOnly => this.report_warning(tr!("editor.vim.readonly").into()),
                     Effect::Unsupported => {
-                        this.status_notice = tr!("editor.vim.unsupported").into()
+                        this.report_warning(tr!("editor.vim.unsupported").into())
                     }
-                    Effect::CountLimit => this.status_notice = tr!("editor.vim.count_limit").into(),
+                    Effect::CountLimit => this.report_warning(tr!("editor.vim.count_limit").into()),
                 }
                 if this.vim.session.mode != state::Mode::Insert {
                     let id = editor.entity_id();

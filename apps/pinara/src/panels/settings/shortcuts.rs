@@ -43,6 +43,9 @@ impl PinaraWorkbench {
                     }
                     rec.chord.push_str(&key.unparse(cx.platform_info().os));
                     rec.error = commands::check_shortcut(id, &rec.chord, cx).err();
+                    if let Some(err) = &rec.error {
+                        wb.notices.error(err.clone());
+                    }
                 }
                 cx.notify();
             });
@@ -160,10 +163,7 @@ pub(super) fn recording_bar(
         );
     };
     let id = rec.id;
-    let note = rec
-        .error
-        .clone()
-        .unwrap_or_else(|| tr!("settings.keys.press").to_owned());
+    let note = tr!("settings.keys.press");
     let disabled = rec.chord.is_empty() || rec.error.is_some();
     let buttons = h_flex()
         .gap_2()
@@ -216,12 +216,7 @@ pub(super) fn recording_bar(
                         row.child(Kbd::label(commands::display_key(&rec.chord)))
                     }),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .when(rec.error.is_some(), |v| v.text_color(cx.theme().danger))
-                    .child(note),
-            )
+            .child(div().text_xs().child(note))
             .child(buttons)
             .into_any_element(),
     )

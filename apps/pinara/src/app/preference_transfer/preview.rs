@@ -71,7 +71,7 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let state = &self.preference_transfer;
-        if !state.busy() && state.preview.is_none() && state.notice.is_none() {
+        if !state.busy() && state.preview.is_none() {
             return None;
         }
         let mut content = v_flex().w_full().gap(px(8.)).p(px(12.)).text_sm();
@@ -112,13 +112,6 @@ impl PinaraWorkbench {
                     count = preview.import.skipped_fields
                 ));
             }
-        }
-        if let Some(notice) = &state.notice {
-            content = content.child(
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(notice.clone()),
-            );
         }
         if state.busy() || state.preview.is_some() {
             let mut buttons = h_flex().gap(px(8.)).child(

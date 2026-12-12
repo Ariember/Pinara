@@ -80,7 +80,6 @@ pub(super) struct SerialViewState {
     pub(super) filter_input: Entity<InputState>,
     pub(super) custom_baud_input: Entity<InputState>,
     pub(super) custom_baud_editing: bool,
-    pub(super) custom_baud_error: Option<String>,
     pub(super) filter_keyword: String,
     pub(super) rx_format: SerialFormat,
     pub(super) tx_format: SerialFormat,
@@ -131,10 +130,6 @@ impl SerialViewState {
                 window,
                 |this, _, event, window, cx| match event {
                     InputEvent::PressEnter { .. } => this.commit_custom_serial_baud(window, cx),
-                    InputEvent::Change if this.serial_view.custom_baud_error.is_some() => {
-                        this.serial_view.custom_baud_error = None;
-                        cx.notify();
-                    }
                     _ => {}
                 },
             );
@@ -145,7 +140,6 @@ impl SerialViewState {
                 filter_input,
                 custom_baud_input,
                 custom_baud_editing: false,
-                custom_baud_error: None,
                 filter_keyword: String::new(),
                 rx_format: SerialFormat::Text,
                 tx_format: SerialFormat::Text,
@@ -174,7 +168,6 @@ impl SerialViewState {
         cx: &mut Context<PinaraWorkbench>,
     ) {
         self.custom_baud_editing = false;
-        self.custom_baud_error = None;
         self.filter_keyword.clear();
         self.invalidate_filter_cache();
         self.last_seen_revision = None;
@@ -369,7 +362,6 @@ impl PinaraWorkbench {
         }
         self.serial_panel.settings_mut().baud_rate = baud_rate;
         self.serial_view.custom_baud_editing = false;
-        self.serial_view.custom_baud_error = None;
         self.serial_panel.status.clear();
         cx.notify();
     }
@@ -380,7 +372,6 @@ impl PinaraWorkbench {
         }
         let current = self.serial_panel.settings.baud_rate.to_string();
         self.serial_view.custom_baud_editing = true;
-        self.serial_view.custom_baud_error = None;
         self.serial_view
             .custom_baud_input
             .update(cx, |input, cx| input.set_value(current, window, cx));
@@ -390,7 +381,6 @@ impl PinaraWorkbench {
     fn commit_custom_serial_baud(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         if self.serial_panel.state != SerialState::Disconnected {
             self.serial_view.custom_baud_editing = false;
-            self.serial_view.custom_baud_error = None;
             cx.notify();
             return;
         }
@@ -406,8 +396,8 @@ impl PinaraWorkbench {
                 self.set_serial_baud_rate(baud, cx);
             }
             _ => {
-                self.serial_view.custom_baud_error =
-                    Some(tr!("devices.serial.err_invalid_baud").to_string());
+                self.notices
+                    .error(tr!("devices.serial.err_invalid_baud").into());
                 cx.notify();
             }
         }
@@ -948,7 +938,6 @@ impl PinaraWorkbench {
                         .tooltip(tr!("devices.serial.tooltip_cancel_custom_baud"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.serial_view.custom_baud_editing = false;
-                            this.serial_view.custom_baud_error = None;
                             cx.notify();
                         })),
                 )
@@ -1175,7 +1164,6 @@ impl PinaraWorkbench {
     fn render_serial_status_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let theme = cx.theme();
         let panel = &self.serial_panel;
-        let sv = &self.serial_view;
         let log = &panel.log;
 
         let target_context =
@@ -1193,10 +1181,7 @@ impl PinaraWorkbench {
                 }
             });
 
-        let has_notice = !panel.status.is_empty()
-            || !panel.file_status.is_empty()
-            || sv.custom_baud_error.is_some()
-            || log.missing_bytes > 0
+        let has_notice = log.missing_bytes > 0
             || panel.recording_dropped > 0
             || log.evicted_lines > 0
             || !log.lines().is_empty()
@@ -1218,27 +1203,6 @@ impl PinaraWorkbench {
             .bg(theme.muted.opacity(0.35))
             .text_size(px(11.));
 
-        if let Some(err) = &sv.custom_baud_error {
-            row = row.child(div().text_color(theme.danger).child(err.clone()));
-        }
-        if !panel.status.is_empty() {
-            row = row.child(
-                div()
-                    .text_color(if panel.state == SerialState::Connected {
-                        theme.foreground
-                    } else {
-                        theme.warning
-                    })
-                    .child(panel.status.clone()),
-            );
-        }
-        if !panel.file_status.is_empty() {
-            row = row.child(
-                div()
-                    .text_color(theme.muted_foreground)
-                    .child(panel.file_status.clone()),
-            );
-        }
         if log.missing_bytes > 0 {
             row = row.child(ui::micro_badge(
                 tr!(

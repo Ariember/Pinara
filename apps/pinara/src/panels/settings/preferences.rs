@@ -270,15 +270,7 @@ pub(super) fn render_row(
         SettingItem::EditorRulers => {
             let control = div()
                 .w(px(155.))
-                .child(Input::new(&wb.settings_ui.ruler_input).small())
-                .when(wb.settings_ui.invalid_rulers, |el| {
-                    el.child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().danger)
-                            .child(tr!("settings.preferences.invalid_rulers")),
-                    )
-                });
+                .child(Input::new(&wb.settings_ui.ruler_input).small());
             row(
                 item,
                 !s.editor_rulers.is_empty(),
@@ -317,7 +309,8 @@ pub(super) fn ruler_input(
                 wb.update_app_settings(|s| s.editor_rulers = columns, window, cx);
                 wb.settings_ui.sync_rulers(window, cx);
             } else {
-                wb.settings_ui.invalid_rulers = true;
+                wb.notices
+                    .error(tr!("settings.preferences.invalid_rulers").into());
                 cx.notify();
             }
         }
@@ -327,7 +320,6 @@ pub(super) fn ruler_input(
 
 impl SettingsModalState {
     pub(crate) fn sync_rulers(&mut self, window: &mut Window, cx: &mut Context<PinaraWorkbench>) {
-        self.invalid_rulers = false;
         let value = self
             .config
             .editor_rulers

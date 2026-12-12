@@ -116,7 +116,7 @@ impl PinaraWorkbench {
                 .take()
                 .map(|pending| FilePathKey::from_path(&pending.tab.path));
             self.editor_session.restore = None;
-            self.status_notice = tr!("workbench.editor_session.restore_skipped").into();
+            self.report_warning(tr!("workbench.editor_session.restore_skipped").into());
             cx.notify();
         }
         let Some(restore) = self.editor_session.restore.as_ref() else {

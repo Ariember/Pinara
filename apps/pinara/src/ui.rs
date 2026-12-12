@@ -655,8 +655,9 @@ pub fn vdivider(cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BannerTone {
+    Info,
     Success,
     Warning,
     Danger,
@@ -678,6 +679,7 @@ pub fn banner(
 ) -> AnyElement {
     let theme = cx.theme();
     let tone_color = match tone {
+        BannerTone::Info => theme.primary,
         BannerTone::Success => theme.success,
         BannerTone::Warning => theme.warning,
         BannerTone::Danger => theme.danger,
@@ -686,6 +688,7 @@ pub fn banner(
         .w(px(400.))
         .items_start()
         .gap_2()
+        .flex_shrink_0()
         .p_3()
         .rounded(px(8.))
         .bg(theme.popover)

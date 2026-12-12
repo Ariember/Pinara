@@ -314,16 +314,6 @@ fn render_find_bar(
                         })),
                 ),
         )
-        .when_some(search.error().map(str::to_owned), |element, error| {
-            element.child(
-                div()
-                    .px_2p5()
-                    .pb_1p5()
-                    .text_xs()
-                    .text_color(error_color)
-                    .child(error),
-            )
-        })
         .into_any_element()
 }
 
@@ -464,14 +454,6 @@ fn render_goto_bar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> A
                 .label(tr!("panels.editor_bars.btn_goto"))
                 .on_click(cx.listener(|wb, _, window, cx| wb.submit_goto_line(window, cx))),
         )
-        .when(wb.editor_bars.goto_invalid, |row| {
-            row.child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().danger)
-                    .child(tr!("panels.editor_bars.invalid_location")),
-            )
-        })
         .child(div().flex_1())
         .child(
             Button::new("goto-close")

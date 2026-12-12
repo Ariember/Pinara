@@ -22,8 +22,8 @@ use gpui_kit::{
 };
 use pinara_core::{
     CompilerProfileSpec, HostToolKind, InstallTarget, ToolCandidate, ToolDetectionEntry, ToolKind,
-    ToolPathSource, ToolProbeStatus, ToolchainProbeReport, USER_TOOLS_SCHEMA_VERSION,
-    UserToolsConfig, strip_windows_verbatim_prefix, tr,
+    ToolPathSource, ToolProbeStatus, ToolchainProbeReport, UserToolsConfig,
+    strip_windows_verbatim_prefix, tr,
 };
 use pinara_engine::{
     persistence::ToolsConfigStore, process::CancelToken, tools::ToolDiscoveryOptions,
@@ -58,7 +58,6 @@ pub struct ToolsSettingsState {
     pub config_load_error: Option<String>,
     pub dirty: bool,
     pub saving: bool,
-    pub last_save_notice: Option<String>,
     pub probing_all: bool,
     pub probe_epoch: u64,
     pub active_probe_cancel: Option<CancelToken>,
@@ -146,7 +145,6 @@ impl ToolsSettingsState {
             config_load_error: None,
             dirty: false,
             saving: false,
-            last_save_notice: None,
             probing_all: false,
             probe_epoch: 0,
             active_probe_cancel: None,
@@ -592,7 +590,6 @@ pub fn render_tools_settings_embedded(
     cx: &mut Context<PinaraWorkbench>,
 ) -> AnyElement {
     let header = render_tools_header(wb, cx);
-    let alerts = render_tools_alerts(wb, cx);
     let resolution_card = render_project_resolution_card(wb, cx);
     let compiler_profiles_group = render_compiler_profiles_section(wb, cx);
     let shared_and_st_group = render_shared_and_st_section(wb, cx);
@@ -611,7 +608,6 @@ pub fn render_tools_settings_embedded(
         .pb(px(24.))
         .gap(px(14.))
         .child(header)
-        .children(alerts)
         .child(resolution_card)
         .child(compiler_profiles_group)
         .child(shared_and_st_group)
@@ -1803,9 +1799,6 @@ fn render_esp_version(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -
                     .child(tr!("settings.tools.esp_active", sdk = &sdk.label)),
             )
         })
-        .when_some(ts.esp_idf.error.as_ref(), |row, error| {
-            row.child(div().text_xs().child(error.clone()))
-        })
         .into_any_element()
 }
 
@@ -1932,122 +1925,6 @@ fn render_tools_header(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) 
                 ),
         )
         .into_any_element()
-}
-
-#[inline(never)]
-fn render_tools_alerts(
-    wb: &PinaraWorkbench,
-    cx: &mut Context<PinaraWorkbench>,
-) -> Option<AnyElement> {
-    let ts = &wb.tools_settings;
-    let has_drift = ts.report.as_ref().is_some_and(|r| r.has_version_drift());
-    if ts.config_load_error.is_none()
-        && !has_drift
-        && ts.migrated_from_schema.is_none()
-        && ts.last_save_notice.is_none()
-    {
-        return None;
-    }
-
-    let theme = cx.theme();
-    let border_color = theme.border;
-    let danger_color = theme.danger;
-    let warning_color = theme.warning;
-    let surface_bg = theme.group_box;
-
-    let mut box_el = v_flex().w_full().gap(px(6.));
-
-    if let Some(err) = &ts.config_load_error {
-        let err_msg = tr!("settings.tools.alert_load_failed", error = err);
-        box_el = box_el.child(
-            h_flex()
-                .w_full()
-                .px(px(12.))
-                .py(px(8.))
-                .gap_2()
-                .justify_between()
-                .items_center()
-                .bg(danger_color.opacity(0.08))
-                .border_1()
-                .border_color(danger_color.opacity(0.4))
-                .rounded(px(8.))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_xs()
-                        .text_color(danger_color)
-                        .child(err_msg),
-                )
-                .child(
-                    Button::new("btn-tools-reload-cfg")
-                        .ghost()
-                        .xsmall()
-                        .label(tr!("settings.tools.btn_reload"))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.reload_tools_config_from_disk(window, cx);
-                        })),
-                ),
-        );
-    }
-
-    if has_drift {
-        box_el = box_el.child(
-            h_flex()
-                .w_full()
-                .px(px(12.))
-                .py(px(8.))
-                .items_center()
-                .bg(warning_color.opacity(0.08))
-                .border_1()
-                .border_color(warning_color.opacity(0.4))
-                .rounded(px(8.))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(warning_color)
-                        .child(tr!("settings.tools.alert_version_drift")),
-                ),
-        );
-    }
-
-    if let Some(from_ver) = ts.migrated_from_schema {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px(px(12.))
-                .py(px(7.))
-                .text_xs()
-                .text_color(theme.foreground)
-                .bg(surface_bg)
-                .border_1()
-                .border_color(border_color)
-                .rounded(px(8.))
-                .child(tr!(
-                    "settings.tools.alert_migrated_v1",
-                    from = from_ver,
-                    to = USER_TOOLS_SCHEMA_VERSION
-                )),
-        );
-    }
-
-    if let Some(notice) = &ts.last_save_notice {
-        box_el = box_el.child(
-            div()
-                .w_full()
-                .px(px(12.))
-                .py(px(7.))
-                .text_xs()
-                .text_color(theme.foreground)
-                .bg(surface_bg)
-                .border_1()
-                .border_color(border_color)
-                .rounded(px(8.))
-                .child(notice.clone()),
-        );
-    }
-
-    Some(box_el.into_any_element())
 }
 
 #[inline(never)]

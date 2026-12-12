@@ -44,7 +44,7 @@ impl PinaraWorkbench {
         if let Some(text) = text {
             self.copy_text_to_clipboard(text, pinara_core::tr!("workbench.panes.path_copied"), cx);
         } else {
-            self.status_notice = pinara_core::tr!("workbench.panes.path_unavailable").into();
+            self.report_warning(pinara_core::tr!("workbench.panes.path_unavailable").into());
             cx.notify();
         }
     }

@@ -213,14 +213,6 @@ pub(super) fn render_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>
                     ),
             );
     }
-    if let Some(notice) = &state.notice {
-        content = content.child(
-            div()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(notice.clone()),
-        );
-    }
     content.into_any_element()
 }
 

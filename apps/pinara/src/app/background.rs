@@ -77,7 +77,7 @@ impl PinaraWorkbench {
         self.background.path = None;
         self.background.loaded = None;
         self.update_app_settings(|settings| settings.background_image = None, window, cx);
-        self.status_notice = tr!("settings.background.removed").into();
+        self.report_success(tr!("settings.background.removed").into());
     }
 
     pub(crate) fn choose_background(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -105,18 +105,16 @@ impl PinaraWorkbench {
                                 Some(path) => {
                                     this.load_background(path.to_owned(), true, window, cx)
                                 }
-                                None => {
-                                    this.background.notice =
-                                        Some(tr!("settings.background.invalid_path").into())
-                                }
+                                None => this
+                                    .notices
+                                    .error(tr!("settings.background.invalid_path").into()),
                             }
                         }
                     }
                     Ok(Ok(None)) => {}
-                    _ => {
-                        this.background.notice =
-                            Some(tr!("settings.background.picker_failed").into())
-                    }
+                    _ => this
+                        .notices
+                        .error(tr!("settings.background.picker_failed").into()),
                 }
                 cx.notify();
             });
@@ -181,13 +179,13 @@ impl PinaraWorkbench {
                                 window,
                                 cx,
                             );
-                            this.status_notice = tr!("settings.background.applied").into();
+                            this.report_success(tr!("settings.background.applied").into());
                         }
                     }
                     Err(error) => {
                         this.background.notice =
                             Some(tr!("settings.background.load_failed", reason = error));
-                        this.status_notice = this.background.notice.clone().unwrap_or_default();
+                        this.report_error(this.background.notice.clone().unwrap_or_default());
                     }
                 }
                 cx.notify();
