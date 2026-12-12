@@ -85,6 +85,8 @@ cargo run --locked -p pinara -- "C:\path\to\firmware"
 
 也感谢 [GPUI](https://www.gpui.rs/) 和 [gpui-kit](https://crates.io/crates/gpui-kit) 的贡献者提供原生界面框架和编辑器组件。
 
+Pinara 认可并支持 [LINUX DO](https://linux.do/) 社区，认同其开放交流、互帮互助的理念。
+
 ## 许可证
 
 Copyright © 2026 [Ariember](https://github.com/Ariember)。Pinara 按 [GPL-3.0-only](LICENSE) 分发，单独授权的组件保留各自条款。参见[发布许可规范](docs/licensing.md)与[贡献者许可协议](CONTRIBUTING.md#4-贡献者许可协议cla)。另行商业授权须先确认相关权利并签署书面协议。请明确标识非官方构建。

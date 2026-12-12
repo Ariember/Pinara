@@ -85,6 +85,8 @@ Thanks to [DEEIX-AI/Winc](https://github.com/DEEIX-AI/Winc) for design inspirati
 
 We also thank the [GPUI](https://www.gpui.rs/) and [gpui-kit](https://crates.io/crates/gpui-kit) contributors for the UI framework and editor components.
 
+Pinara supports the [LINUX DO](https://linux.do/) community and shares its commitment to open exchange and mutual support.
+
 ## License
 
 Copyright © 2026 [Ariember](https://github.com/Ariember). Pinara is distributed under [GPL-3.0-only](LICENSE). Components with separate licenses retain their terms. See the [distribution guide](docs/licensing.md) and [contributor agreement](CONTRIBUTING.md#4-贡献者许可协议cla). Separate commercial terms would require rights clearance and a written agreement. Please identify unofficial builds clearly.

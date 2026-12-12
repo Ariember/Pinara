@@ -3,6 +3,6 @@
 /fixtures/projects/
 **/*.rs.bk
 *.pdb
-.pinara/local.toml
+.pinara/
 .DS_Store
 Thumbs.db
