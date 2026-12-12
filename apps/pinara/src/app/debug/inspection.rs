@@ -276,6 +276,7 @@ impl InspectionEditedFlags {
 
 pub(super) struct Inspection {
     pub(super) section: InspectionSection,
+    pub(super) collapsed_groups: BTreeSet<&'static str>,
     pub(super) edited: InspectionEditedFlags,
     pub(super) frame: Option<FrameContext>,
     pub(super) overview: Option<StopOverview>,
@@ -317,6 +318,7 @@ impl Default for Inspection {
         memory.ensure_defaults();
         Self {
             section: InspectionSection::StackWatch,
+            collapsed_groups: BTreeSet::new(),
             edited: InspectionEditedFlags::default(),
             frame: None,
             overview: None,

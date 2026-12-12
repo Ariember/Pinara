@@ -240,7 +240,23 @@ en = "Evaluating…"
 
 [section_registers]
 zh = "CPU 寄存器 · 停机帧 #0"
-en = "CPU Registers · Halted Frame #0"
+en = "CPU registers · Halted frame #0"
+
+[register_pc]
+zh = "程序计数器"
+en = "Program counter"
+
+[register_sp]
+zh = "栈指针"
+en = "Stack pointer"
+
+[register_lr]
+zh = "链接寄存器"
+en = "Link register"
+
+[register_xpsr]
+zh = "程序状态"
+en = "Program status"
 
 [loading_registers]
 zh = "正在读取寄存器…"
@@ -264,18 +280,18 @@ en = "Show Debug Sidebar"
 
 [tab_stack_watch]
 zh = "栈与观察"
-en = "Stack & Watch"
+en = "Stack"
 
 [tab_memory]
 zh = "内存"
 en = "Memory"
 
 [tab_peripherals]
-zh = "外设 SVD"
+zh = "外设"
 en = "SVD"
 
 [tab_fault]
-zh = "异常 Fault"
+zh = "异常"
 en = "Fault"
 
 [tab_live_rtt]
@@ -291,20 +307,20 @@ zh = "会话已断开"
 en = "Disconnected"
 
 [section_watch]
-zh = "持久观察 (Watch)"
-en = "Persistent Watch"
+zh = "持久观察"
+en = "Watch"
 
 [watch_input_placeholder]
-zh = "添加观察表达式（数组/结构体/指针），回车保存"
-en = "Add watch expression, press Enter"
+zh = "输入表达式，回车添加"
+en = "Enter an expression"
 
 [watch_add]
 zh = "添加"
 en = "Add"
 
 [watch_empty]
-zh = "暂无观察表达式，列表保存在本机工作区状态中"
-en = "No watch expressions yet; saved locally per workspace"
+zh = "观察列表保存在本机工作区"
+en = "Saved locally for this workspace"
 
 [watch_changed_badge]
 zh = "已变化"

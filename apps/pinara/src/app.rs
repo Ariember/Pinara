@@ -216,6 +216,10 @@ pub fn bind_shortcuts(cx: &mut App) {
 const DEFAULT_SIDEBAR_WIDTH: f32 = 300.0;
 const MIN_SIDEBAR_WIDTH: f32 = 230.0;
 const MAX_SIDEBAR_WIDTH: f32 = 520.0;
+const DEFAULT_INSPECTION_WIDTH: f32 = 356.;
+const MIN_INSPECTION_WIDTH: f32 = 272.;
+const INSPECTION_GAP: f32 = 6.;
+
 const DEFAULT_BOTTOM_PANEL_HEIGHT: f32 = 246.0;
 const MIN_BOTTOM_PANEL_HEIGHT: f32 = 96.0;
 const MAX_BOTTOM_PANEL_HEIGHT: f32 = 600.0;
@@ -231,6 +235,11 @@ const SIDEBAR_CARD_RADIUS_PX: f32 = 10.0;
 const SIDEBAR_SEAM_FUSED_PX: f32 = 38.0;
 const SIDEBAR_SEAM_MERGE_SPAN_PX: f32 = 20.0;
 
+fn inspection_width_for(requested: Pixels, available: Pixels) -> Pixels {
+    let max = (available - px(280. + INSPECTION_GAP)).clamp(px(MIN_INSPECTION_WIDTH), px(720.));
+    requested.clamp(px(MIN_INSPECTION_WIDTH), max)
+}
+
 fn sidebar_seam_progress(sidebar_occupied_w: Pixels) -> f32 {
     ((f32::from(sidebar_occupied_w) - SIDEBAR_SEAM_FUSED_PX) / SIDEBAR_SEAM_MERGE_SPAN_PX)
         .clamp(0.0, 1.0)
@@ -240,6 +249,15 @@ fn sidebar_seam_progress(sidebar_occupied_w: Pixels) -> f32 {
 struct SidebarResizeDrag;
 
 impl Render for SidebarResizeDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Empty
+    }
+}
+
+#[derive(Clone)]
+struct InspectionResizeDrag;
+
+impl Render for InspectionResizeDrag {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         Empty
     }
@@ -303,6 +321,8 @@ pub struct PinaraWorkbench {
     sidebar_visible: bool,
     sidebar_width: Pixels,
     dragging_sidebar: bool,
+    inspection_width: Pixels,
+    dragging_inspection: bool,
     sidebar_view: SidebarView,
     pub(crate) workspace_search: WorkspaceSearchState,
     new_entry: Option<NewEntryDraft>,
@@ -644,6 +664,8 @@ impl PinaraWorkbench {
             sidebar_visible: true,
             sidebar_width: px(DEFAULT_SIDEBAR_WIDTH),
             dragging_sidebar: false,
+            inspection_width: px(DEFAULT_INSPECTION_WIDTH),
+            dragging_inspection: false,
             sidebar_view: SidebarView::Files,
             workspace_search,
             new_entry: None,
@@ -11945,8 +11967,13 @@ impl PinaraWorkbench {
     ) -> (Pixels, Option<AnyElement>) {
         let viewport_w = window.viewport_size().width;
         let open_w = if viewport_w > px(0.) {
+            let reserve = if self.debug_inspection_open() {
+                MIN_INSPECTION_WIDTH + INSPECTION_GAP + 280. + 6.
+            } else {
+                260.
+            };
             self.sidebar_width
-                .min((viewport_w - px(ACTIVITY_BAR_WIDTH_PX + 260.)).max(px(MIN_SIDEBAR_WIDTH)))
+                .min((viewport_w - px(ACTIVITY_BAR_WIDTH_PX + reserve)).max(px(MIN_SIDEBAR_WIDTH)))
         } else {
             self.sidebar_width
         };
@@ -12028,6 +12055,61 @@ impl PinaraWorkbench {
             .into_any_element();
 
         (animated_w, Some(slot))
+    }
+
+    #[inline(never)]
+    fn render_inspection_slot(
+        &self,
+        left: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let open = self.debug_inspection_open();
+        let available = window.viewport_size().width - px(ACTIVITY_BAR_WIDTH_PX + 6.) - left;
+        let width = inspection_width_for(self.inspection_width, available);
+        let extent = motion::sample_panel_extent(
+            "workbench-inspection-width",
+            open,
+            width + px(INSPECTION_GAP),
+            self.dragging_inspection || self.dragging_sidebar,
+            window,
+            cx,
+        );
+        if !self.debug_inspection_available() || (!open && extent <= px(motion::PANEL_UNMOUNT_PX)) {
+            return None;
+        }
+        // Clip a full-width panel during motion so tabs and register columns stay put.
+        let view_drag = cx.entity();
+        let view_reset = cx.entity();
+        Some(
+            div()
+                .id("workbench-inspection-slot")
+                .relative()
+                .flex_none()
+                .w(extent.min(available.max(px(0.))))
+                .h_full()
+                .overflow_hidden()
+                .child(self.render_debug_inspection(width, window, cx))
+                .when(open, |slot| {
+                    slot.child(
+                        resize_handle("inspection-resize-handle", Axis::Horizontal)
+                            .inside(HandleEdge::Leading)
+                            .on_drag(InspectionResizeDrag, move |drag, _, _, cx| {
+                                cx.stop_propagation();
+                                view_drag.update(cx, |this, _| this.dragging_inspection = true);
+                                cx.new(|_| drag.clone())
+                            })
+                            .on_double_click(move |_, _, cx| {
+                                view_reset.update(cx, |this, cx| {
+                                    this.dragging_inspection = false;
+                                    this.inspection_width = px(DEFAULT_INSPECTION_WIDTH);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                })
+                .into_any_element(),
+        )
     }
 
     #[inline(never)]
@@ -14192,6 +14274,7 @@ impl Render for PinaraWorkbench {
         self.sync_serial_view();
         if !cx.has_active_drag() {
             self.dragging_sidebar = false;
+            self.dragging_inspection = false;
             self.dragging_bottom_panel = false;
             self.dragging_results_panel = false;
         }
@@ -14217,7 +14300,7 @@ impl Render for PinaraWorkbench {
         let main_view = self.render_editor_area(window, cx);
         let editor_card =
             self.render_editor_card_shell(sidebar_occupied_w, title_bar, main_view, cx);
-        let debug_inspection = self.render_debug_inspection(cx);
+        let debug_inspection = self.render_inspection_slot(sidebar_occupied_w, window, cx);
         let bottom_slot = self.render_bottom_panel_slot(results_occupied_h, window, cx);
         let status_bar_view = motion::collapsible_reveal(
             "workbench-status-bar",
@@ -14383,14 +14466,37 @@ impl Render for PinaraWorkbench {
                                     .min_h_0()
                                     .on_drag_move::<SidebarResizeDrag>(cx.listener(
                                         |this, event: &DragMoveEvent<SidebarResizeDrag>, _, cx| {
-                                            let max_w = (event.bounds.size.width - px(280.))
-                                                .max(px(MIN_SIDEBAR_WIDTH))
-                                                .min(px(MAX_SIDEBAR_WIDTH));
+                                            let reserve = if this.debug_inspection_open() {
+                                                MIN_INSPECTION_WIDTH + INSPECTION_GAP
+                                            } else {
+                                                0.
+                                            };
+                                            let max_w = (event.bounds.size.width
+                                                - px(280. + reserve))
+                                            .max(px(MIN_SIDEBAR_WIDTH))
+                                            .min(px(MAX_SIDEBAR_WIDTH));
                                             let next = (event.event.position.x
                                                 - event.bounds.left())
                                             .clamp(px(MIN_SIDEBAR_WIDTH), max_w);
                                             if (this.sidebar_width - next).abs() > px(0.5) {
                                                 this.sidebar_width = next;
+                                                cx.notify();
+                                            }
+                                        },
+                                    ))
+                                    .on_drag_move::<InspectionResizeDrag>(cx.listener(
+                                        move |this,
+                                              event: &DragMoveEvent<InspectionResizeDrag>,
+                                              _,
+                                              cx| {
+                                            let next = inspection_width_for(
+                                                event.bounds.right()
+                                                    - event.event.position.x
+                                                    - px(INSPECTION_GAP),
+                                                event.bounds.size.width - sidebar_occupied_w,
+                                            );
+                                            if (this.inspection_width - next).abs() > px(0.5) {
+                                                this.inspection_width = next;
                                                 cx.notify();
                                             }
                                         },
