@@ -82,11 +82,11 @@ jobs:
         working-directory: ${{ steps.package.outputs.directory }}
         run: |
           $setup = Get-Item *-setup.exe
-          $root = Join-Path $env:LOCALAPPDATA 'Programs/Pinara'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'Custom Folder\Pinara'
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pinara.lnk'
           $key = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/Pinara'
           if ((Test-Path $root) -or (Test-Path $shortcut) -or (Test-Path $key)) { throw 'Existing installation' }
-          $install = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+          $install = Start-Process $setup.FullName -ArgumentList "/S /D=$root" -Wait -PassThru -WindowStyle Hidden
           if ($install.ExitCode -or !(Test-Path $shortcut) -or (Get-ItemProperty $key).InstallLocation -ne $root) {
             throw 'Setup failed'
           }

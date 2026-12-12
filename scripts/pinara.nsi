@@ -12,6 +12,8 @@ SetCompressor /SOLID lzma
 BrandingText "Pinara ${VERSION}"
 
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckInstallDir
+!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\pinara.exe"
 !insertmacro MUI_PAGE_FINISH
@@ -25,18 +27,38 @@ Function .onInit
     MessageBox MB_ICONSTOP "Pinara requires Windows x64." /SD IDOK
     Abort
   ${EndIf}
-  ; Refuse to merge two payloads. The in-app updater replaces them transactionally.
-  IfFileExists "$INSTDIR\pinara.exe" occupied
-  IfFileExists "$INSTDIR\VERSION.json" occupied
-  IfFileExists "$INSTDIR\licenses" occupied
-  IfFileExists "$INSTDIR\source" occupied
-  Return
-occupied:
-  MessageBox MB_ICONSTOP "Use Settings > About to update Pinara, or uninstall the existing copy first.$\r$\n$INSTDIR" /SD IDOK
+  ; The shortcut and uninstall registration are shared by all install locations.
+  SetRegView 64
+  ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
+  ${If} $0 != ""
+  ${AndIf} ${FileExists} "$0\pinara.exe"
+    MessageBox MB_ICONSTOP "Use Settings > About to update Pinara, or uninstall the existing copy first.$\r$\n$0" /SD IDOK
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function CheckInstallDir
+  IfFileExists "$INSTDIR\*.*" 0 done
+  FindFirst $0 $1 "$INSTDIR\*.*"
+loop:
+  StrCmp $1 "" empty
+  StrCmp $1 "." next
+  StrCmp $1 ".." next
+  FindClose $0
+  MessageBox MB_ICONSTOP "Please select an empty folder for Pinara.$\r$\n$INSTDIR" /SD IDOK
   Abort
+next:
+  FindNext $0 $1
+  Goto loop
+empty:
+  FindClose $0
+done:
+  Return
 FunctionEnd
 
 Section
+  ; Silent installs skip the directory page.
+  Call CheckInstallDir
   SetOutPath "$INSTDIR"
   File /r "${PAYLOAD}\*"
   WriteUninstaller "$INSTDIR\Uninstall-Pinara.exe"

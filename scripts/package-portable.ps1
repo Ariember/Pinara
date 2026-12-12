@@ -67,6 +67,9 @@ function Assert-Win64PeBinary {
         if ($machine -ne 0x8664) {
             throw ("Expected Windows x64 (0x8664) PE binary, got 0x{0:X4}: {1}" -f $machine, $Path)
         }
+        # PE signature + COFF header + Subsystem offset in the optional header.
+        $fs.Position = $peOffset + 4 + 20 + 68
+        if ($reader.ReadUInt16() -ne 2) { throw "Expected Windows GUI subsystem: $Path" }
     }
     finally {
         $fs.Dispose()
