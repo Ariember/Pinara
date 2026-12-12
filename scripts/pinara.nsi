@@ -59,6 +59,8 @@ FunctionEnd
 Section
   ; Silent installs skip the directory page.
   Call CheckInstallDir
+  ; Directory enumeration sets the error flag at end of search.
+  ClearErrors
   SetOutPath "$INSTDIR"
   File /r "${PAYLOAD}\*"
   WriteUninstaller "$INSTDIR\Uninstall-Pinara.exe"
