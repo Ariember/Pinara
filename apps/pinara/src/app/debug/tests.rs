@@ -154,6 +154,10 @@ fn f9_toggles_source_intent_without_a_session(cx: &mut TestAppContext) {
     cx.background_executor.allow_parking();
     let (wb, vcx) = cx.add_window_view(|window, cx| {
         gpui_kit::init(cx);
+        gpui_kit::base::set_reduce_motion_preference(
+            gpui_kit::base::ReduceMotionPreference::Reduce,
+            cx,
+        );
         bind_shortcuts(cx);
         PinaraWorkbench::new_with_config(
             pinara_engine::EngineRuntime::new().unwrap(),
@@ -233,6 +237,22 @@ fn f9_toggles_source_intent_without_a_session(cx: &mut TestAppContext) {
             .collect::<Vec<_>>()),
         [1, 2]
     );
+    vcx.update(|_, cx| {
+        wb.update(cx, |w, cx| w.open_results_tab(ResultsTab::Debug, cx));
+    });
+    click(vcx, "debug-bp-enable-0");
+    wb.read_with(vcx, |w, _| {
+        let bp = &w.debug_panel.breakpoints[0];
+        assert!(!bp.enabled);
+        assert_eq!(w.debug_source_path(&bp.requested.path), Path::new("main.c"));
+    });
+    click(vcx, "debug-bp-enable-0");
+    wb.read_with(vcx, |w, _| assert!(w.debug_panel.breakpoints[0].enabled));
+    click(vcx, "debug-bp-remove-0");
+    wb.read_with(vcx, |w, _| {
+        assert_eq!(w.debug_panel.breakpoints.len(), 1);
+        assert_eq!(w.debug_panel.breakpoints[0].requested.line, 2);
+    });
     vcx.update(|window, cx| {
         wb.update(cx, |w, cx| {
             w.open_folder(dir.join("config"), window, cx);

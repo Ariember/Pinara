@@ -5,10 +5,12 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
     button::{Button, ButtonVariants as _},
+    checkbox::Checkbox,
     h_flex, v_flex,
 };
 use gpui_kit::{
-    AnyElement, Context, IntoElement, ParentElement as _, Styled as _, Task, Window, div,
+    AnyElement, Context, FontWeight, IntoElement, ParentElement as _, Styled as _, Task, Window,
+    div, px,
 };
 use pinara_core::{
     BuildArtifact, ColumnUnit, DebugUnavailableReason, DocumentId, FilePathKey,
@@ -31,8 +33,9 @@ use tokio::sync::{mpsc, oneshot};
 use super::PinaraWorkbench;
 use super::flash::probes::PendingProbeAction;
 use super::serial::{SerialReleaseError, SuspendedSerialLease, await_serial_release};
+use crate::icons::PinaraIcon;
 use crate::panels::build_output::ResultsTab;
-use crate::ui::Tag;
+use crate::ui::{self, Tag};
 use pinara_core::{DeviceBackendKind, DeviceBackendRouter, DeviceOperationKind, SupportTier};
 use pinara_engine::flash::ProbeResolution;
 mod inspection;
@@ -89,6 +92,7 @@ pub(super) struct DebugPanel {
     task: Option<Task<()>>,
     status: String,
     snapshot: Option<Box<BuildArtifact>>,
+    details_expanded: bool,
     verification: Verification,
     latest_source_change: Option<(PathBuf, u64)>,
     closing: bool,
@@ -1382,15 +1386,13 @@ impl PinaraWorkbench {
             return self.render_esp_debug_panel(cx);
         }
         let panel = &self.debug_panel;
-        let mut row = h_flex().flex_wrap().gap_2();
-        let mut body = v_flex()
-            .id("debug-scroll")
-            .size_full()
-            .overflow_y_scrollbar()
-            .p_2()
-            .gap_1()
-            .text_sm();
         let active = panel.task.is_some();
+        let muted = cx.theme().muted_foreground;
+        let mut row = h_flex().flex_shrink_0().flex_wrap().gap_1p5();
+        let mut context = h_flex().flex_shrink_0().flex_wrap().gap_2().text_xs();
+        let mut details = v_flex().flex_shrink_0().gap_1().text_xs().text_color(muted);
+        let mut has_details = panel.snapshot.is_some();
+        let mut notices = Vec::new();
         let source_notice;
         if active {
             source_notice = panel
@@ -1500,105 +1502,99 @@ impl PinaraWorkbench {
                     DeviceOperationKind::Debug,
                     *backend_pref,
                 ) {
-                    let mut badges = h_flex().flex_wrap().gap_1p5().items_center();
-                    badges = badges
-                        .child(if route.support_tier == SupportTier::Verified {
-                            Tag::success().xsmall().child(route.support_tier.label())
-                        } else {
-                            Tag::warning().xsmall().child(route.support_tier.label())
-                        })
-                        .child(Tag::info().xsmall().child(route.backend.label()));
-                    if !art.debug_info.dwarf_versions.is_empty()
-                        || art.debug_info.has_compressed_debug
-                    {
-                        let versions = if art.debug_info.dwarf_versions.is_empty() {
-                            "?".to_owned()
-                        } else {
-                            art.debug_info
-                                .dwarf_versions
-                                .iter()
-                                .map(u8::to_string)
-                                .collect::<Vec<_>>()
-                                .join("/")
-                        };
-                        let compressed = if art.debug_info.has_compressed_debug {
-                            tr!("devices.debug.dwarf_compressed_suffix")
-                        } else {
-                            ""
-                        };
-                        badges = badges.child(Tag::info().xsmall().child(tr!(
-                            "devices.debug.dwarf_summary_badge",
-                            versions = versions,
-                            compressed = compressed
-                        )));
-                    }
-                    body = body.child(badges);
                     if route.support_tier == SupportTier::Experimental {
-                        body = body.child(div().text_color(cx.theme().warning).child(tr!(
+                        notices.push(tr!(
                             "devices.debug.experimental_tier_notice",
                             chip = chip.display_name.as_str(),
                             probe = probe_sel.probe_kind.label(),
                             backend = route.backend.label()
-                        )));
+                        ));
+                    }
+                    has_details = true;
+                    if panel.details_expanded {
+                        let mut badges = h_flex()
+                            .flex_wrap()
+                            .gap_1p5()
+                            .items_center()
+                            .child(if route.support_tier == SupportTier::Verified {
+                                Tag::success().xsmall().child(route.support_tier.label())
+                            } else {
+                                Tag::warning().xsmall().child(route.support_tier.label())
+                            })
+                            .child(Tag::info().xsmall().child(route.backend.label()));
+                        if !art.debug_info.dwarf_versions.is_empty()
+                            || art.debug_info.has_compressed_debug
+                        {
+                            let versions = if art.debug_info.dwarf_versions.is_empty() {
+                                "?".to_owned()
+                            } else {
+                                art.debug_info
+                                    .dwarf_versions
+                                    .iter()
+                                    .map(u8::to_string)
+                                    .collect::<Vec<_>>()
+                                    .join("/")
+                            };
+                            let compressed = if art.debug_info.has_compressed_debug {
+                                tr!("devices.debug.dwarf_compressed_suffix")
+                            } else {
+                                ""
+                            };
+                            badges = badges.child(Tag::info().xsmall().child(tr!(
+                                "devices.debug.dwarf_summary_badge",
+                                versions = versions,
+                                compressed = compressed
+                            )));
+                        }
+                        details = details.child(badges);
                     }
                 }
             }
 
             let primary_req = launch_request.as_ref().or(attach_request.as_ref());
-            body = body.child(match (primary_req, display_preflight, can_prompt_multi) {
+            let target = match (primary_req, display_preflight, can_prompt_multi) {
                 (Ok(req), _, _) => {
-                    let bound_note = req
-                        .artifact
-                        .program_image
-                        .as_ref()
-                        .map(|img| {
-                            tr!(
-                                "devices.debug.bound_image_suffix",
-                                format = img.format.short_label(),
-                                size = format_memory_bytes(img.image_byte_len)
-                            )
-                        })
-                        .unwrap_or_default();
-                    format!(
-                        "{} · {} · {} · {}{}",
-                        req.chip.display_name,
-                        req.probe_selector.display_label(),
-                        req.artifact.target_name.as_deref().unwrap_or("ELF"),
-                        req.artifact.artifact_id,
-                        bound_note
-                    )
+                    let probe = &req.probe_selector;
+                    let label = if self.is_single_probe_of_kind(probe.probe_kind) {
+                        probe.probe_kind.label().to_owned()
+                    } else {
+                        probe.display_label()
+                    };
+                    Some((&req.artifact, &req.chip, label))
                 }
                 (Err(_), Ok((art, chip, _, _)), true) => {
-                    let bound_note = art
-                        .program_image
-                        .as_ref()
-                        .map(|img| {
-                            tr!(
-                                "devices.debug.bound_image_suffix",
-                                format = img.format.short_label(),
-                                size = format_memory_bytes(img.image_byte_len)
-                            )
-                        })
-                        .unwrap_or_default();
-                    format!(
-                        "{} · {} · {} · {}{}",
-                        chip.display_name,
-                        tr!("devices.flash.choose_probe"),
-                        art.target_name.as_deref().unwrap_or("ELF"),
-                        art.artifact_id,
-                        bound_note
-                    )
+                    Some((art, chip, tr!("devices.flash.choose_probe").to_owned()))
                 }
-                (Err(reason), _, _) => (*reason).into(),
-            });
-            row = row.child(
-                Button::new("debug-profile")
-                    .small()
-                    .label(tr!("devices.debug.action_board_profile"))
-                    .on_click(
-                        cx.listener(|wb, _, _, cx| wb.open_results_tab(ResultsTab::Flash, cx)),
-                    ),
-            );
+                (Err(reason), _, _) => {
+                    context = context.child(div().text_color(cx.theme().warning).child(*reason));
+                    None
+                }
+            };
+            if let Some((art, chip, probe)) = target {
+                let bound_note = art
+                    .program_image
+                    .as_ref()
+                    .map(|img| {
+                        tr!(
+                            "devices.debug.bound_image_suffix",
+                            format = img.format.short_label(),
+                            size = format_memory_bytes(img.image_byte_len)
+                        )
+                    })
+                    .unwrap_or_default();
+                context = context.child(div().text_color(muted).child(format!(
+                    "{} · {probe} · {}{bound_note}",
+                    chip.display_name,
+                    art.target_name.as_deref().unwrap_or("ELF")
+                )));
+                has_details = true;
+                if panel.details_expanded {
+                    let full_probe = primary_req
+                        .map(|req| req.probe_selector.display_label())
+                        .unwrap_or(probe);
+                    details = details.child(format!("{full_probe} · {}", art.artifact_id));
+                }
+            }
             row = row.child(
                 Button::new("debug-launch")
                     .primary()
@@ -1630,114 +1626,231 @@ impl PinaraWorkbench {
                         wb.start_debug(DebugMode::AttachAndHalt, window, cx)
                     })),
             );
+            row = row.child(
+                Button::new("debug-profile")
+                    .ghost()
+                    .small()
+                    .label(tr!("devices.debug.action_board_profile"))
+                    .on_click(
+                        cx.listener(|wb, _, _, cx| wb.open_results_tab(ResultsTab::Flash, cx)),
+                    ),
+            );
         }
         let status = panel
             .state
             .filter(|_| active)
             .map(|state| state.label())
             .unwrap_or(&panel.status);
-        body = body.child(row).child(status.to_owned());
+        if !status.is_empty() {
+            row = row.child(
+                div()
+                    .text_xs()
+                    .text_color(if active { cx.theme().foreground } else { muted })
+                    .child(status.to_owned()),
+            );
+        }
         if let Some(notice) = source_notice {
-            body = body.child(notice);
+            notices.push(notice);
         }
         if active && let Some(built) = self.rebuilt_debug_artifact() {
-            body = body.child(tr!(
+            notices.push(tr!(
                 "devices.debug.rebuilt_artifact_notice",
                 artifact_id = built.artifact_id.as_str()
             ));
         }
-        if let Some(snapshot) = &panel.snapshot {
-            let label = if active {
-                tr!("devices.debug.snapshot_current")
-            } else {
-                tr!("devices.debug.snapshot_previous")
-            };
-            body = body.child(format!(
-                "{label} {} · {} · {}",
-                snapshot.artifact_id,
-                snapshot.elf_sha256,
-                panel.verification.label()
-            ));
-        }
         if let Some(loc) = &panel.stopped {
-            body = body.child(format!(
+            context = context.child(format!(
                 "{}:{} · {}",
-                loc.path.display(),
+                self.debug_source_path(&loc.path).display(),
                 loc.line,
                 panel.reason
             ));
         } else if panel.halted() {
-            body = body.child(tr!(
+            context = context.child(tr!(
                 "devices.debug.stop_no_source_location",
                 reason = panel.reason.as_str()
             ));
         }
-        if !panel.error.is_empty() {
-            body = body.child(panel.error.clone());
+        if active && panel.snapshot.is_some() {
+            context = context.child(
+                div()
+                    .text_color(match panel.verification {
+                        Verification::Passed => cx.theme().success,
+                        Verification::Unknown => cx.theme().warning,
+                        Verification::Unverified => muted,
+                    })
+                    .child(panel.verification.label()),
+            );
         }
-        body = body.child(
-            Button::new("debug-toggle-breakpoint")
-                .small()
-                .label(tr!("devices.debug.action_toggle_breakpoint"))
-                .disabled(!panel.can_edit() || self.current_debug_line(cx).is_none())
-                .on_click(cx.listener(|wb, _, _, cx| wb.toggle_source_breakpoint(cx))),
-        );
+        if has_details {
+            context = context.child(
+                Button::new("debug-details")
+                    .ghost()
+                    .xsmall()
+                    .compact()
+                    .icon(if panel.details_expanded {
+                        PinaraIcon::ChevronDown
+                    } else {
+                        PinaraIcon::ChevronRight
+                    })
+                    .label(tr!("devices.debug.details"))
+                    .on_click(cx.listener(|wb, _, _, cx| {
+                        wb.debug_panel.details_expanded = !wb.debug_panel.details_expanded;
+                        cx.notify();
+                    })),
+            );
+        }
+        let mut body = v_flex()
+            .id("debug-scroll")
+            .size_full()
+            .overflow_y_scrollbar()
+            .p_2()
+            .gap_1()
+            .text_sm()
+            .child(row)
+            .child(context);
+        for notice in notices {
+            body = body.child(div().text_color(cx.theme().warning).child(notice));
+        }
+        if !panel.error.is_empty() {
+            body = body.child(
+                div()
+                    .text_color(cx.theme().danger)
+                    .child(panel.error.clone()),
+            );
+        }
+        if has_details && panel.details_expanded {
+            if let Some(snapshot) = &panel.snapshot {
+                let label = if active {
+                    tr!("devices.debug.snapshot_current")
+                } else {
+                    tr!("devices.debug.snapshot_previous")
+                };
+                details = details.child(format!(
+                    "{label} {} · {}",
+                    snapshot.artifact_id, snapshot.elf_sha256
+                ));
+                if !active {
+                    details = details.child(panel.verification.label());
+                }
+            }
+            body = body.child(details);
+        }
+        body.child(self.render_debug_breakpoints(cx))
+            .into_any_element()
+    }
+
+    fn debug_source_path<'a>(&self, path: &'a Path) -> &'a Path {
+        self.workspace_root_path()
+            .and_then(|root| super::tree_relative_path(path, root))
+            .unwrap_or(path)
+    }
+
+    #[inline(never)]
+    fn render_debug_breakpoints(&self, cx: &mut Context<Self>) -> AnyElement {
+        let panel = &self.debug_panel;
+        let muted = cx.theme().muted_foreground;
+        let mut list = v_flex()
+            .flex_shrink_0()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .pt_1()
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(div().text_xs().font_weight(FontWeight::MEDIUM).child(tr!(
+                        "devices.debug.breakpoints",
+                        count = panel.breakpoints.len()
+                    )))
+                    .child(
+                        Button::new("debug-toggle-breakpoint")
+                            .ghost()
+                            .xsmall()
+                            .compact()
+                            .label(tr!("devices.debug.action_toggle_breakpoint"))
+                            .disabled(!panel.can_edit() || self.current_debug_line(cx).is_none())
+                            .on_click(cx.listener(|wb, _, _, cx| wb.toggle_source_breakpoint(cx))),
+                    ),
+            );
         for (ix, bp) in panel.breakpoints.iter().enumerate() {
             let source = &bp.requested;
-            let state = if let Some(err) = &bp.error {
-                tr!("devices.debug.bp_failed", error = err.as_str())
-            } else if let Some(b) = &bp.bound {
-                tr!(
-                    "devices.debug.bp_bound",
-                    number = b.number,
-                    path = b.actual.path.display(),
-                    line = b.actual.line
+            let location = format!(
+                "{}:{}",
+                self.debug_source_path(&source.path).display(),
+                source.line
+            );
+            let (state, color) = if let Some(err) = &bp.error {
+                (
+                    tr!("devices.debug.bp_failed", error = err.as_str()),
+                    cx.theme().danger,
                 )
+            } else if let Some(b) = &bp.bound {
+                let text = if b.actual == *source {
+                    tr!("devices.debug.bp_bound_here", number = b.number)
+                } else {
+                    tr!(
+                        "devices.debug.bp_bound",
+                        number = b.number,
+                        path = self.debug_source_path(&b.actual.path).display(),
+                        line = b.actual.line
+                    )
+                };
+                (text, cx.theme().success)
             } else if bp.enabled {
-                tr!("devices.debug.bp_unbound").into()
+                (tr!("devices.debug.bp_unbound").into(), muted)
             } else {
-                tr!("devices.debug.bp_disabled").into()
+                (tr!("devices.debug.bp_disabled").into(), muted)
             };
-            let label = format!("{}:{} · {state}", source.path.display(), source.line);
-            let edit = if bp.enabled {
-                BreakpointEdit::Disable
+            let (edit, action) = if bp.enabled {
+                (BreakpointEdit::Disable, tr!("devices.debug.action_disable"))
             } else {
-                BreakpointEdit::Bind
+                (BreakpointEdit::Bind, tr!("devices.debug.action_enable"))
             };
-            body = body.child(
+            list = list.child(
                 h_flex()
-                    .gap_1()
                     .flex_wrap()
+                    .gap_2()
                     .child(
-                        Button::new(gpui_kit::SharedString::from(format!(
+                        Checkbox::new(gpui_kit::SharedString::from(format!(
                             "debug-bp-enable-{ix}"
                         )))
                         .small()
-                        .label(if bp.enabled {
-                            tr!("devices.debug.action_disable")
-                        } else {
-                            tr!("devices.debug.action_enable")
-                        })
+                        .checked(bp.enabled)
+                        .accessibility_label(location.clone())
+                        .tooltip(action)
                         .disabled(!panel.can_edit())
                         .on_click(
                             cx.listener(move |wb, _, _, cx| wb.edit_breakpoint(ix, edit, cx)),
                         ),
                     )
                     .child(
+                        div()
+                            .min_w(px(140.))
+                            .text_color(if bp.enabled {
+                                cx.theme().foreground
+                            } else {
+                                muted
+                            })
+                            .child(location),
+                    )
+                    .child(div().text_xs().text_color(color).child(state))
+                    .child(
                         Button::new(gpui_kit::SharedString::from(format!(
                             "debug-bp-remove-{ix}"
                         )))
-                        .small()
-                        .label(tr!("devices.debug.action_remove"))
+                        .ghost()
+                        .with_size(px(ui::ICON_BTN_COMPACT))
+                        .icon(PinaraIcon::Close)
+                        .tooltip(tr!("devices.debug.action_remove"))
                         .disabled(!panel.can_edit())
                         .on_click(cx.listener(move |wb, _, _, cx| {
                             wb.edit_breakpoint(ix, BreakpointEdit::Remove, cx)
                         })),
-                    )
-                    .child(label),
+                    ),
             );
         }
-        body.into_any_element()
+        list.into_any_element()
     }
 }
 

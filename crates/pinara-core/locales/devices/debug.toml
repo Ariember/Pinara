@@ -122,6 +122,14 @@ en = "Previous Session Snapshot"
 zh = "当前停点缺少源码位置 · {reason}"
 en = "Current stop has no source location · {reason}"
 
+[details]
+zh = "详情"
+en = "Details"
+
+[breakpoints]
+zh = "断点 ({count})"
+en = "Breakpoints ({count})"
+
 [action_toggle_breakpoint]
 zh = "切换当前行断点 (F9)"
 en = "Toggle Breakpoint on Current Line (F9)"
@@ -129,6 +137,10 @@ en = "Toggle Breakpoint on Current Line (F9)"
 [bp_failed]
 zh = "操作失败 · {error}"
 en = "Failed · {error}"
+
+[bp_bound_here]
+zh = "已绑定 #{number}"
+en = "Bound #{number}"
 
 [bp_bound]
 zh = "已绑定 #{number} → {path}:{line}"
