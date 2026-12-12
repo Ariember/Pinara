@@ -155,6 +155,7 @@ impl PinaraWorkbench {
                     pending_reload: None,
                     gutter_preview_enabled: false,
                     suppress_next_change: false,
+                    normalizing_for_save: false,
                     _subscription: subscription,
                     _edits_subscription: edits_subscription,
                 },

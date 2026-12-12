@@ -70,6 +70,26 @@ pub async fn load_utf8_document(
     load_document(id, path, None).await
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SaveCondition {
+    New,
+    Unchanged(DiskFingerprint),
+    Overwrite,
+}
+
+impl SaveCondition {
+    pub async fn capture(path: &Path) -> Result<Self, PinaraError> {
+        match tokio::fs::read(path).await {
+            Ok(bytes) => Ok(Self::Unchanged(DiskFingerprint::from_bytes(&bytes))),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Self::New),
+            Err(source) => Err(PinaraError::FileIo {
+                path: path.to_owned(),
+                source,
+            }),
+        }
+    }
+}
+
 /// Atomically writes `editor_text` to `path` via a same-directory temporary file.
 ///
 /// - Validates lossless encoding and rejects `LineEnding::Mixed` BEFORE touching disk.
@@ -84,8 +104,21 @@ pub async fn save_document_atomic(
     encoding: TextEncoding,
     line_ending: LineEnding,
 ) -> Result<SaveResult, PinaraError> {
+    let condition = expected_fingerprint
+        .cloned()
+        .map_or(SaveCondition::Overwrite, SaveCondition::Unchanged);
+    save_document_checked(path, condition, editor_text, encoding, line_ending).await
+}
+
+pub async fn save_document_checked(
+    path: &Path,
+    condition: SaveCondition,
+    editor_text: &str,
+    encoding: TextEncoding,
+    line_ending: LineEnding,
+) -> Result<SaveResult, PinaraError> {
     let encoded = encode_document_bytes(editor_text, encoding, line_ending)?;
-    write_bytes_atomic(path, &encoded, expected_fingerprint).await?;
+    write_bytes_checked(path, &encoded, condition).await?;
 
     let normalized_path = crate::workspace::normalize_existing_path(path).await;
     let disk_metadata = read_disk_metadata(&normalized_path).await;
@@ -152,21 +185,34 @@ pub(crate) async fn stage_bytes(path: &Path, bytes: &[u8]) -> Result<PathBuf, Pi
 pub(crate) async fn write_bytes_atomic(
     path: &Path,
     bytes: &[u8],
-    expected_fingerprint: Option<&DiskFingerprint>,
+    expected: Option<&DiskFingerprint>,
+) -> Result<(), PinaraError> {
+    write_bytes_checked(
+        path,
+        bytes,
+        expected
+            .cloned()
+            .map_or(SaveCondition::Overwrite, SaveCondition::Unchanged),
+    )
+    .await
+}
+
+async fn write_bytes_checked(
+    path: &Path,
+    bytes: &[u8],
+    condition: SaveCondition,
 ) -> Result<(), PinaraError> {
     let tmp_path = stage_bytes(path, bytes).await?;
     let src = tmp_path.clone();
     let dest = path.to_path_buf();
-    let expected = expected_fingerprint.cloned();
-    let replace_res = tokio::task::spawn_blocking(move || {
-        replace_staged_document(&src, &dest, expected.as_ref())
-    })
-    .await
-    .map_err(|err| PinaraError::FileIo {
-        path: path.to_path_buf(),
-        source: std::io::Error::other(err),
-    })
-    .and_then(|result| result);
+    let replace_res =
+        tokio::task::spawn_blocking(move || replace_staged_document(&src, &dest, condition))
+            .await
+            .map_err(|err| PinaraError::FileIo {
+                path: path.to_path_buf(),
+                source: std::io::Error::other(err),
+            })
+            .and_then(|result| result);
     if let Err(err) = replace_res {
         let _ = tokio::fs::remove_file(&tmp_path).await;
         return Err(err);
@@ -179,15 +225,29 @@ pub(crate) async fn write_bytes_atomic(
 fn replace_staged_document(
     staged: &Path,
     path: &Path,
-    expected: Option<&DiskFingerprint>,
+    condition: SaveCondition,
 ) -> Result<(), PinaraError> {
     let io_error = |source| PinaraError::FileIo {
         path: path.to_owned(),
         source,
     };
-    if let Some(expected) = expected {
+    if condition == SaveCondition::New {
+        #[cfg(windows)]
+        let published = crate::platform::windows::move_file_atomic(staged, path, false);
+        #[cfg(not(windows))]
+        let published = std::fs::hard_link(staged, path).map(|()| {
+            let _ = std::fs::remove_file(staged);
+        });
+        return published.map_err(|err| match err.kind() {
+            std::io::ErrorKind::AlreadyExists => PinaraError::ExternalFileModified {
+                path: path.to_owned(),
+            },
+            _ => io_error(err),
+        });
+    }
+    if let SaveCondition::Unchanged(expected) = condition {
         let matches = match std::fs::read(path) {
-            Ok(bytes) => DiskFingerprint::from_bytes(&bytes) == *expected,
+            Ok(bytes) => DiskFingerprint::from_bytes(&bytes) == expected,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => false,
             Err(err) => return Err(io_error(err)),
         };
@@ -265,11 +325,13 @@ pub async fn save_document_as_atomic(
     let same_file = FilePathKey::from_path(&norm_current) == FilePathKey::from_path(&norm_target);
     let expected = if same_file {
         expected_fingerprint_if_same_path
+            .cloned()
+            .map_or(SaveCondition::Overwrite, SaveCondition::Unchanged)
     } else {
-        None
+        SaveCondition::capture(&norm_target).await?
     };
 
-    save_document_atomic(&norm_target, expected, editor_text, encoding, line_ending).await
+    save_document_checked(&norm_target, expected, editor_text, encoding, line_ending).await
 }
 
 #[cfg(windows)]
@@ -316,10 +378,38 @@ mod tests {
         std::fs::write(&staged, "editor").unwrap();
         std::fs::write(&file, "external").unwrap();
         assert!(matches!(
-            replace_staged_document(&staged, &file, Some(&expected)),
+            replace_staged_document(&staged, &file, SaveCondition::Unchanged(expected)),
             Err(PinaraError::ExternalFileModified { .. })
         ));
         assert_eq!(std::fs::read(&file).unwrap(), b"external");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn save_as_preserves_new_and_modified_destinations() {
+        let dir = unique_test_dir("save-as-condition");
+        let file = dir.join("dest.c");
+        for original in [None, Some("first")] {
+            if let Some(text) = original {
+                std::fs::write(&file, text).unwrap();
+            }
+            let condition = SaveCondition::capture(&file).await.unwrap();
+            std::fs::write(&file, "external").unwrap();
+            let result = save_document_checked(
+                &file,
+                condition,
+                "editor",
+                TextEncoding::Utf8 { bom: false },
+                LineEnding::Lf,
+            )
+            .await;
+            assert!(matches!(
+                result,
+                Err(PinaraError::ExternalFileModified { .. })
+            ));
+            assert_eq!(std::fs::read(&file).unwrap(), b"external");
+            assert_eq!(count_temp_files(&dir), 0);
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 

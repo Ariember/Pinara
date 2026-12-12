@@ -2068,6 +2068,7 @@ fn render_git_stashes_drawer(
     let accent_bg = theme.sidebar_accent;
     let expanded = wb.git_panel.stashes_expanded;
     let count = snap.stashes.len();
+    let oids: Vec<_> = snap.stashes.iter().map(|s| s.oid.clone()).collect();
 
     let header = h_flex()
         .id("git-drawer-stash-hdr")
@@ -2135,7 +2136,9 @@ fn render_git_stashes_drawer(
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();
                                     this.git_open_modal(
-                                        GitModalDialog::ConfirmDropAllStashes { count },
+                                        GitModalDialog::ConfirmDropAllStashes {
+                                            oids: oids.clone(),
+                                        },
                                         window,
                                         cx,
                                     );
@@ -2254,6 +2257,8 @@ fn render_stash_row(
     let primary_fg = theme.primary;
     let accent_bg = theme.sidebar_accent;
     let idx = stash.index;
+    let oid = stash.oid.clone();
+    let quick_oid = oid.clone();
     let title = stash.display_title();
     let title_drop = title.clone();
     let meta = match &stash.branch {
@@ -2324,7 +2329,13 @@ fn render_stash_row(
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             if !busy {
-                                this.git_stash_apply_action(idx, false, window, cx);
+                                this.git_stash_apply_action(
+                                    idx,
+                                    quick_oid.clone(),
+                                    false,
+                                    window,
+                                    cx,
+                                );
                             }
                         }))
                         .child(tr!("git.panel.apply")),
@@ -2340,10 +2351,19 @@ fn render_stash_row(
                             let v2 = view.clone();
                             let v3 = view.clone();
                             let td = title_drop.clone();
+                            let apply_oid = oid.clone();
+                            let pop_oid = oid.clone();
+                            let drop_oid = oid.clone();
                             menu.item(PopupMenuItem::new(tr!("git.panel.apply")).on_click(
                                 move |_, window, cx| {
                                     v1.update(cx, |this, cx| {
-                                        this.git_stash_apply_action(idx, false, window, cx);
+                                        this.git_stash_apply_action(
+                                            idx,
+                                            apply_oid.clone(),
+                                            false,
+                                            window,
+                                            cx,
+                                        );
                                     });
                                 },
                             ))
@@ -2351,7 +2371,13 @@ fn render_stash_row(
                                 PopupMenuItem::new(tr!("git.panel.apply_and_drop")).on_click(
                                     move |_, window, cx| {
                                         v2.update(cx, |this, cx| {
-                                            this.git_stash_apply_action(idx, true, window, cx);
+                                            this.git_stash_apply_action(
+                                                idx,
+                                                pop_oid.clone(),
+                                                true,
+                                                window,
+                                                cx,
+                                            );
                                         });
                                     },
                                 ),
@@ -2364,6 +2390,7 @@ fn render_stash_row(
                                             this.git_open_modal(
                                                 GitModalDialog::ConfirmDropStash {
                                                     index: idx,
+                                                    oid: drop_oid.clone(),
                                                     title: td.clone(),
                                                 },
                                                 window,

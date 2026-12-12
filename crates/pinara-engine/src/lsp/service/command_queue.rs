@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use pinara_core::DocumentId;
 use tokio::sync::mpsc;
 
-use super::{LspActorCommand, update_tracked_text_with_edits};
+use super::LspActorCommand;
 
 #[derive(Clone)]
 pub(super) struct LspCommandSender {
@@ -113,7 +113,7 @@ fn merge_change(previous: &mut LspActorCommand, next: LspActorCommand) {
                     full_text,
                     ..
                 } => {
-                    update_tracked_text_with_edits(full_text, &edits, None);
+                    full_text.following.extend(edits);
                     *version = new_doc_version;
                 }
                 LspActorCommand::ApplyByteEdits {
@@ -122,9 +122,8 @@ fn merge_change(previous: &mut LspActorCommand, next: LspActorCommand) {
                     authoritative_snapshot: snapshot,
                     ..
                 } => {
-                    if let Some(full_text) = snapshot.take() {
-                        let mut full_text = full_text;
-                        update_tracked_text_with_edits(&mut full_text, &edits, None);
+                    if let Some(mut full_text) = snapshot.take() {
+                        full_text.following.extend(edits);
                         *previous = LspActorCommand::ApplyFullTextChange {
                             doc_id,
                             new_doc_version,
@@ -166,7 +165,7 @@ mod tests {
         LspActorCommand::ApplyFullTextChange {
             doc_id: DocumentId(id),
             new_doc_version: version,
-            full_text: format!("document {id}, revision {version}"),
+            full_text: format!("document {id}, revision {version}").into(),
         }
     }
 
@@ -194,6 +193,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn five_mib_burst_only_materializes_the_last_snapshot() {
+        let (tx, mut rx) = command_channel();
+        let text = Arc::new("a".repeat(5 * 1024 * 1024));
+        for version in 1..=10 {
+            let text = text.clone();
+            tx.send(LspActorCommand::ApplyByteEdits {
+                doc_id: DocumentId(1),
+                new_doc_version: version,
+                edits: vec![TextByteEdit {
+                    start_byte: 0,
+                    old_end_byte: 1,
+                    new_text: "b".into(),
+                }],
+                authoritative_snapshot: Some(super::super::PendingText::new(move || {
+                    assert_eq!(version, 10, "materialized a superseded snapshot");
+                    text.as_ref().clone()
+                })),
+            })
+            .unwrap();
+        }
+        let Some(LspActorCommand::ApplyFullTextChange { full_text, .. }) = rx.recv().await else {
+            panic!("missing merged snapshot")
+        };
+        assert_eq!(full_text.resolve(), *text);
+    }
+
+    #[tokio::test]
     async fn congestion_keeps_one_latest_snapshot_and_wakeup_per_document() {
         let (tx, mut rx) = command_channel();
         for version in 1..4096 {
@@ -202,7 +228,7 @@ mod tests {
                     doc_id: DocumentId(id),
                     new_doc_version: version,
                     edits: Vec::new(),
-                    authoritative_snapshot: Some(format!("文档{id}🚀 第{version}版")),
+                    authoritative_snapshot: Some(format!("文档{id}🚀 第{version}版").into()),
                 })
                 .unwrap();
             }
@@ -226,7 +252,7 @@ mod tests {
             };
             assert_eq!(doc_id, DocumentId(id));
             assert_eq!(new_doc_version, version);
-            assert_eq!(full_text, expected);
+            assert_eq!(full_text.resolve(), expected);
         }
         assert!(rx.recv().await.is_none());
     }
@@ -260,7 +286,7 @@ mod tests {
         assert_eq!(edits.len(), 2);
         assert!(authoritative_snapshot.is_none());
         let mut text = String::new();
-        update_tracked_text_with_edits(&mut text, &edits, None);
+        pinara_core::lsp_sync::apply_byte_edits_with_fallback(&mut text, &edits, None);
         assert_eq!(text, "中🚀");
 
         // Both an explicit full change and an incremental snapshot can seed later deltas.
@@ -268,13 +294,13 @@ mod tests {
             LspActorCommand::ApplyFullTextChange {
                 doc_id: DocumentId(1),
                 new_doc_version: 2,
-                full_text: text.clone(),
+                full_text: text.clone().into(),
             },
             LspActorCommand::ApplyByteEdits {
                 doc_id: DocumentId(1),
                 new_doc_version: 2,
                 edits,
-                authoritative_snapshot: Some(text),
+                authoritative_snapshot: Some(text.into()),
             },
         ] {
             tx.send(first).unwrap();
@@ -305,7 +331,7 @@ mod tests {
                 panic!("missing merged full text");
             };
             assert_eq!(new_doc_version, 3);
-            assert_eq!(full_text, "中文");
+            assert_eq!(full_text.resolve(), "中文");
         }
     }
 

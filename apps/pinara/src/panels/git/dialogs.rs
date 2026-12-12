@@ -256,8 +256,11 @@ pub fn render_git_modal_dialog(
             tr!("git.dialogs.delete"),
             true,
         ),
-        GitModalDialog::ConfirmDropAllStashes { count } => (
-            tr!("git.dialogs.confirm_drop_all_stashes_title", count = count),
+        GitModalDialog::ConfirmDropAllStashes { oids } => (
+            tr!(
+                "git.dialogs.confirm_drop_all_stashes_title",
+                count = oids.len()
+            ),
             Some(tr!("git.dialogs.confirm_drop_all_stashes_sub").to_string()),
             None,
             None,

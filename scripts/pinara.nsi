@@ -82,6 +82,12 @@ Section "Uninstall"
   IfErrors 0 +3
     MessageBox MB_ICONSTOP "Close Pinara before uninstalling." /SD IDOK
     Abort
+  ; An in-app update changes the archive name. Keep all archives if the installed
+  ; manifest cannot be read or its commit is invalid. Never interpolate a path into code.
+  SetOutPath "$INSTDIR"
+  nsExec::Exec /TIMEOUT=10000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$id = (Get-Content -LiteralPath VERSION.json -Raw -Encoding UTF8 | ConvertFrom-Json).source_commit; if ($$id -is [string] -and $$id -match $\'\A[0-9a-f]{40}\z$\') { Remove-Item -LiteralPath ($\'source\pinara-$\' + $$id + $\'.zip$\') }"'
+  Pop $0
+  SetOutPath "$TEMP"
   ; Remove only package-owned names. Leave user files and rollback copies alone.
   !include "${CLEANUP}"
   Delete "$SMPROGRAMS\Pinara.lnk"

@@ -94,10 +94,11 @@ pub enum GitModalDialog {
     },
     ConfirmDropStash {
         index: usize,
+        oid: String,
         title: String,
     },
     ConfirmDropAllStashes {
-        count: usize,
+        oids: Vec<String>,
     },
     ConfirmUndoCommit {
         subject: String,

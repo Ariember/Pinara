@@ -74,6 +74,10 @@ en = "Failed to unstage all changes: {detail}"
 zh = "放弃更改失败：{path} 已变为目录，请刷新 Git 状态"
 en = "Failed to discard changes: {path} is now a directory; please refresh Git status"
 
+[selection_changed]
+zh = "文件跟踪状态或储藏列表已变化，请检查刷新后的列表并重新确认。"
+en = "File tracking or the stash list changed. Review the refreshed list and confirm again."
+
 [discard_failed]
 zh = "放弃更改失败：{detail}"
 en = "Failed to discard changes: {detail}"

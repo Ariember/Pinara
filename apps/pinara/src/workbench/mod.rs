@@ -71,6 +71,8 @@ pub struct OpenTab {
     pub pending_reload: Option<u64>,
     pub gutter_preview_enabled: bool,
     pub suppress_next_change: bool,
+    /// The next change event belongs to the save snapshot, not a later user edit.
+    pub normalizing_for_save: bool,
     pub _subscription: Subscription,
     pub _edits_subscription: Subscription,
 }
@@ -108,7 +110,7 @@ pub enum DocumentBanner {
     /// Target encoding cannot losslessly represent the current buffer (e.g. emoji in GBK).
     LossyEncoding {
         doc_id: DocumentId,
-        target_path: Option<PathBuf>,
+        target_path: Option<(PathBuf, pinara_engine::document_io::SaveCondition)>,
         encoding: TextEncoding,
         offending_char: char,
         line: usize,
@@ -118,7 +120,7 @@ pub enum DocumentBanner {
     /// Mixed CRLF + LF file requires explicit normalization choice before saving.
     MixedLineEnding {
         doc_id: DocumentId,
-        target_path: Option<PathBuf>,
+        target_path: Option<(PathBuf, pinara_engine::document_io::SaveCondition)>,
         target_encoding: TextEncoding,
         close_after_save: bool,
     },
@@ -142,6 +144,22 @@ pub enum DocumentBanner {
     },
     /// Live filesystem watch detected that an open document was deleted or renamed away (E-04).
     ExternalDeleted { doc_id: DocumentId, path: PathBuf },
+}
+
+impl DocumentBanner {
+    pub fn belongs_to(&self, id: DocumentId, path: &std::path::Path) -> bool {
+        match self {
+            Self::DecodeFailed { path: failed, .. } => {
+                FilePathKey::from_path(failed) == FilePathKey::from_path(path)
+            }
+            Self::ExternalModified { doc_id, .. }
+            | Self::ExternalConflict { doc_id, .. }
+            | Self::ExternalDeleted { doc_id, .. }
+            | Self::DirtyReopenEncoding { doc_id, .. }
+            | Self::LossyEncoding { doc_id, .. }
+            | Self::MixedLineEnding { doc_id, .. } => *doc_id == id,
+        }
+    }
 }
 
 /// Parameters for an atomic Save As operation on an open document tab.

@@ -1041,7 +1041,8 @@ impl LspDocumentSyncTracker {
     }
 }
 
-fn apply_byte_edits_with_fallback(
+/// Replace from an authoritative snapshot or apply sequential edits at valid UTF-8 boundaries.
+pub fn apply_byte_edits_with_fallback(
     target: &mut String,
     edits: &[TextByteEdit],
     authoritative_snapshot: Option<&str>,

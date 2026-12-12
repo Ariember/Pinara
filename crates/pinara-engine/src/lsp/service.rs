@@ -141,6 +141,34 @@ struct DispatchedFeatureRequest {
     in_flight: LspInFlightDocumentRequest,
 }
 
+// The editor supplies a cheap immutable rope clone. Only the actor materializes
+// the latest snapshot, after the queue has coalesced superseded revisions.
+struct PendingText {
+    read: Box<dyn FnOnce() -> String + Send>,
+    following: Vec<TextByteEdit>,
+}
+
+impl PendingText {
+    fn new(read: impl FnOnce() -> String + Send + 'static) -> Self {
+        Self {
+            read: Box::new(read),
+            following: Vec::new(),
+        }
+    }
+
+    fn resolve(self) -> String {
+        let mut text = (self.read)();
+        pinara_core::lsp_sync::apply_byte_edits_with_fallback(&mut text, &self.following, None);
+        text
+    }
+}
+
+impl From<String> for PendingText {
+    fn from(text: String) -> Self {
+        Self::new(move || text)
+    }
+}
+
 enum LspActorCommand {
     StartSession {
         req: Box<LspStartSessionRequest>,
@@ -169,12 +197,12 @@ enum LspActorCommand {
         doc_id: DocumentId,
         new_doc_version: u64,
         edits: Vec<TextByteEdit>,
-        authoritative_snapshot: Option<String>,
+        authoritative_snapshot: Option<PendingText>,
     },
     ApplyFullTextChange {
         doc_id: DocumentId,
         new_doc_version: u64,
-        full_text: String,
+        full_text: PendingText,
     },
     SaveDocument {
         doc_id: DocumentId,
@@ -386,7 +414,22 @@ impl LspServiceHandle {
             doc_id,
             new_doc_version,
             edits,
-            authoritative_snapshot,
+            authoritative_snapshot: authoritative_snapshot.map(Into::into),
+        });
+    }
+
+    pub fn apply_edits_with_snapshot(
+        &self,
+        doc_id: DocumentId,
+        new_doc_version: u64,
+        edits: Vec<TextByteEdit>,
+        snapshot: impl FnOnce() -> String + Send + 'static,
+    ) {
+        let _ = self.cmd_tx.send(LspActorCommand::ApplyByteEdits {
+            doc_id,
+            new_doc_version,
+            edits,
+            authoritative_snapshot: Some(PendingText::new(snapshot)),
         });
     }
 
@@ -399,7 +442,7 @@ impl LspServiceHandle {
         let _ = self.cmd_tx.send(LspActorCommand::ApplyFullTextChange {
             doc_id,
             new_doc_version,
-            full_text,
+            full_text: full_text.into(),
         });
     }
 
@@ -1061,9 +1104,10 @@ async fn handle_actor_command_inner(
             edits,
             authoritative_snapshot,
         } => {
+            let authoritative_snapshot = authoritative_snapshot.map(PendingText::resolve);
             if let Some(tracked) = tracked_open_docs.get_mut(&doc_id.0) {
                 tracked.document_version = new_doc_version;
-                update_tracked_text_with_edits(
+                pinara_core::lsp_sync::apply_byte_edits_with_fallback(
                     &mut tracked.text,
                     &edits,
                     authoritative_snapshot.as_deref(),
@@ -1087,6 +1131,7 @@ async fn handle_actor_command_inner(
             new_doc_version,
             full_text,
         } => {
+            let full_text = full_text.resolve();
             if let Some(tracked) = tracked_open_docs.get_mut(&doc_id.0) {
                 tracked.document_version = new_doc_version;
                 tracked.text = full_text.clone();
@@ -1548,25 +1593,4 @@ fn format_progress_label(title: &str, message: Option<&str>, percentage: Option<
         out.push_str(&format!(" ({pct}%)"));
     }
     out
-}
-
-fn update_tracked_text_with_edits(
-    text: &mut String,
-    edits: &[TextByteEdit],
-    authoritative_snapshot: Option<&str>,
-) {
-    if let Some(snapshot) = authoritative_snapshot {
-        text.clear();
-        text.push_str(snapshot);
-        return;
-    }
-    for edit in edits {
-        if edit.start_byte <= edit.old_end_byte
-            && edit.old_end_byte <= text.len()
-            && text.is_char_boundary(edit.start_byte)
-            && text.is_char_boundary(edit.old_end_byte)
-        {
-            text.replace_range(edit.start_byte..edit.old_end_byte, &edit.new_text);
-        }
-    }
 }

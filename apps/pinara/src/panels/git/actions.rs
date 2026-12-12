@@ -783,6 +783,7 @@ impl PinaraWorkbench {
     pub(crate) fn git_stash_apply_action(
         &mut self,
         index: usize,
+        oid: String,
         pop: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -814,7 +815,7 @@ impl PinaraWorkbench {
             window,
             cx,
             move |cancel| async move {
-                git_stash_apply(repo_root, index, pop, configured_git, cancel).await
+                git_stash_apply(repo_root, index, oid, pop, configured_git, cancel).await
             },
         );
     }
@@ -1862,7 +1863,7 @@ impl PinaraWorkbench {
                     },
                 );
             }
-            GitModalDialog::ConfirmDropStash { index, .. } => {
+            GitModalDialog::ConfirmDropStash { index, oid, .. } => {
                 let Some(repo_root) = self
                     .git_panel
                     .snapshot
@@ -1878,11 +1879,11 @@ impl PinaraWorkbench {
                     window,
                     cx,
                     move |cancel| async move {
-                        git_stash_drop(repo_root, index, configured_git, cancel).await
+                        git_stash_drop(repo_root, index, oid, configured_git, cancel).await
                     },
                 );
             }
-            GitModalDialog::ConfirmDropAllStashes { .. } => {
+            GitModalDialog::ConfirmDropAllStashes { oids } => {
                 let Some(repo_root) = self
                     .git_panel
                     .snapshot
@@ -1898,7 +1899,7 @@ impl PinaraWorkbench {
                     window,
                     cx,
                     move |cancel| async move {
-                        git_stash_clear(repo_root, configured_git, cancel).await
+                        git_stash_clear(repo_root, oids, configured_git, cancel).await
                     },
                 );
             }

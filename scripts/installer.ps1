@@ -8,10 +8,8 @@ function New-PinaraInstaller($Root, $Version, $Output) {
         $name = [IO.Path]::GetRelativePath($Root, $item.FullName)
         if ($name -eq 'pinara.exe') { continue }
         if ($name -match '[$"]') { throw "Unsupported installer filename: $name" }
-        # The commit in the source archive name changes with every in-app update.
-        if ($name -match '^source\\pinara-[0-9a-f]{40}\.zip$') {
-            $name = 'source\pinara-' + ('?' * 40) + '.zip'
-        }
+        # The uninstaller reads the current archive name before removing VERSION.json.
+        if ($name -match '^source\\pinara-[0-9a-f]{40}\.zip$') { continue }
         $verb = if ($item.PSIsContainer) { 'RMDir' } else { 'Delete' }
         '{0} "$INSTDIR\{1}"' -f $verb, $name
     }

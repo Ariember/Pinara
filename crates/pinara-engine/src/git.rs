@@ -893,32 +893,9 @@ pub async fn git_discard_path(
     cancel: CancelToken,
 ) -> Result<(), PinaraError> {
     if untracked {
-        let mut target = repo_root.clone();
-        for seg in rel_path.split('/') {
-            if !seg.is_empty() {
-                target.push(seg);
-            }
-        }
-        match tokio::fs::remove_file(&target).await {
-            Ok(()) => {}
-            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {}
-            Err(source) => {
-                if tokio::fs::metadata(&target)
-                    .await
-                    .is_ok_and(|meta| meta.is_dir())
-                {
-                    return Err(PinaraError::GitFailed(pinara_core::tr!(
-                        "engine.git.discard_path_is_dir",
-                        path = rel_path
-                    )));
-                }
-                return Err(PinaraError::FileIo {
-                    path: target,
-                    source,
-                });
-            }
-        }
-        return Ok(());
+        return git_discard_paths(repo_root, vec![(rel_path, true)], configured_git, cancel)
+            .await
+            .map(|_| ());
     }
     let git_exe = require_git(configured_git.as_deref())?;
     let out = run_git_raw(
@@ -945,6 +922,43 @@ pub async fn git_discard_paths(
     configured_git: Option<String>,
     cancel: CancelToken,
 ) -> Result<usize, PinaraError> {
+    if cancel.is_cancelled() {
+        return Err(PinaraError::Cancelled(
+            pinara_core::tr!("engine.git.cancelled").to_string(),
+        ));
+    }
+    // Validate the entire selection before the first deletion. Compare raw bytes so
+    // a lossy display path cannot authorize deletion of a different file.
+    if items.iter().any(|(_, untracked)| *untracked) {
+        let git = require_git(configured_git.as_deref())?;
+        let listing = run_git_raw(
+            &git,
+            &repo_root,
+            &["ls-files", "--others", "--exclude-standard", "-z"],
+            DEFAULT_GIT_LOCAL_TIMEOUT,
+            &cancel,
+        )
+        .await?;
+        let untracked: HashSet<_> = listing
+            .checked_stdout()?
+            .split(|&b| b == 0)
+            .filter(|p| !p.is_empty())
+            .collect();
+        for (path, expected_untracked) in &items {
+            if untracked.contains(path.as_bytes()) == *expected_untracked {
+                continue;
+            }
+            // A single already-removed file is a no-op. A stale batch must be
+            // reviewed as a whole, including any paths that became untracked.
+            if items.len() == 1
+                && *expected_untracked
+                && matches!(tokio::fs::symlink_metadata(repo_root.join(path)).await, Err(err) if err.kind() == std::io::ErrorKind::NotFound)
+            {
+                return Ok(0);
+            }
+            return Err(stale_selection());
+        }
+    }
     let mut tracked = Vec::new();
     let mut count = 0usize;
     for (path, untracked) in items {
@@ -954,15 +968,17 @@ pub async fn git_discard_paths(
             ));
         }
         if untracked {
-            git_discard_path(
-                repo_root.clone(),
-                path,
-                true,
-                configured_git.clone(),
-                cancel.clone(),
-            )
-            .await?;
-            count += 1;
+            let target = repo_root.join(path);
+            match tokio::fs::remove_file(&target).await {
+                Ok(()) => count += 1,
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                Err(source) => {
+                    return Err(PinaraError::FileIo {
+                        path: target,
+                        source,
+                    });
+                }
+            }
         } else {
             tracked.push(path);
         }
@@ -1570,15 +1586,56 @@ pub async fn git_stash_push(
     Ok(pinara_core::tr!("engine.git.stash_push_done").to_string())
 }
 
+fn stale_selection() -> PinaraError {
+    PinaraError::GitFailed(pinara_core::tr!("engine.git.selection_changed").to_string())
+}
+
+async fn stash_ids(
+    git: &Path,
+    repo: &Path,
+    cancel: &CancelToken,
+) -> Result<Vec<String>, PinaraError> {
+    let out = run_git_raw(
+        git,
+        repo,
+        &["stash", "list", "--format=%H"],
+        DEFAULT_GIT_LOCAL_TIMEOUT,
+        cancel,
+    )
+    .await?;
+    Ok(String::from_utf8_lossy(out.checked_stdout()?)
+        .lines()
+        .map(str::to_owned)
+        .collect())
+}
+
+async fn checked_stash_spec(
+    git: &Path,
+    repo: &Path,
+    index: usize,
+    oid: &str,
+    cancel: &CancelToken,
+) -> Result<String, PinaraError> {
+    if stash_ids(git, repo, cancel)
+        .await?
+        .get(index)
+        .is_none_or(|current| current != oid)
+    {
+        return Err(stale_selection());
+    }
+    Ok(format!("stash@{{{index}}}"))
+}
+
 pub async fn git_stash_apply(
     repo_root: PathBuf,
     index: usize,
+    oid: String,
     pop: bool,
     configured_git: Option<String>,
     cancel: CancelToken,
 ) -> Result<String, PinaraError> {
     let git_exe = require_git(configured_git.as_deref())?;
-    let spec = format!("stash@{{{index}}}");
+    let spec = checked_stash_spec(&git_exe, &repo_root, index, &oid, &cancel).await?;
     let sub = if pop { "pop" } else { "apply" };
     let out = run_git_raw(
         &git_exe,
@@ -1604,11 +1661,12 @@ pub async fn git_stash_apply(
 pub async fn git_stash_drop(
     repo_root: PathBuf,
     index: usize,
+    oid: String,
     configured_git: Option<String>,
     cancel: CancelToken,
 ) -> Result<String, PinaraError> {
     let git_exe = require_git(configured_git.as_deref())?;
-    let spec = format!("stash@{{{index}}}");
+    let spec = checked_stash_spec(&git_exe, &repo_root, index, &oid, &cancel).await?;
     let out = run_git_raw(
         &git_exe,
         &repo_root,
@@ -1628,10 +1686,14 @@ pub async fn git_stash_drop(
 
 pub async fn git_stash_clear(
     repo_root: PathBuf,
+    expected: Vec<String>,
     configured_git: Option<String>,
     cancel: CancelToken,
 ) -> Result<String, PinaraError> {
     let git_exe = require_git(configured_git.as_deref())?;
+    if stash_ids(&git_exe, &repo_root, &cancel).await? != expected {
+        return Err(stale_selection());
+    }
     let out = run_git_raw(
         &git_exe,
         &repo_root,
@@ -3409,7 +3471,7 @@ mod tests {
 
     #[tokio::test]
     async fn untracked_discard_preserves_a_replacement_directory() {
-        let repo = unique_temp_repo("discard_directory");
+        let (_, repo) = init_test_repo("discard_directory").await;
         let target = repo.join("new.c");
         std::fs::create_dir(&target).unwrap();
         std::fs::write(target.join("unsaved.c"), "only copy").unwrap();
@@ -3436,6 +3498,58 @@ mod tests {
             .unwrap();
         }
         assert!(!repo.join("file.c").exists());
+        std::fs::remove_dir_all(repo).unwrap();
+    }
+
+    #[tokio::test]
+    async fn audit_changed_git_selection_aborts_before_mutation() {
+        let (git, repo) = init_test_repo("stale-selection").await;
+        let cancel = CancelToken::new();
+        std::fs::write(repo.join("keep.c"), "first").unwrap();
+        std::fs::write(repo.join("staged.c"), "staged").unwrap();
+        audit_git(&git, &repo, &["add", "staged.c"]).await;
+        std::fs::write(repo.join("staged.c"), "later").unwrap();
+        let result = git_discard_paths(
+            repo.clone(),
+            vec![("keep.c".into(), true), ("staged.c".into(), true)],
+            None,
+            cancel.clone(),
+        )
+        .await;
+        assert!(matches!(result, Err(PinaraError::GitFailed(_))));
+        assert_eq!(std::fs::read(repo.join("keep.c")).unwrap(), b"first");
+        assert_eq!(std::fs::read(repo.join("staged.c")).unwrap(), b"later");
+        audit_git(&git, &repo, &["commit", "-m", "base"]).await;
+        audit_git(&git, &repo, &["stash", "push", "-m", "first"]).await;
+        let selected = stash_ids(&git, &repo, &cancel).await.unwrap();
+        std::fs::write(repo.join("staged.c"), "newer").unwrap();
+        audit_git(&git, &repo, &["stash", "push", "-m", "second"]).await;
+        let current = stash_ids(&git, &repo, &cancel).await.unwrap();
+        assert_eq!(current.len(), 2);
+        assert!(
+            git_stash_drop(repo.clone(), 0, selected[0].clone(), None, cancel.clone())
+                .await
+                .is_err()
+        );
+        assert!(
+            git_stash_apply(
+                repo.clone(),
+                0,
+                selected[0].clone(),
+                true,
+                None,
+                cancel.clone()
+            )
+            .await
+            .is_err()
+        );
+        assert!(
+            git_stash_clear(repo.clone(), selected, None, cancel.clone())
+                .await
+                .is_err()
+        );
+        assert_eq!(stash_ids(&git, &repo, &cancel).await.unwrap(), current);
+        assert_eq!(std::fs::read(repo.join("staged.c")).unwrap(), b"staged");
         std::fs::remove_dir_all(repo).unwrap();
     }
 
@@ -3627,9 +3741,16 @@ mod tests {
             .await
             .unwrap();
         assert!(!stash_files.is_empty());
-        git_stash_apply(repo.clone(), 0, true, None, cancel.clone())
-            .await
-            .unwrap();
+        git_stash_apply(
+            repo.clone(),
+            0,
+            snap_stashed.stashes[0].oid.clone(),
+            true,
+            None,
+            cancel.clone(),
+        )
+        .await
+        .unwrap();
 
         let _ = std::fs::remove_dir_all(&repo);
     }

@@ -133,13 +133,22 @@ pub fn resume_process_threads(pid: u32) -> io::Result<usize> {
 
 /// Atomically replaces `dest` with `src` on Windows using `MoveFileExW`.
 pub fn replace_file_atomic(src: &Path, dest: &Path) -> io::Result<()> {
+    move_file_atomic(src, dest, true)
+}
+
+pub fn move_file_atomic(src: &Path, dest: &Path, replace: bool) -> io::Result<()> {
     let src_wide = to_wide_null(src.as_os_str());
     let dest_wide = to_wide_null(dest.as_os_str());
     let ok = unsafe {
         MoveFileExW(
             src_wide.as_ptr(),
             dest_wide.as_ptr(),
-            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+            MOVEFILE_WRITE_THROUGH
+                | if replace {
+                    MOVEFILE_REPLACE_EXISTING
+                } else {
+                    0
+                },
         )
     };
     if ok == 0 {

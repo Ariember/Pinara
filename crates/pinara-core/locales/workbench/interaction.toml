@@ -355,11 +355,11 @@ zh = "[文件] 混合换行另存为需显式选择规范化方式"
 en = "[File] Explicit line-ending normalization is required to Save As a file with mixed line endings"
 
 [status_save_as_conflict_external]
-zh = "保存冲突：目标文件已被外部修改 ({path})"
-en = "Save conflict: target file was modified externally ({path})"
+zh = "保存冲突：目标文件已被外部修改 ({path})，请重新选择保存位置"
+en = "Save conflict: target file was modified externally ({path}). Choose a destination again."
 
 [log_save_as_conflict_external]
-zh = "[冲突] 另存为同路径检测到外部修改: {path}"
+zh = "[冲突] 另存为目标检测到外部修改: {path}"
 en = "[Conflict] External modification detected on Save As target: {path}"
 
 [log_save_as_failed]

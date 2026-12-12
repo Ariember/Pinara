@@ -95,9 +95,15 @@ jobs:
             if ((Get-FileHash -LiteralPath (Join-Path $root $path)).Hash -ne $hash) { throw "Mismatch: $path" }
           }
           Set-Content "$root/keep.txt" 'keep'
+          $installed = (Get-Content "$root/VERSION.json" -Raw | ConvertFrom-Json).source_commit
+          $extra = "pinara-$('a' * 40).zip"
+          if ($extra -eq "pinara-$installed.zip") { throw 'Test archive collides with package' }
+          Set-Content "$root/source/$extra" 'keep'
           $remove = Start-Process "$root/Uninstall-Pinara.exe" -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
           if ($remove.ExitCode -or (Test-Path $shortcut) -or (Test-Path $key) -or
-              (Get-ChildItem $root -Force).Name -join ',' -ne 'keep.txt') { throw 'Uninstall failed' }
+              ((Get-ChildItem $root -Force).Name | Sort-Object) -join ',' -ne 'keep.txt,source' -or
+              (Get-ChildItem "$root/source" -Force).Name -join ',' -ne $extra -or
+              (Get-Content "$root/source/$extra") -ne 'keep') { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pinara-windows-x64

@@ -84,7 +84,10 @@ use pinara_engine::{
         preview_minimal_presets, resolve_presets_and_build_dir_for_toolchain,
         suggest_minimal_preset_spec, write_minimal_presets_atomic,
     },
-    document_io::{load_document, resolve_save_target, save_document_atomic},
+    document_io::{
+        SaveCondition, load_document, resolve_save_target, save_document_atomic,
+        save_document_checked,
+    },
     format::{
         DEFAULT_MANUAL_FORMAT_TIMEOUT, DEFAULT_SAVE_FORMAT_TIMEOUT, format_document_text,
         format_selection_text, probe_all_formatters_async,
@@ -1821,6 +1824,11 @@ impl PinaraWorkbench {
         target_encoding: TextEncoding,
         cx: &mut Context<Self>,
     ) {
+        if self.tabs.get(&doc_id).is_some_and(|tab| tab.is_saving) {
+            self.report_warning(pinara_core::tr!("workbench.panes.wait_for_save").into());
+            cx.notify();
+            return;
+        }
         let Some((snapshot, current_encoding)) = self
             .tabs
             .get(&doc_id)
@@ -1871,6 +1879,7 @@ impl PinaraWorkbench {
             tab.meta.encoding = target_encoding;
             tab.meta.lsp_binding.utf8_compatible = target_encoding.is_utf8();
             tab.meta.mark_edited();
+            self.pending_window_close_after_saves = false;
             let dirty = tab.meta.is_dirty();
             let is_untitled = tab.meta.is_untitled;
             let path_display = tab.meta.path.display().to_string();
@@ -2072,24 +2081,11 @@ impl PinaraWorkbench {
                     Ok(loaded) => {
                         let clear_banner = activate_on_reload
                             || reload_target.is_none()
-                            || match (&this.document_banner, reload_target) {
-                                (
-                                    Some(
-                                        DocumentBanner::ExternalModified { doc_id: cur, .. }
-                                        | DocumentBanner::ExternalConflict { doc_id: cur, .. }
-                                        | DocumentBanner::ExternalDeleted { doc_id: cur, .. }
-                                        | DocumentBanner::DirtyReopenEncoding { doc_id: cur, .. }
-                                        | DocumentBanner::LossyEncoding { doc_id: cur, .. }
-                                        | DocumentBanner::MixedLineEnding { doc_id: cur, .. },
-                                    ),
-                                    Some(target_id),
-                                ) => *cur == target_id,
-                                (Some(DocumentBanner::DecodeFailed { path: bp, .. }), _) => {
-                                    FilePathKey::from_path(bp)
-                                        == FilePathKey::from_path(&original_path)
-                                }
-                                _ => false,
-                            };
+                            || reload_target.is_some_and(|id| {
+                                this.document_banner
+                                    .as_ref()
+                                    .is_some_and(|banner| banner.belongs_to(id, &original_path))
+                            });
                         if clear_banner {
                             this.document_banner = None;
                         }
@@ -2205,6 +2201,7 @@ impl PinaraWorkbench {
                             pending_reload: None,
                             gutter_preview_enabled: false,
                             suppress_next_change: false,
+                            normalizing_for_save: false,
                             _subscription: subscription,
                             _edits_subscription: edits_subscription,
                         };
@@ -2362,12 +2359,12 @@ impl PinaraWorkbench {
                     return;
                 }
                 let next_version = tab.meta.version.saturating_add(1);
-                let snapshot = tab.editor.snapshot_text(cx);
-                this.lsp_state.service.apply_byte_edits(
+                let snapshot = tab.editor.entity().read(cx).text().clone();
+                this.lsp_state.service.apply_edits_with_snapshot(
                     assigned_id,
                     next_version,
                     byte_edits,
-                    Some(snapshot),
+                    move || snapshot.to_string(),
                 );
             },
         );
@@ -2379,6 +2376,9 @@ impl PinaraWorkbench {
                             return;
                         }
                         tab.meta.mark_edited();
+                        if !std::mem::take(&mut tab.normalizing_for_save) {
+                            this.pending_window_close_after_saves = false;
+                        }
                         this.tab_strip.set_dirty(assigned_id, tab.meta.is_dirty());
                         if !tab.meta.is_untitled {
                             let edited_path = tab.meta.path.clone();
@@ -2443,6 +2443,7 @@ impl PinaraWorkbench {
             pending_reload: None,
             gutter_preview_enabled: false,
             suppress_next_change: false,
+            normalizing_for_save: false,
             _subscription: subscription,
             _edits_subscription: edits_subscription,
         };
@@ -2583,7 +2584,7 @@ impl PinaraWorkbench {
     }
 
     fn normalized_save_snapshot(
-        tab: &OpenTab,
+        tab: &mut OpenTab,
         config: &AppSettings,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -2600,6 +2601,7 @@ impl PinaraWorkbench {
         if normalized == text {
             return (text, tab.meta.version);
         }
+        tab.normalizing_for_save = true;
         tab.editor
             .apply_formatted_text(normalized.clone(), window, cx);
         // replace_all queues one InputEvent::Change, advancing the saved buffer's version.
@@ -2747,7 +2749,11 @@ impl PinaraWorkbench {
                                 save_res.disk_metadata,
                             );
                             this.tab_strip.set_dirty(saved_doc_id, tab.meta.is_dirty());
-                            this.document_banner = None;
+                            if this.document_banner.as_ref().is_some_and(|banner| {
+                                banner.belongs_to(saved_doc_id, &tab.meta.path)
+                            }) {
+                                this.document_banner = None;
+                            }
                             let is_composing_now = tab.editor.is_composing(cx);
                             this.lsp_state.service.save_document(
                                 saved_doc_id,
@@ -2950,6 +2956,17 @@ impl PinaraWorkbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> SaveStart {
+        self.save_document_as_checked(doc_id, options, None, window, cx)
+    }
+
+    fn save_document_as_checked(
+        &mut self,
+        doc_id: DocumentId,
+        options: SaveAsOptions,
+        retry: Option<SaveCondition>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> SaveStart {
         if !self.save_as_target_available(doc_id, &options.target_path)
             || !self.tabs.contains_key(&doc_id)
             || self.tabs[&doc_id].is_saving
@@ -2962,19 +2979,31 @@ impl PinaraWorkbench {
         tab.is_saving = true;
         tab.pending_reload = None;
         let path = options.target_path.clone();
+        let original = (!tab.meta.is_untitled)
+            .then(|| (tab.meta.path_key.clone(), tab.meta.disk_fingerprint.clone()));
         let pending = self.pending_opens.clone();
         let resolve = self.runtime.handle().spawn(async move {
             let target = resolve_save_target(&path).await?;
             let key = FilePathKey::from_path(&target);
+            let condition = match retry {
+                Some(_) if key != FilePathKey::from_path(&path) => {
+                    return Err(PinaraError::ExternalFileModified { path });
+                }
+                Some(previous) => previous,
+                None => match original {
+                    Some((source, fp)) if source == key => SaveCondition::Unchanged(fp),
+                    _ => SaveCondition::capture(&target).await?,
+                },
+            };
             for (raw, path) in pending {
                 if FilePathKey::from_path(
                     &pinara_engine::workspace::normalize_existing_path(&path).await,
                 ) == key
                 {
-                    return Ok::<_, PinaraError>((target, Some(raw)));
+                    return Ok::<_, PinaraError>((target, condition, Some(raw)));
                 }
             }
-            Ok((target, None))
+            Ok((target, condition, None))
         });
         let io_id = self.alloc_io_task_id();
         let task = cx.spawn_in(window, async move |this, window| {
@@ -2986,7 +3015,7 @@ impl PinaraWorkbench {
                 };
                 tab.is_saving = false;
                 match resolved {
-                    Ok(Ok((target, pending))) => {
+                    Ok(Ok((target, condition, pending))) => {
                         if tab.editor.is_composing(cx) {
                             this.report_warning(
                                 pinara_core::tr!(
@@ -3006,6 +3035,7 @@ impl PinaraWorkbench {
                                     target_path: target,
                                     ..options
                                 },
+                                condition,
                                 window,
                                 cx,
                             );
@@ -3050,6 +3080,7 @@ impl PinaraWorkbench {
         &mut self,
         doc_id: DocumentId,
         options: SaveAsOptions,
+        condition: SaveCondition,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -3068,8 +3099,6 @@ impl PinaraWorkbench {
         let was_untitled = tab.meta.is_untitled;
         let encoding = target_encoding.unwrap_or(tab.meta.encoding);
         let line_ending = target_line_ending.unwrap_or(tab.meta.line_ending);
-        let expected_fp = (!was_untitled && target_key == tab.meta.path_key)
-            .then(|| tab.meta.disk_fingerprint.clone());
         tab.is_saving = true;
         tab.pending_reload = None;
 
@@ -3098,9 +3127,9 @@ impl PinaraWorkbench {
         let (tx, rx) = tokio::sync::oneshot::channel();
         let req_target = target_path.clone();
         handle.spawn(async move {
-            let res = save_document_atomic(
+            let res = save_document_checked(
                 &req_target,
-                expected_fp.as_ref(),
+                condition.clone(),
                 &snapshot,
                 encoding,
                 line_ending,
@@ -3116,7 +3145,14 @@ impl PinaraWorkbench {
                     res.as_ref().ok().map(|r| r.fingerprint.clone()),
                 );
             }
-            let _ = tx.send((doc_id, save_version, req_target, encoding, line_ending, res));
+            let _ = tx.send((
+                doc_id,
+                save_version,
+                (req_target, condition),
+                encoding,
+                line_ending,
+                res,
+            ));
         });
 
         let io_id = self.alloc_io_task_id();
@@ -3188,7 +3224,11 @@ impl PinaraWorkbench {
                             }
                             this.tab_strip.set_dirty(saved_doc_id, tab.meta.is_dirty());
                             tab.editor.set_language_from_path(Some(&new_path), cx);
-                            this.document_banner = None;
+                            if this.document_banner.as_ref().is_some_and(|banner| {
+                                banner.belongs_to(saved_doc_id, &tab.meta.path)
+                            }) {
+                                this.document_banner = None;
+                            }
                             let latest_text = tab.editor.snapshot_text(cx);
                             let is_composing_now = tab.editor.is_composing(cx);
                             this.lsp_state.service.update_document_identity(
@@ -3326,27 +3366,29 @@ impl PinaraWorkbench {
                         }
                         Err(PinaraError::ExternalFileModified { path }) => {
                             save_failed = true;
-                            this.document_banner = Some(
-                                if tab.meta.external_change_kind
-                                    == ExternalChangeKind::DeletedOrRenamed
-                                {
-                                    DocumentBanner::ExternalDeleted {
-                                        doc_id: saved_doc_id,
-                                        path: path.clone(),
-                                    }
-                                } else {
-                                    tab.meta.mark_external_change(ExternalChangeKind::Modified);
-                                    DocumentBanner::ExternalConflict {
-                                        doc_id: saved_doc_id,
-                                        path: path.clone(),
-                                        close_after_save,
-                                    }
-                                },
-                            );
-                            this.status_notice = pinara_core::tr!(
+                            if !tab.meta.is_untitled && tab.meta.path_key == target_key {
+                                this.document_banner = Some(
+                                    if tab.meta.external_change_kind
+                                        == ExternalChangeKind::DeletedOrRenamed
+                                    {
+                                        DocumentBanner::ExternalDeleted {
+                                            doc_id: saved_doc_id,
+                                            path: path.clone(),
+                                        }
+                                    } else {
+                                        tab.meta.mark_external_change(ExternalChangeKind::Modified);
+                                        DocumentBanner::ExternalConflict {
+                                            doc_id: saved_doc_id,
+                                            path: path.clone(),
+                                            close_after_save,
+                                        }
+                                    },
+                                );
+                            }
+                            this.report_warning(pinara_core::tr!(
                                 "workbench.interaction.status_save_as_conflict_external",
                                 path = path.display()
-                            );
+                            ));
                             log_msg = Some(pinara_core::tr!(
                                 "workbench.interaction.log_save_as_conflict_external",
                                 path = path.display()
@@ -3728,6 +3770,11 @@ impl PinaraWorkbench {
         ending: LineEnding,
         cx: &mut Context<Self>,
     ) {
+        if self.tabs.get(&doc_id).is_some_and(|tab| tab.is_saving) {
+            self.report_warning(pinara_core::tr!("workbench.panes.wait_for_save").into());
+            cx.notify();
+            return;
+        }
         if let Some(tab) = self.tabs.get_mut(&doc_id)
             && tab.meta.line_ending != ending
             && !tab.is_readonly()
@@ -3735,6 +3782,7 @@ impl PinaraWorkbench {
         {
             tab.meta.line_ending = ending;
             tab.meta.mark_edited();
+            self.pending_window_close_after_saves = false;
             self.tab_strip.set_dirty(doc_id, tab.meta.is_dirty());
             self.promote_pane_preview(doc_id);
             self.report_success(pinara_core::tr!(
@@ -3884,7 +3932,7 @@ impl PinaraWorkbench {
                     return;
                 };
 
-                let (is_saving, is_dirty, same_fp, encoding, buffer_text) = {
+                let (is_saving, is_dirty, same_fp, encoding) = {
                     let Some(tab) = self.tabs.get_mut(&doc_id) else {
                         return;
                     };
@@ -3895,7 +3943,6 @@ impl PinaraWorkbench {
                         tab.meta.is_dirty() || tab.editor.is_composing(cx),
                         tab.meta.disk_fingerprint == disk_fingerprint,
                         tab.meta.encoding,
-                        tab.editor.snapshot_text(cx),
                     )
                 };
 
@@ -3940,6 +3987,7 @@ impl PinaraWorkbench {
                             diff_headline: None,
                         });
                         // Compute concise diff headline asynchronously without blocking UI
+                        let buffer_text = self.tabs[&doc_id].editor.snapshot_text(cx);
                         let handle = self.runtime.handle();
                         let diff_path = path.clone();
                         let (tx, rx) = tokio::sync::oneshot::channel();
@@ -11692,8 +11740,8 @@ impl PinaraWorkbench {
                             .label(pinara_core::tr!("workbench.window.btn_convert_utf8_save"))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.document_banner = None;
-                                if let Some(tp) = target_for_save.clone() {
-                                    this.save_document_as(
+                                if let Some((tp, condition)) = target_for_save.clone() {
+                                    this.save_document_as_checked(
                                         doc_id,
                                         SaveAsOptions {
                                             target_path: tp,
@@ -11701,6 +11749,7 @@ impl PinaraWorkbench {
                                             line_ending: None,
                                             close_after_save,
                                         },
+                                        Some(condition),
                                         window,
                                         cx,
                                     );
@@ -11767,8 +11816,8 @@ impl PinaraWorkbench {
                             .label(pinara_core::tr!("workbench.window.btn_normalize_crlf_save"))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.document_banner = None;
-                                if let Some(tp) = tp_crlf.clone() {
-                                    this.save_document_as(
+                                if let Some((tp, condition)) = tp_crlf.clone() {
+                                    this.save_document_as_checked(
                                         doc_id,
                                         SaveAsOptions {
                                             target_path: tp,
@@ -11776,6 +11825,7 @@ impl PinaraWorkbench {
                                             line_ending: Some(LineEnding::CrLf),
                                             close_after_save,
                                         },
+                                        Some(condition),
                                         window,
                                         cx,
                                     );
@@ -11792,8 +11842,8 @@ impl PinaraWorkbench {
                             .label(pinara_core::tr!("workbench.window.btn_normalize_lf_save"))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.document_banner = None;
-                                if let Some(tp) = tp_lf.clone() {
-                                    this.save_document_as(
+                                if let Some((tp, condition)) = tp_lf.clone() {
+                                    this.save_document_as_checked(
                                         doc_id,
                                         SaveAsOptions {
                                             target_path: tp,
@@ -11801,6 +11851,7 @@ impl PinaraWorkbench {
                                             line_ending: Some(LineEnding::Lf),
                                             close_after_save,
                                         },
+                                        Some(condition),
                                         window,
                                         cx,
                                     );
@@ -12082,7 +12133,7 @@ impl PinaraWorkbench {
                     .label(pinara_core::tr!("workbench.window.menu_close_tab"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.document_banner = None;
-                        this.force_close_tab(doc_id, window, cx);
+                        this.request_close_tab(doc_id, window, cx);
                     })),
             )
             .child(
@@ -16539,6 +16590,55 @@ mod tests {
             assert_eq!(meta.line_ending, LineEnding::Mixed);
             meta.id
         });
+        let raced = mixed_file.with_file_name("raced.c");
+        for seed in [None, Some("first")] {
+            if let Some(text) = seed {
+                std::fs::write(&raced, text).unwrap();
+            }
+            VisualTestContext::update(vcx, |window, cx| {
+                workbench.update(cx, |wb, cx| {
+                    wb.save_document_as(
+                        mixed_doc_id,
+                        SaveAsOptions {
+                            target_path: raced.clone(),
+                            encoding: None,
+                            line_ending: None,
+                            close_after_save: false,
+                        },
+                        window,
+                        cx,
+                    );
+                });
+            });
+            pump_until(vcx, 200, |cx| {
+                workbench.read_with(cx, |wb, _| {
+                    matches!(
+                        wb.document_banner(),
+                        Some(DocumentBanner::MixedLineEnding {
+                            target_path: Some(_),
+                            ..
+                        })
+                    )
+                })
+            });
+            std::fs::write(&raced, "external").unwrap();
+            VisualTestContext::update(vcx, |window, cx| {
+                window.draw(cx).clear(cx);
+                window.click("mixed-lf-save", cx);
+            });
+            pump_until(vcx, 200, |cx| {
+                workbench.read_with(cx, |wb, _| {
+                    !wb.tabs[&mixed_doc_id].is_saving && wb.document_banner().is_none()
+                })
+            });
+            assert_eq!(std::fs::read(&raced).unwrap(), b"external");
+            workbench.read_with(vcx, |wb, _| {
+                let meta = &wb.tabs[&mixed_doc_id].meta;
+                assert_eq!(meta.path_key, FilePathKey::from_path(&mixed_file));
+                assert!(!meta.external_change_detected);
+            });
+        }
+
         VisualTestContext::update(vcx, |window, cx| {
             workbench.update(cx, |wb, cx| {
                 wb.save_document(mixed_doc_id, false, window, cx)
@@ -16841,6 +16941,22 @@ mod tests {
             );
         });
 
+        VisualTestContext::update(vcx, |window, cx| window.click("ext-del-close", cx));
+        assert!(workbench.read_with(vcx, |wb, _| wb.has_pending_close()));
+        VisualTestContext::update(vcx, |window, cx| {
+            window.draw(cx).clear(cx);
+            window.click("confirm-cancel-close", cx);
+        });
+        workbench.read_with(vcx, |wb, cx| {
+            assert!(!wb.has_pending_close());
+            assert!(wb.tabs[&doc_id].meta.is_dirty());
+            assert!(
+                wb.tabs[&doc_id]
+                    .editor
+                    .snapshot_text(cx)
+                    .contains("local unsaved edit")
+            );
+        });
         VisualTestContext::update(vcx, |window, cx| {
             workbench.update(cx, |wb, cx| {
                 wb.save_document_force_overwrite(doc_id, false, window, cx);
@@ -16932,7 +17048,22 @@ mod tests {
         VisualTestContext::update(vcx, |window, cx| {
             wb.update(cx, |wb, cx| {
                 wb.pending_opens.clear();
+                let before = (wb.tabs[&id].meta.encoding, wb.tabs[&id].meta.line_ending);
                 wb.save_document_as(id, options(saved.clone(), false), window, cx);
+                wb.set_tab_line_ending(
+                    id,
+                    if before.1 == LineEnding::Lf {
+                        LineEnding::CrLf
+                    } else {
+                        LineEnding::Lf
+                    },
+                    cx,
+                );
+                wb.convert_tab_encoding(id, TextEncoding::Gbk, cx);
+                assert_eq!(
+                    (wb.tabs[&id].meta.encoding, wb.tabs[&id].meta.line_ending),
+                    before
+                );
             });
         });
         pump_until(vcx, 200, |cx| {
@@ -16948,6 +17079,96 @@ mod tests {
             std::fs::read_to_string(saved).unwrap().trim_end(),
             "unsaved"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[gpui_kit::test]
+    fn audit_save_resuming_edits_cancels_exit_and_preserves_other_warnings(
+        cx: &mut TestAppContext,
+    ) {
+        cx.background_executor.allow_parking();
+        let (dir, path) = unique_test_c_file("resume-exit");
+        let mixed = dir.join("mixed.c");
+        std::fs::write(&mixed, "a\r\nb\n").unwrap();
+        let (wb, vcx) = cx.add_window_view(|window, cx| {
+            gpui_kit::init(cx);
+            PinaraWorkbench::new_with_config(
+                EngineRuntime::new().unwrap(),
+                Some(dir.clone()),
+                Some(path.clone()),
+                WorkbenchConfig {
+                    auto_probe_tools_on_startup: false,
+                    ..test_config(&dir)
+                },
+                window,
+                cx,
+            )
+        });
+        pump_until(vcx, 200, |cx| {
+            wb.read_with(cx, |wb, _| wb.open_tab_count() == 1)
+        });
+        let id = wb.read_with(vcx, |wb, _| wb.document_meta().unwrap().id);
+        for mode in [AutoSaveMode::Off, AutoSaveMode::AfterDelay] {
+            VisualTestContext::update(vcx, |window, cx| {
+                wb.update(cx, |wb, cx| {
+                    wb.settings_ui.config.auto_save = mode;
+                    wb.tabs[&id].editor.entity().update(cx, |state, cx| {
+                        state.replace_text_in_range(None, "before", window, cx)
+                    });
+                })
+            });
+            assert!(!vcx.simulate_close());
+            VisualTestContext::update(vcx, |window, cx| {
+                wb.update(cx, |wb, cx| {
+                    wb.confirm_save_and_close_pending(window, cx);
+                    assert!(wb.pending_window_close_after_saves);
+                    wb.tabs[&id].editor.entity().update(cx, |state, cx| {
+                        state.replace_text_in_range(None, "resumed", window, cx)
+                    });
+                })
+            });
+            pump_until(vcx, 200, |cx| {
+                wb.read_with(cx, |wb, _| !wb.tabs[&id].is_saving)
+            });
+            wb.read_with(vcx, |wb, _| {
+                assert!(!wb.pending_window_close_after_saves);
+                assert!(wb.tabs[&id].meta.is_dirty());
+            });
+            if mode == AutoSaveMode::Off {
+                VisualTestContext::update(vcx, |window, cx| {
+                    wb.update(cx, |wb, cx| wb.save_current(window, cx))
+                });
+            } else {
+                vcx.executor().advance_clock(Duration::from_secs(2));
+            }
+            pump_until(vcx, 200, |cx| {
+                wb.read_with(cx, |wb, _| !wb.tabs[&id].meta.is_dirty())
+            });
+            assert!(std::fs::read_to_string(&path).unwrap().contains("resumed"));
+        }
+        VisualTestContext::update(vcx, |window, cx| {
+            wb.update(cx, |wb, cx| {
+                wb.settings_ui.config.auto_save = AutoSaveMode::Off;
+                wb.open_path(mixed.clone(), window, cx);
+            })
+        });
+        pump_until(vcx, 200, |cx| {
+            wb.read_with(cx, |wb, _| wb.open_tab_count() == 2)
+        });
+        let other = wb.read_with(vcx, |wb, _| wb.document_meta().unwrap().id);
+        for order in [[other, id], [id, other]] {
+            for doc in order {
+                VisualTestContext::update(vcx, |window, cx| {
+                    wb.update(cx, |wb, cx| {
+                        wb.save_document(doc, false, window, cx);
+                    })
+                });
+                pump_until(vcx, 200, |cx| {
+                    wb.read_with(cx, |wb, _| !wb.tabs[&doc].is_saving)
+                });
+            }
+            assert!(wb.read_with(vcx, |wb,_| matches!(wb.document_banner(),Some(DocumentBanner::MixedLineEnding{doc_id,..}) if *doc_id == other)));
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
