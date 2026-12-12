@@ -1,8 +1,50 @@
 use pinara_core::{
-    ShellChoice, TerminalKey, TerminalKeyMods, TerminalModes, build_windows_shells, command_words,
-    encode_terminal_key, encode_terminal_paste, ordered_shell_menu_choices, program_display_name,
-    quote_shell_word, resolve_default_shell, shell_commands_equal,
+    ShellChoice, TerminalKey, TerminalKeyMods, TerminalModes, TerminalScreen, TerminalSize,
+    build_windows_shells, command_words, encode_terminal_key, encode_terminal_paste,
+    ordered_shell_menu_choices, program_display_name, quote_shell_word, resolve_default_shell,
+    shell_commands_equal,
 };
+
+#[test]
+fn interrupt_clears_only_the_unwritten_tail_of_a_progress_line() {
+    for prompt_already_visible in [false, true] {
+        let mut screen = TerminalScreen::new(TerminalSize::new(80, 8), 16);
+        screen.process_bytes(b"Compiling\r\n[==========================>] 644/661\r");
+        let prompt = "PS E:\\工程> ";
+        if prompt_already_visible {
+            screen.process_bytes(prompt.as_bytes());
+        }
+        screen.note_input(true);
+        assert!(screen.line(1).unwrap().plain_text().ends_with("644/661"));
+        if !prompt_already_visible {
+            screen.process_bytes(prompt.as_bytes());
+        }
+        for byte in b"\x1b[?25l\x1b[91m^C\x1b[m\r\n\x1b[?25h" {
+            screen.process_bytes(&[*byte]);
+        }
+        screen.process_bytes(prompt.as_bytes());
+        assert_eq!(screen.line(0).unwrap().plain_text(), "Compiling");
+        assert_eq!(screen.line(1).unwrap().plain_text(), format!("{prompt}^C"));
+        assert_eq!(screen.line(2).unwrap().plain_text(), prompt.trim_end());
+        assert_eq!(screen.cursor().row, 2);
+    }
+}
+
+#[test]
+fn ordinary_overwrites_and_full_screen_output_keep_vt_semantics() {
+    for (before, interrupt, after, expected) in [
+        ("abcdef\r", false, "XY", "XYcdef"),
+        ("abcdef\r", true, "\nXY", "abcdef"),
+        ("abcdef\r", true, "\x1b[2CXY", "abXYef"),
+        ("\x1b[?1049habcdef\r", true, "XY", "XYcdef"),
+    ] {
+        let mut screen = TerminalScreen::new(TerminalSize::new(80, 8), 16);
+        screen.process_bytes(before.as_bytes());
+        screen.note_input(interrupt);
+        screen.process_bytes(after.as_bytes());
+        assert_eq!(screen.line(0).unwrap().plain_text(), expected);
+    }
+}
 
 #[test]
 fn launch_command_arguments_preserve_configuration_semantics() {

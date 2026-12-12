@@ -893,8 +893,13 @@ impl PinaraWorkbench {
         if let Some(tab) = self.terminal_panel.active_tab_mut() {
             tab.scroll_offset = 0;
             tab.selection = None;
-            if !bytes.is_empty() && !tab.session.as_ref().is_some_and(|s| s.write(bytes)) {
-                self.status_notice = tr!("panels.terminal.input_not_sent").to_string();
+            if !bytes.is_empty() {
+                let interrupt = bytes == [0x03];
+                if tab.session.as_ref().is_some_and(|s| s.write(bytes)) {
+                    tab.screen.note_input(interrupt);
+                } else {
+                    self.status_notice = tr!("panels.terminal.input_not_sent").to_string();
+                }
             }
             cx.notify();
         }

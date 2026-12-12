@@ -493,6 +493,8 @@ pub struct TerminalScreen {
     scroll_top: usize,
     scroll_bottom: usize,
     pending_wrap: bool,
+    rewriting_line: bool,
+    interrupt_pending: bool,
     saved_cursor: Option<SavedCursor>,
     saved_primary: Option<SavedPrimaryScreen>,
     title: Option<String>,
@@ -527,6 +529,8 @@ impl TerminalScreen {
             scroll_top: 0,
             scroll_bottom: rows.saturating_sub(1),
             pending_wrap: false,
+            rewriting_line: false,
+            interrupt_pending: false,
             saved_cursor: None,
             saved_primary: None,
             title: None,
@@ -628,6 +632,7 @@ impl TerminalScreen {
 
     /// Clears scrollback and visible screen, resetting cursor to top-left.
     pub fn clear_all(&mut self) {
+        self.cancel_line_rewrite();
         self.scrollback.clear();
         for row in &mut self.grid {
             row.clear(CellStyle::default());
@@ -645,6 +650,7 @@ impl TerminalScreen {
             return;
         }
 
+        self.cancel_line_rewrite();
         if new_cols != self.cols && !self.modes.alt_screen {
             self.reflow(new_cols, new_rows);
             self.cols = new_cols;
@@ -705,6 +711,17 @@ impl TerminalScreen {
         self.cursor.row = self.cursor.row.min(new_rows.saturating_sub(1));
         self.cursor.col = self.cursor.col.min(new_cols.saturating_sub(1));
         self.pending_wrap = false;
+    }
+
+    /// Called only after the PTY accepted user input. Never erase on keydown:
+    /// a task may ignore Ctrl+C or finish its output with a newline.
+    pub fn note_input(&mut self, interrupt: bool) {
+        self.interrupt_pending = interrupt && !self.modes.alt_screen;
+    }
+
+    fn cancel_line_rewrite(&mut self) {
+        self.rewriting_line = false;
+        self.interrupt_pending = false;
     }
 
     /// Feeds raw PTY output bytes into the VT100/UTF-8 state machine.
@@ -1217,11 +1234,13 @@ impl TerminalScreen {
         match byte {
             0x08 => {
                 // Backspace (BS)
+                self.cancel_line_rewrite();
                 self.pending_wrap = false;
                 self.cursor.col = self.cursor.col.saturating_sub(1);
             }
             0x09 => {
                 // Tab (HT) — advance to next 8-column stop
+                self.cancel_line_rewrite();
                 self.pending_wrap = false;
                 let next = ((self.cursor.col / 8) + 1) * 8;
                 self.cursor.col = next.min(self.cols.saturating_sub(1));
@@ -1232,6 +1251,7 @@ impl TerminalScreen {
             }
             0x0d => {
                 // Carriage return (CR)
+                self.rewriting_line = !self.modes.alt_screen;
                 self.cursor.col = 0;
                 self.pending_wrap = false;
             }
@@ -1281,6 +1301,16 @@ impl TerminalScreen {
 
         let row_idx = self.cursor.row.min(self.rows.saturating_sub(1));
         let col_idx = self.cursor.col.min(self.cols.saturating_sub(1));
+        // ConPTY can overwrite a progress line with a shorter prompt or ^C
+        // without sending EL. Preserve the prefix already written since CR.
+        if self.interrupt_pending {
+            if self.rewriting_line {
+                let row = &mut self.grid[row_idx];
+                row.cells[col_idx..].fill(TerminalCell::default());
+                row.wrapped = false;
+            }
+            self.cancel_line_rewrite();
+        }
         self.clear_wide_overlap(row_idx, col_idx);
         if width == 2 && col_idx + 1 < self.cols {
             self.clear_wide_overlap(row_idx, col_idx + 1);
@@ -1323,6 +1353,7 @@ impl TerminalScreen {
     }
 
     fn line_feed(&mut self) {
+        self.cancel_line_rewrite();
         self.pending_wrap = false;
         if self.cursor.row == self.scroll_bottom {
             self.scroll_up(1);
@@ -1332,6 +1363,7 @@ impl TerminalScreen {
     }
 
     fn reverse_index(&mut self) {
+        self.cancel_line_rewrite();
         self.pending_wrap = false;
         if self.cursor.row == self.scroll_top {
             self.scroll_down(1);
@@ -1394,6 +1426,7 @@ impl TerminalScreen {
     }
 
     fn restore_cursor(&mut self) {
+        self.cancel_line_rewrite();
         if let Some(saved) = self.saved_cursor.clone() {
             self.cursor = TerminalCursor {
                 row: saved.cursor.row.min(self.rows.saturating_sub(1)),
@@ -1405,6 +1438,7 @@ impl TerminalScreen {
     }
 
     fn enter_alt_screen(&mut self) {
+        self.cancel_line_rewrite();
         if self.modes.alt_screen {
             return;
         }
@@ -1446,6 +1480,7 @@ impl TerminalScreen {
     }
 
     fn reset(&mut self) {
+        self.cancel_line_rewrite();
         self.leave_alt_screen();
         for row in &mut self.grid {
             row.clear(CellStyle::default());
@@ -1461,6 +1496,7 @@ impl TerminalScreen {
     }
 
     fn soft_reset(&mut self) {
+        self.cancel_line_rewrite();
         let alt_screen = self.modes.alt_screen;
         self.modes = TerminalModes {
             alt_screen,
@@ -1609,6 +1645,9 @@ impl TerminalScreen {
         let p1 = params.get(1).copied().unwrap_or(0);
         let n = p0.max(1);
 
+        // Cursor movement and explicit grid edits end a sequential CR rewrite.
+        // SGR and private modes (e.g. cursor visibility) were handled above.
+        self.cancel_line_rewrite();
         match final_byte {
             b'A' => {
                 // CUU: Cursor Up
