@@ -481,3 +481,55 @@ en = "Showing first {shown} of {total} items"
 [breadcrumb_parent_dir]
 zh = "返回上级目录"
 en = "Parent Folder"
+
+[ssh_title]
+zh = "SSH 远程开发"
+en = "Remote Development (SSH)"
+
+[ssh_address]
+zh = "主机别名或 user@host:端口"
+en = "Host alias or user@host:port"
+
+[ssh_path]
+zh = "远程目录（默认 ~）"
+en = "Remote folder (default ~)"
+
+[ssh_connect]
+zh = "连接"
+en = "Connect"
+
+[ssh_refresh]
+zh = "打开 / 刷新"
+en = "Open / Refresh"
+
+[ssh_busy]
+zh = "加载中…"
+en = "Loading…"
+
+[ssh_terminal]
+zh = "打开 SSH 终端"
+en = "Open SSH Terminal"
+
+[ssh_cancel]
+zh = "取消加载"
+en = "Cancel Loading"
+
+[ssh_close]
+zh = "关闭远程目录，保留标签和终端"
+en = "Close remote folder and keep tabs and terminals"
+
+[ssh_hint]
+zh = "浏览文件需要密钥登录和远端 Python 3。首次连接请先用终端核对主机指纹。"
+en = "File access requires key authentication and remote Python 3. Verify the host fingerprint in the terminal first."
+
+[ssh_saving]
+zh = "正在通过 SSH 保存 {path}…"
+en = "Saving {path} over SSH…"
+
+[ssh_saved]
+zh = "已通过 SSH 保存 {path}"
+en = "Saved {path} over SSH"
+
+[ssh_binary]
+zh = "无法以文本打开二进制文件"
+en = "Cannot open a binary file as text"

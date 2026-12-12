@@ -75,7 +75,11 @@ impl PinaraWorkbench {
                 let pinned = self.panes.model.pinned.contains(&doc_id);
                 let preview = self.panes.previews.contains(&doc_id) && !dirty;
                 let show_dirty = self.settings_ui.config.show_dirty_indicator;
-                let tooltip = self.tabs.get(&doc_id).map(|tab| tab.meta.path.display().to_string()).unwrap_or_default();
+                let tooltip = if let Some(file) = self.ssh.files.get(&doc_id) {
+                    format!("SSH {} · {}", file.host.address(), file.path)
+                } else {
+                    self.tabs.get(&doc_id).map(|tab| tab.meta.path.display().to_string()).unwrap_or_default()
+                };
                 let drag = DraggedEditorTab { workbench: cx.entity().entity_id(), doc_id, label: label.clone() };
                 let icon = ui::file_type_icon(&label, cx);
                 let display_label: SharedString = if has_diff {

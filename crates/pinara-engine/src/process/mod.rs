@@ -74,6 +74,17 @@ impl ProcessRunner {
         cancel: CancelToken,
         chunk_tx: Option<mpsc::Sender<ProcessOutputChunk>>,
     ) -> ProcessResult {
+        self.run_with_input(request, cancel, chunk_tx, None).await
+    }
+
+    /// Keep private payloads out of argv and close stdin after the last byte.
+    pub(crate) async fn run_with_input(
+        &self,
+        request: ProcessRequest,
+        cancel: CancelToken,
+        chunk_tx: Option<mpsc::Sender<ProcessOutputChunk>>,
+        input: Option<Vec<u8>>,
+    ) -> ProcessResult {
         let started = Instant::now();
         let executable_display = request.executable.to_string_lossy().into_owned();
         let args_display: Vec<String> = request
@@ -97,7 +108,11 @@ impl ProcessRunner {
         let mut cmd = Command::new(&request.executable);
         cmd.args(&request.args)
             .current_dir(&request.working_directory)
-            .stdin(std::process::Stdio::null())
+            .stdin(if input.is_some() {
+                std::process::Stdio::piped()
+            } else {
+                std::process::Stdio::null()
+            })
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .kill_on_drop(true);
@@ -221,10 +236,11 @@ impl ProcessRunner {
             chunk_tx,
         ));
 
+        let stdin = child.stdin.take();
         let mut job_cleanup_error: Option<String> = None;
         let status = if let Some(timeout) = request.timeout_policy.wall_timeout {
             tokio::select! {
-                wait_res = child.wait() => map_exit_status(wait_res),
+                wait_res = feed_and_wait(&mut child, stdin, input) => map_exit_status(wait_res),
                 () = cancel.cancelled() => {
                     terminate_process_tree(
                         &mut child,
@@ -246,7 +262,7 @@ impl ProcessRunner {
             }
         } else {
             tokio::select! {
-                wait_res = child.wait() => map_exit_status(wait_res),
+                wait_res = feed_and_wait(&mut child, stdin, input) => map_exit_status(wait_res),
                 () = cancel.cancelled() => {
                     terminate_process_tree(
                         &mut child,
@@ -292,6 +308,24 @@ impl ProcessRunner {
             job_cleanup_error,
         }
     }
+}
+
+async fn feed_and_wait(
+    child: &mut tokio::process::Child,
+    stdin: Option<tokio::process::ChildStdin>,
+    input: Option<Vec<u8>>,
+) -> std::io::Result<std::process::ExitStatus> {
+    use tokio::io::AsyncWriteExt as _;
+    let sent = if let (Some(mut pipe), Some(bytes)) = (stdin, input) {
+        pipe.write_all(&bytes).await
+    } else {
+        Ok(())
+    };
+    let status = child.wait().await?;
+    if status.success() {
+        sent?;
+    }
+    Ok(status)
 }
 
 async fn terminate_process_tree(

@@ -16,6 +16,7 @@ pub mod process;
 pub mod project_inspect;
 pub mod serial;
 pub mod serial_recording;
+pub mod ssh;
 pub mod terminal;
 pub mod tools;
 pub mod watcher;

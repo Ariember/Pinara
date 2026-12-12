@@ -18,6 +18,7 @@ mod providers;
 mod quick_open;
 mod serial;
 mod serial_view;
+mod ssh;
 mod vim;
 pub mod workflow;
 mod workspace_search;
@@ -389,6 +390,7 @@ pub struct PinaraWorkbench {
 
     // Integrated Terminal Dock (multi-tab ConPTY terminal)
     pub(crate) terminal_panel: TerminalPanelState,
+    ssh: ssh::SshPanel,
 
     // clangd Language Service Lifecycle, Diagnostics & Semantic Features (M2 / L-03)
     pub(crate) lsp_state: LspWorkbenchState,
@@ -706,6 +708,7 @@ impl PinaraWorkbench {
             cmake_project: CmakeProjectState::new(),
             build_panel: BuildPanelState::new(),
             terminal_panel: TerminalPanelState::new(),
+            ssh: ssh::SshPanel::new(window, cx),
             lsp_state,
             cubemx_state,
             workflow_state: workflow::WorkflowPipelineState::new(),
@@ -2331,9 +2334,30 @@ impl PinaraWorkbench {
         let name = self.tab_strip.next_untitled_name();
         let line_ending = LineEnding::default_for_platform();
         let meta = DocumentMeta::new_untitled(assigned_id, name.clone(), line_ending);
+        self.open_memory_tab(meta, String::new(), None, window, cx);
+        self.status_notice = pinara_core::tr!(
+            "workbench.interaction.status_new_untitled_created",
+            name = &name
+        );
+        self.push_log(pinara_core::tr!(
+            "workbench.interaction.log_new_untitled_created",
+            name = &name
+        ));
+        assigned_id
+    }
 
+    fn open_memory_tab(
+        &mut self,
+        meta: DocumentMeta,
+        text: String,
+        syntax: Option<&Path>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let assigned_id = meta.id;
+        let name = meta.display_name();
         let (editor, subscription, edits_subscription) =
-            self.create_document_editor(assigned_id, String::new(), None, window, cx);
+            self.create_document_editor(assigned_id, text, syntax, window, cx);
         let tab = OpenTab {
             markdown_preview: None,
             table: Default::default(),
@@ -2354,7 +2378,7 @@ impl PinaraWorkbench {
         let focus_editor = tab.editor.entity().clone();
         self.tabs.insert(assigned_id, tab);
         self.autosave_before_tab_switch(assigned_id, window, cx);
-        self.tab_strip.open_untitled(assigned_id, name.clone());
+        self.tab_strip.open_untitled(assigned_id, name);
         if let Some(ix) = self.tab_strip.index_of(assigned_id) {
             self.tab_scroll_handle.scroll_to_item(ix);
         }
@@ -2362,16 +2386,7 @@ impl PinaraWorkbench {
             focus_editor.update(cx, |state, cx| state.focus(window, cx));
         });
 
-        self.status_notice = pinara_core::tr!(
-            "workbench.interaction.status_new_untitled_created",
-            name = &name
-        );
-        self.push_log(pinara_core::tr!(
-            "workbench.interaction.log_new_untitled_created",
-            name = &name
-        ));
         cx.notify();
-        assigned_id
     }
 
     fn autosave_before_tab_switch(
@@ -2453,7 +2468,7 @@ impl PinaraWorkbench {
             cx.notify();
             return;
         };
-        if self.settings_ui.config.format_on_save {
+        if self.settings_ui.config.format_on_save && !self.ssh.files.contains_key(&active_id) {
             self.format_document_for_id(active_id, true, false, window, cx);
         } else {
             self.save_document(active_id, false, window, cx);
@@ -2544,6 +2559,9 @@ impl PinaraWorkbench {
             }
             if self.tabs.get(&doc_id).is_some_and(|tab| tab.is_saving) {
                 return SaveStart::AlreadyRunning;
+            }
+            if self.ssh.files.contains_key(&doc_id) {
+                return self.save_ssh_file(doc_id, close_after_save, window, cx);
             }
             self.enqueue_or_prompt_save_as(doc_id, None, close_after_save, window, cx);
             return SaveStart::Prompted;
@@ -2970,6 +2988,7 @@ impl PinaraWorkbench {
                                 save_res.disk_metadata,
                             );
                             if was_untitled {
+                                this.ssh.files.remove(&saved_doc_id);
                                 tab.set_comparison(None);
                                 new_path_to_watch = Some((new_path.clone(), new_fp));
                             } else if prev_key != tab.meta.path_key {
@@ -3259,7 +3278,9 @@ impl PinaraWorkbench {
                 .or_else(|| self.workspace.as_ref().map(|w| w.root_path.clone()))
                 .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
         };
-        let suggested_name = if is_untitled {
+        let suggested_name = if let Some(file) = self.ssh.files.get(&doc_id) {
+            file.path.rsplit('/').next().map(str::to_owned)
+        } else if is_untitled {
             Some(suggested_save_name_for_untitled(
                 &tab.meta.display_name(),
                 tab.editor.language_id(),
@@ -3402,6 +3423,7 @@ impl PinaraWorkbench {
             self.pending_save_as_queue
                 .retain(|(queued_id, _, _)| *queued_id != doc_id);
             self.tabs.remove(&doc_id);
+            self.ssh.files.remove(&doc_id);
             if let Some(format) = format {
                 format.cancel.cancel();
                 self.on_document_save_settled_for_build(doc_id, false, window, cx);
@@ -9640,6 +9662,7 @@ impl PinaraWorkbench {
             SidebarView::Search => (1usize, render_workspace_search_view(self, cx)),
             SidebarView::Git => (2usize, render_git_sidebar_view(self, window, cx)),
             SidebarView::Cmake => (3usize, render_cmake_sidebar_view(self, window, cx)),
+            SidebarView::Ssh => (4usize, self.render_ssh_sidebar(cx)),
         };
         v_flex()
             .size_full()
@@ -10869,6 +10892,15 @@ impl PinaraWorkbench {
                                 cx.notify();
                             })),
                     )
+                    .child(
+                        Button::new("btn-sidebar-ssh")
+                            .ghost()
+                            .with_size(px(ui::ICON_BTN_HEADER))
+                            .icon(PinaraIcon::Terminal)
+                            .when(view == SidebarView::Ssh, |b| b.bg(cx.theme().background))
+                            .tooltip(pinara_core::tr!("workbench.window.ssh_title"))
+                            .on_click(cx.listener(|this, _, window, cx| this.show_ssh(window, cx))),
+                    )
                     .when(git_enabled, |bar| {
                         let has_git_changes = self
                             .git_panel
@@ -10958,6 +10990,7 @@ impl PinaraWorkbench {
             .tooltip(pinara_core::tr!("workbench.window.tooltip_more_actions"))
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _window, _cx| {
                 let v_open_proj = view_menu.clone();
+                let v_ssh = view_menu.clone();
                 let v_gutter = view_menu.clone();
                 let v_demo = view_menu.clone();
                 let v_cancel = view_menu.clone();
@@ -10979,6 +11012,12 @@ impl PinaraWorkbench {
                     .item(
                         PopupMenuItem::new(pinara_core::tr!("workbench.window.open_folder"))
                             .action(Box::new(OpenFolder)),
+                    )
+                    .item(
+                        PopupMenuItem::new(pinara_core::tr!("workbench.window.ssh_title"))
+                            .on_click(move |_, window, cx| {
+                                v_ssh.update(cx, |this, cx| this.show_ssh(window, cx));
+                            }),
                     )
                     .item(
                         PopupMenuItem::new(pinara_core::tr!(

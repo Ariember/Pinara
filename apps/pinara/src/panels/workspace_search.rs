@@ -32,6 +32,7 @@ pub enum SidebarView {
     Search,
     Git,
     Cmake,
+    Ssh,
 }
 
 pub struct WorkspaceSearchState {
