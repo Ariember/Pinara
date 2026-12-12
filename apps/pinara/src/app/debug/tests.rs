@@ -8,6 +8,103 @@ use crate::app::{
 };
 use gpui_kit::TestAppContext;
 
+#[gpui_kit::test]
+fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
+    use gpui_kit::{point, px, size, test::TestWindowExt as _};
+    use pinara_engine::debug::{FrameContext, StopId, StopOverview};
+
+    cx.background_executor.allow_parking();
+    let dir = crate::app::tests::unique_test_dir("inspection-sidebar");
+    let (wb, vcx) = cx.add_window_view(|window, cx| {
+        gpui_kit::init(cx);
+        gpui_kit::base::set_reduce_motion_preference(
+            gpui_kit::base::ReduceMotionPreference::Reduce,
+            cx,
+        );
+        PinaraWorkbench::new_with_config(
+            pinara_engine::EngineRuntime::new().unwrap(),
+            None,
+            None,
+            crate::workbench::WorkbenchConfig {
+                config_dir: Some(dir.join("config")),
+                auto_probe_tools_on_startup: false,
+                ..Default::default()
+            },
+            window,
+            cx,
+        )
+    });
+    vcx.simulate_resize(size(px(1440.), px(1024.)));
+    vcx.update(|window, cx| {
+        wb.update(cx, |w, cx| {
+            w.open_results_tab(ResultsTab::Debug, cx);
+            let state = &mut w.debug_panel.inspection;
+            state.frame = Some(FrameContext {
+                stop: StopId {
+                    session: TaskId(1),
+                    generation: 1,
+                },
+                level: 0,
+            });
+            state.overview = Some(StopOverview {
+                frames: Ok(vec![]),
+                registers: Ok(vec![
+                    ("r0".into(), "0x4".into()),
+                    ("r1".into(), "0x0".into()),
+                    ("pc".into(), "0x80000ee".into()),
+                ]),
+            });
+        });
+        // MotionReveal measures the groups on the first frame, then applies their heights.
+        window.render_frame(cx);
+        window.render_frame(cx);
+        let initial = window.find("debug-inspection").bounds();
+        let r0 = window.find("debug-register-r0").bounds();
+        assert!(window.find("debug-register-pc").bounds().top() < r0.top());
+        assert_eq!(window.find("debug-register-r1").bounds().top(), r0.top());
+        assert_eq!(
+            window.find("debug-tab-watch").bounds().top(),
+            window.find("debug-tab-live-rtt").bounds().top()
+        );
+        assert!(
+            window.find("debug-watch-add").visible(),
+            "{initial:?}, {:?}",
+            window.find("debug-watch-add").bounds()
+        );
+        let start = window.find("inspection-resize-handle").bounds().center();
+        window.drag(start, start - point(px(100.), px(0.)), cx);
+        window.render_frame(cx);
+        let wide = window.find("debug-inspection").bounds();
+        assert!(
+            wide.size.width > initial.size.width + px(80.),
+            "{initial:?} -> {wide:?}"
+        );
+        window.click("debug-group-watch", cx);
+        window.render_frame(cx);
+        assert!(window.find_all("debug-watch-add").is_empty());
+        window.click("debug-inspection-collapse", cx);
+        window.render_frame(cx);
+        assert!(window.find_all("debug-inspection").is_empty());
+        window.click("debug-inspection-expand", cx);
+        window.render_frame(cx);
+        assert_eq!(window.find("debug-inspection").bounds(), wide);
+        let start = window.find("inspection-resize-handle").bounds().center();
+        window.drag(start, start + point(px(270.), px(0.)), cx);
+        window.render_frame(cx);
+        assert_eq!(
+            window.find("debug-inspection").bounds().size.width,
+            px(crate::app::MIN_INSPECTION_WIDTH)
+        );
+        assert!(
+            window.find("debug-register-r1").bounds().top()
+                > window.find("debug-register-r0").bounds().top()
+        );
+        window.double_click("inspection-resize-handle", cx);
+        window.render_frame(cx);
+        assert_eq!(window.find("debug-inspection").bounds(), initial);
+    });
+}
+
 #[test]
 fn svd_target_switch_discards_pending_catalog_and_prevents_automatic_replay() {
     let mut svd = inspection::SvdInspectionUi::default();

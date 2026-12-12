@@ -1,5 +1,7 @@
+use gpui_kit::StatefulInteractiveElement as _;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{AnyElement, FontWeight, SharedString, component::input::Input, div, px};
+use gpui_kit::{AnyElement, FontWeight, Pixels, SharedString, component::input::Input, div, px};
 use pinara_core::{FaultPcPrecision, SvdReadSafety};
 use pinara_engine::debug::{
     FaultSourceResolution, FrameContext, MemoryViewMode, RttStatus, WatchChildSegment,
@@ -7,12 +9,36 @@ use pinara_engine::debug::{
 
 use super::*;
 use crate::icons::PinaraIcon;
-use crate::ui;
+use crate::{motion, ui};
+
+fn register_value(raw: &str) -> String {
+    if let Some(hex) = raw.strip_prefix("0x").or_else(|| raw.strip_prefix("0X"))
+        && (1..=8).contains(&hex.len())
+        && hex.bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        return format!("0x{:0>8}", hex.to_ascii_uppercase());
+    }
+    raw.to_owned()
+}
+
+#[cfg(test)]
+#[test]
+fn inspection_sidebar_register_values_preserve_non_hex_and_wide_data() {
+    assert_eq!(register_value("0x80000ee"), "0x080000EE");
+    assert_eq!(register_value("0x0"), "0x00000000");
+    for raw in ["<unavailable>", "0x", "0x123456789", "0x4 <main>"] {
+        assert_eq!(register_value(raw), raw);
+    }
+}
 
 impl PinaraWorkbench {
-    fn debug_inspection_available(&self) -> bool {
+    pub(in crate::app) fn debug_inspection_available(&self) -> bool {
         self.results_tab == Some(ResultsTab::Debug)
             && !self.cmake_project.project_config.build.is_esp_idf()
+    }
+
+    pub(in crate::app) fn debug_inspection_open(&self) -> bool {
+        self.debug_inspection_available() && !self.debug_panel.inspection_collapsed
     }
 
     pub(crate) fn debug_inspection_expand_button(&self, cx: &mut Context<Self>) -> Option<Button> {
@@ -30,46 +56,46 @@ impl PinaraWorkbench {
     }
 
     #[inline(never)]
-    pub(crate) fn render_debug_inspection(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.debug_panel.inspection_collapsed || !self.debug_inspection_available() {
-            return None;
-        }
-
+    pub(in crate::app) fn render_debug_inspection(
+        &self,
+        width: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let tab_bar = self.render_inspection_tab_bar(cx);
         let content = match self.debug_panel.inspection.section {
-            InspectionSection::StackWatch => self.render_stack_and_watch_section(cx),
+            InspectionSection::StackWatch => self.render_stack_and_watch_section(width, window, cx),
             InspectionSection::Memory => self.render_memory_section(cx),
             InspectionSection::Peripherals => self.render_svd_section(cx),
             InspectionSection::Fault => self.render_fault_section(cx),
             InspectionSection::LiveRtt => self.render_live_and_rtt_section(cx),
         };
 
-        Some(
-            v_flex()
-                .id("debug-inspection")
-                .w(px(356.))
-                .h_full()
-                .min_h_0()
-                .ml(px(6.))
-                .rounded(px(10.))
-                .bg(cx.theme().background)
-                .border_1()
-                .border_color(cx.theme().border)
-                .overflow_hidden()
-                .text_sm()
-                .child(tab_bar)
-                .child(
-                    v_flex()
-                        .id("debug-inspection-scroll")
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scrollbar()
-                        .p_2()
-                        .gap_1p5()
-                        .child(content),
-                )
-                .into_any_element(),
-        )
+        v_flex()
+            .id("debug-inspection")
+            .test_support()
+            .w(width)
+            .h_full()
+            .min_h_0()
+            .ml(px(crate::app::INSPECTION_GAP))
+            .rounded(px(10.))
+            .bg(cx.theme().background)
+            .border_1()
+            .border_color(cx.theme().border)
+            .overflow_hidden()
+            .text_sm()
+            .child(tab_bar)
+            .child(
+                v_flex()
+                    .id("debug-inspection-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .p_2()
+                    .gap_1p5()
+                    .child(content),
+            )
+            .into_any_element()
     }
 
     #[inline(never)]
@@ -84,7 +110,7 @@ impl PinaraWorkbench {
                 .as_ref()
                 .is_some_and(|r| r.as_ref().is_ok_and(|s| !s.report.causes.is_empty()));
 
-        let mut bar = h_flex().flex_1().min_w_0().gap_1().flex_wrap();
+        let mut bar = h_flex().flex_1().min_w_0().gap(px(2.)).flex_wrap();
 
         for (id, section, label) in [
             (
@@ -114,11 +140,13 @@ impl PinaraWorkbench {
             ),
         ] {
             let is_active = active_sec == section;
-            let mut btn = Button::new(id).small().label(label);
+            let mut btn = Button::new(id).xsmall().compact().label(label);
             if is_active {
                 btn = btn.primary();
             } else if section == InspectionSection::Fault && has_fault {
                 btn = btn.danger();
+            } else {
+                btn = btn.ghost();
             }
             bar = bar.child(ui::panel_tab(
                 btn.on_click(cx.listener(move |wb, _, window, cx| {
@@ -131,7 +159,8 @@ impl PinaraWorkbench {
 
         h_flex()
             .w_full()
-            .items_start()
+            .flex_shrink_0()
+            .items_center()
             .px_1p5()
             .py_1()
             .gap_1()
@@ -153,7 +182,12 @@ impl PinaraWorkbench {
     }
 
     #[inline(never)]
-    fn render_stack_and_watch_section(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_stack_and_watch_section(
+        &self,
+        width: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let panel = &self.debug_panel;
         let state = &panel.inspection;
         let mut body = v_flex().gap_1p5();
@@ -171,15 +205,102 @@ impl PinaraWorkbench {
             );
         }
 
-        // Persistent Watch block is ALWAYS editable (even before launching session or while running!)
-        body = body.child(self.render_watch_block(cx));
+        body = body
+            .child(self.inspection_group(
+                "debug-group-watch",
+                tr!("devices.debug.section_watch"),
+                window,
+                cx,
+                |cx| self.render_watch_block(cx),
+            ))
+            .child(self.inspection_group(
+                "debug-group-stack",
+                tr!("devices.debug.section_call_stack"),
+                window,
+                cx,
+                |cx| self.render_call_stack(cx),
+            ));
+        if let Some(frame) = state.frame {
+            let two_columns = width >= window.rem_size() * 20.;
+            body = body
+                .child(self.inspection_group(
+                    "debug-group-locals",
+                    tr!("devices.debug.section_locals", level = frame.level),
+                    window,
+                    cx,
+                    |cx| self.render_frame_locals(frame, cx),
+                ))
+                .child(self.inspection_group(
+                    "debug-group-expression",
+                    tr!("devices.debug.section_expressions"),
+                    window,
+                    cx,
+                    |_| self.render_frame_expression(),
+                ))
+                .child(self.inspection_group(
+                    "debug-group-registers",
+                    tr!("devices.debug.section_registers"),
+                    window,
+                    cx,
+                    |cx| self.render_cpu_registers(two_columns, cx),
+                ));
+        }
+        body.into_any_element()
+    }
 
-        body = body.child(
-            div()
-                .mt_1()
-                .font_weight(FontWeight::MEDIUM)
-                .child(tr!("devices.debug.section_call_stack")),
-        );
+    #[inline(never)]
+    fn inspection_group(
+        &self,
+        id: &'static str,
+        title: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        build: impl FnOnce(&mut Context<Self>) -> AnyElement,
+    ) -> AnyElement {
+        let expanded = !self.debug_panel.inspection.collapsed_groups.contains(id);
+        let hover = cx.theme().accent;
+        let header = h_flex()
+            .id(id)
+            .test_support()
+            .w_full()
+            .gap_1()
+            .px_1()
+            .py_1()
+            .rounded_md()
+            .bg(cx.theme().muted.opacity(0.55))
+            .hover(move |s| s.bg(hover))
+            .cursor_pointer()
+            .on_click(cx.listener(move |wb, _, _, cx| {
+                let groups = &mut wb.debug_panel.inspection.collapsed_groups;
+                if !groups.remove(id) {
+                    groups.insert(id);
+                }
+                cx.notify();
+            }))
+            .child(motion::animated_chevron(
+                id,
+                expanded,
+                13.,
+                cx.theme().muted_foreground,
+                window,
+                cx,
+            ))
+            .child(div().font_weight(FontWeight::MEDIUM).child(title.into()));
+        let content = motion::collapsible_reveal(id, expanded, window, cx, |_, cx| build(cx));
+        v_flex()
+            .w_full()
+            .flex_shrink_0()
+            .gap_1()
+            .child(header)
+            .children(content)
+            .into_any_element()
+    }
+
+    #[inline(never)]
+    fn render_call_stack(&self, cx: &mut Context<Self>) -> AnyElement {
+        let panel = &self.debug_panel;
+        let state = &panel.inspection;
+        let mut body = v_flex().w_full().text_xs().gap_0p5();
         let Some(frame) = state.frame else {
             let hint = if panel.task.is_some() {
                 panel
@@ -198,7 +319,7 @@ impl PinaraWorkbench {
                 .into_any_element();
         };
 
-        body = match state.overview.as_ref().map(|s| &s.frames) {
+        match state.overview.as_ref().map(|s| &s.frames) {
             None => body.child(tr!("devices.debug.loading_call_stack")),
             Some(Err(e)) => body.child(tr!(
                 "devices.debug.unavailable_with_error",
@@ -221,18 +342,43 @@ impl PinaraWorkbench {
                         .or_else(|| f.address.clone())
                         .unwrap_or_default();
                     let source = f.source.clone();
-                    let mut button =
-                        Button::new(SharedString::from(format!("debug-frame-{level}")))
-                            .small()
-                            .label(format!(
-                                "#{level}  {}  {location}",
-                                f.function
-                                    .as_deref()
-                                    .unwrap_or(tr!("devices.debug.unknown_function"))
-                            ));
-                    if level == frame.level {
-                        button = button.primary();
-                    }
+                    let function = f
+                        .function
+                        .as_deref()
+                        .unwrap_or(tr!("devices.debug.unknown_function"));
+                    let active = level == frame.level;
+                    let hover = cx.theme().accent;
+                    let button = h_flex()
+                        .id(SharedString::from(format!("debug-frame-{level}")))
+                        .test_support()
+                        .w_full()
+                        .px_1p5()
+                        .py_1()
+                        .gap_2()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover))
+                        .when(active, |row| row.bg(cx.theme().list_active))
+                        .child(
+                            div()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(format!("#{level}")),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .font_family(cx.theme().mono_font_family.clone())
+                                .child(function.to_owned()),
+                        )
+                        .child(
+                            div()
+                                .max_w(gpui_kit::relative(0.48))
+                                .truncate()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(location),
+                        );
                     body = body.child(button.on_click(cx.listener(move |wb, _, window, cx| {
                         if wb
                             .debug_panel
@@ -252,15 +398,15 @@ impl PinaraWorkbench {
                 }
                 body
             }
-        };
+        }
+        .into_any_element()
+    }
 
-        body = body.child(
-            div()
-                .mt_2()
-                .font_weight(FontWeight::MEDIUM)
-                .child(tr!("devices.debug.section_locals", level = frame.level)),
-        );
-        body = match &state.locals {
+    #[inline(never)]
+    fn render_frame_locals(&self, frame: FrameContext, cx: &mut Context<Self>) -> AnyElement {
+        let state = &self.debug_panel.inspection;
+        let mut body = v_flex().w_full().text_xs().gap_0p5();
+        match &state.locals {
             None => body.child(tr!("devices.debug.loading_locals")),
             Some(Err(e)) => body.child(tr!(
                 "devices.debug.unavailable_with_error",
@@ -279,9 +425,29 @@ impl PinaraWorkbench {
                     if let Some(value) = &var.value {
                         let value = display_value(value);
                         body = body.child(
-                            div()
-                                .text_xs()
-                                .child(format!("{kind}{name}  {ty} = {value}")),
+                            h_flex()
+                                .w_full()
+                                .flex_wrap()
+                                .gap_1p5()
+                                .px_1()
+                                .py_0p5()
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .child(format!("{kind}{name}")),
+                                )
+                                .child(
+                                    div()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(ty.to_owned()),
+                                )
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .text_right()
+                                        .font_family(cx.theme().mono_font_family.clone())
+                                        .child(value.to_owned()),
+                                ),
                         );
                     } else {
                         let name = name.clone();
@@ -311,15 +477,14 @@ impl PinaraWorkbench {
                 }
                 body
             }
-        };
+        }
+        .into_any_element()
+    }
 
-        body = body
-            .child(
-                div()
-                    .mt_2()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(tr!("devices.debug.section_expressions")),
-            )
+    fn render_frame_expression(&self) -> AnyElement {
+        let state = &self.debug_panel.inspection;
+        let mut body = v_flex()
+            .gap_1()
             .children(state.input.as_ref().map(|i| Input::new(i).small()));
         if !state.expression.is_empty() {
             let value = match &state.value {
@@ -334,22 +499,80 @@ impl PinaraWorkbench {
             );
         }
 
-        body = body.child(
-            div()
-                .mt_2()
-                .font_weight(FontWeight::MEDIUM)
-                .child(tr!("devices.debug.section_registers")),
-        );
+        body.into_any_element()
+    }
+
+    #[inline(never)]
+    fn render_cpu_registers(&self, two_columns: bool, cx: &mut Context<Self>) -> AnyElement {
+        let state = &self.debug_panel.inspection;
+        let mut body = v_flex().w_full().text_xs();
         body = match state.overview.as_ref().map(|s| &s.registers) {
             None => body.child(tr!("devices.debug.loading_registers")),
             Some(Err(e)) => body.child(tr!(
                 "devices.debug.unavailable_with_error",
                 error = e.as_str()
             )),
-            Some(Ok(regs)) => body.children(
-                regs.iter()
-                    .map(|(name, value)| div().text_xs().child(format!("{name:<5} {value}"))),
-            ),
+            Some(Ok(regs)) => {
+                let mut general = Vec::new();
+                let mut special = Vec::new();
+                for (name, raw) in regs {
+                    let caption = match name.as_str() {
+                        "pc" | "r15" => Some(tr!("devices.debug.register_pc")),
+                        "sp" | "r13" => Some(tr!("devices.debug.register_sp")),
+                        "lr" | "r14" => Some(tr!("devices.debug.register_lr")),
+                        "xpsr" => Some(tr!("devices.debug.register_xpsr")),
+                        _ => None,
+                    };
+                    let cell = h_flex()
+                        .id(SharedString::from(format!("debug-register-{name}")))
+                        .test_support()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_1p5()
+                        .px_1p5()
+                        .py_0p5()
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(name.to_ascii_uppercase()),
+                        )
+                        .children(caption.map(|label| {
+                            div()
+                                .font_family(cx.theme().font_family.clone())
+                                .text_color(cx.theme().muted_foreground)
+                                .child(label)
+                        }))
+                        .child(div().flex_1().text_right().child(register_value(raw)));
+                    if caption.is_some() {
+                        special.push(cell.bg(cx.theme().list_active).into_any_element());
+                    } else {
+                        general.push(cell.into_any_element());
+                    }
+                }
+                for cell in special {
+                    body = body.child(h_flex().w_full().child(cell));
+                }
+                let mut cells = general.into_iter();
+                let mut stripe = false;
+                while let Some(cell) = cells.next() {
+                    let mut row = h_flex()
+                        .w_full()
+                        .gap_1()
+                        .when(stripe, |row| row.bg(cx.theme().muted.opacity(0.5)))
+                        .child(cell);
+                    if two_columns {
+                        row = row.child(
+                            cells
+                                .next()
+                                .unwrap_or_else(|| div().flex_1().into_any_element()),
+                        );
+                    }
+                    body = body.child(row);
+                    stripe = !stripe;
+                }
+                body
+            }
         };
         body.into_any_element()
     }
@@ -359,19 +582,6 @@ impl PinaraWorkbench {
         let panel = &self.debug_panel;
         let state = &panel.inspection;
         let is_running_frozen = state.watch_stale || (panel.task.is_some() && !panel.halted());
-
-        let mut header = h_flex().items_center().justify_between().gap_1().child(
-            div()
-                .font_weight(FontWeight::MEDIUM)
-                .child(tr!("devices.debug.section_watch")),
-        );
-        if is_running_frozen && !state.watch_entries.is_empty() {
-            header = header.child(
-                ui::Tag::secondary()
-                    .xsmall()
-                    .child(tr!("devices.debug.badge_frozen_running")),
-            );
-        }
 
         let mut input_row = h_flex().gap_1().items_center();
         if let Some(w_input) = &state.watch_input {
@@ -393,12 +603,17 @@ impl PinaraWorkbench {
         }
 
         let mut block = v_flex()
-            .p_2()
             .gap_1p5()
-            .rounded(px(8.))
-            .border_1()
-            .border_color(cx.theme().border)
-            .child(header)
+            .when(
+                is_running_frozen && !state.watch_entries.is_empty(),
+                |block| {
+                    block.child(
+                        ui::Tag::secondary()
+                            .xsmall()
+                            .child(tr!("devices.debug.badge_frozen_running")),
+                    )
+                },
+            )
             .child(input_row);
 
         if state.watch_entries.is_empty() {
