@@ -2,7 +2,9 @@
 use super::*;
 use gpui_kit::{ListAlignment, ListState, list};
 use pinara_core::{LoadedDocument, decode_document_auto, encode_document_bytes, tr};
-use pinara_engine::ssh::{Directory, SshHost};
+use pinara_engine::ssh::{Directory, HostKeyPrompt, SshHost};
+
+mod dialog;
 
 #[cfg(test)]
 mod tests;
@@ -15,6 +17,9 @@ pub(super) struct RemoteFile {
 
 pub(super) struct SshPanel {
     address: Entity<InputState>,
+    port: Entity<InputState>,
+    key: Entity<InputState>,
+    pub(super) dialog: Option<dialog::ConnectionDialog>,
     path: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
     directory: Option<(SshHost, Directory)>,
@@ -31,12 +36,21 @@ impl SshPanel {
             cx.new(|cx| crate::language::input(window, cx, || tr!("workbench.window.ssh_address")));
         let path =
             cx.new(|cx| crate::language::input(window, cx, || tr!("workbench.window.ssh_path")));
-        let subscriptions = [&address, &path]
+        let port = cx.new(|cx| InputState::new(window, cx).placeholder("22"));
+        let key = cx
+            .new(|cx| crate::language::input(window, cx, || tr!("workbench.window.ssh_key_hint")));
+        let subscriptions = [&address, &port, &key, &path]
             .into_iter()
             .map(|input| {
                 cx.subscribe_in(input, window, |wb, field, event, window, cx| {
-                    if matches!(event, InputEvent::PressEnter { .. })
+                    if matches!(event, InputEvent::Change) {
+                        if *field == wb.ssh.key {
+                            wb.ssh.reset_secret(window, cx);
+                        }
+                        cx.notify();
+                    } else if matches!(event, InputEvent::PressEnter { .. })
                         && !field.read(cx).is_composing()
+                        && wb.ssh.pending.is_none()
                     {
                         wb.connect_ssh(window, cx);
                     }
@@ -45,6 +59,9 @@ impl SshPanel {
             .collect();
         Self {
             address,
+            port,
+            key,
+            dialog: None,
             path,
             _subscriptions: subscriptions,
             directory: None,
@@ -66,7 +83,15 @@ impl SshPanel {
         if let Some((host, _)) = &self.directory {
             Ok(host.clone())
         } else {
-            SshHost::parse(&self.address.read(cx).value())
+            SshHost::configured(
+                &self.address.read(cx).value(),
+                &self.port.read(cx).value(),
+                &self.key.read(cx).value(),
+                self.dialog
+                    .as_ref()
+                    .map(|d| d.secret.read(cx).value().to_string())
+                    .unwrap_or_default(),
+            )
         }
     }
 }
@@ -89,16 +114,22 @@ impl PinaraWorkbench {
     pub(super) fn show_ssh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar_visible = true;
         self.sidebar_view = SidebarView::Ssh;
-        let input = if self.ssh.directory.is_some() {
-            &self.ssh.path
+        if self.ssh.directory.is_none() {
+            self.open_ssh_dialog(window, cx);
         } else {
-            &self.ssh.address
-        };
-        input.update(cx, |i, cx| i.focus(window, cx));
+            self.ssh.path.update(cx, |i, cx| i.focus(window, cx));
+        }
         cx.notify();
     }
 
     fn connect_ssh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.ssh.pending.is_some() {
+            return;
+        }
+        if self.ssh.directory.is_none() && self.ssh.dialog.is_none() {
+            self.open_ssh_dialog(window, cx);
+            return;
+        }
         let path = self.ssh.path.read(cx).value();
         self.browse_ssh(
             if path.is_empty() {
@@ -146,11 +177,38 @@ impl PinaraWorkbench {
         let remote = host.clone();
         let target = path.clone();
         let token = cancel.clone();
+        let confirm = if self.ssh.dialog.is_some() && folder {
+            let (tx, rx) = tokio::sync::oneshot::channel::<HostKeyPrompt>();
+            let guard = cancel.clone();
+            cx.spawn_in(window, async move |this, window| {
+                if let Ok(prompt) = rx.await {
+                    let _ = this.update_in(window, |wb, window, cx| {
+                        if !guard.is_cancelled()
+                            && let Some(dialog) = &mut wb.ssh.dialog
+                        {
+                            dialog.prompt = Some(prompt);
+                            window.focus(&wb.workbench_focus, cx);
+                            cx.notify();
+                        }
+                    });
+                }
+            })
+            .detach();
+            Some(tx)
+        } else {
+            None
+        };
         let id = DocumentId(self.next_doc_id);
         if !folder {
             self.next_doc_id += 1;
         }
         let job = self.runtime.handle().spawn(async move {
+            if let Some(confirm) = confirm {
+                return remote
+                    .connect(&target, token, confirm)
+                    .await
+                    .map(Response::Listing);
+            }
             if folder {
                 return remote.list(&target, token).await.map(Response::Listing);
             }
@@ -169,11 +227,17 @@ impl PinaraWorkbench {
                     return;
                 }
                 wb.ssh.pending = None;
+                if let Some(dialog) = &mut wb.ssh.dialog {
+                    dialog.prompt = None;
+                }
                 match result {
                     Ok(Response::Listing(dir)) => {
-                        wb.ssh
-                            .address
-                            .update(cx, |i, cx| i.set_value(host.address(), window, cx));
+                        if wb.ssh.dialog.take().is_some() {
+                            for file in wb.ssh.files.values_mut().filter(|f| f.host == host) {
+                                file.host = host.clone();
+                            }
+                            wb.ssh.path.update(cx, |i, cx| i.focus(window, cx));
+                        }
                         wb.ssh
                             .path
                             .update(cx, |i, cx| i.set_value(dir.path.clone(), window, cx));
@@ -368,12 +432,13 @@ impl PinaraWorkbench {
                                 } else {
                                     tr!("workbench.window.ssh_close")
                                 })
-                                .on_click(cx.listener(|wb, _, _, cx| {
+                                .on_click(cx.listener(|wb, _, window, cx| {
                                     if wb.ssh.pending.is_some() {
                                         wb.ssh.cancel();
                                     } else {
                                         wb.ssh.list.reset(0);
                                         wb.ssh.directory = None;
+                                        wb.ssh.path.update(cx, |i, cx| i.set_value("", window, cx));
                                     }
                                     wb.ssh.error = None;
                                     cx.notify();
@@ -381,9 +446,6 @@ impl PinaraWorkbench {
                         )
                     }),
             )
-            .when(!connected, |view| {
-                view.child(Input::new(&st.address).small().disabled(busy))
-            })
             .child(Input::new(&st.path).small().disabled(busy))
             .child(
                 h_flex()
@@ -426,23 +488,18 @@ impl PinaraWorkbench {
                             .ghost()
                             .small()
                             .icon(PinaraIcon::Terminal)
-                            .disabled(!self.settings_ui.config.terminal_enabled)
+                            .disabled(!self.settings_ui.config.terminal_enabled || busy)
                             .tooltip(tr!("workbench.window.ssh_terminal"))
-                            .on_click(cx.listener(|wb, _, window, cx| match wb.ssh.host(cx) {
-                                Ok(host) => {
-                                    let dir =
-                                        wb.ssh.directory.as_ref().map(|(_, d)| d.path.as_str());
-                                    wb.spawn_terminal_tab_with_shell(
-                                        host.terminal(dir),
-                                        true,
+                            .on_click(cx.listener(|wb, _, window, cx| {
+                                if let Some((host, dir)) = &wb.ssh.directory {
+                                    wb.spawn_ssh_terminal(
+                                        host.clone(),
+                                        &dir.path.clone(),
                                         window,
                                         cx,
                                     );
-                                }
-                                Err(err) => {
-                                    wb.notices.error(err.clone());
-                                    wb.ssh.error = Some(err);
-                                    cx.notify();
+                                } else {
+                                    wb.open_ssh_dialog(window, cx);
                                 }
                             })),
                     ),

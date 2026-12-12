@@ -8,10 +8,18 @@ cargo run --locked -p pinara -- "C:\path\to\firmware\main.c"
 
 ## SSH 远程开发
 
-在侧栏顶部点击终端图标，或在顶栏「更多」中选择「SSH 远程开发」。输入 OpenSSH 配置里的主机别名，或填 `dev@build-box:2222`。支持省略用户名和端口。目录可填 `~/firmware`、绝对路径或留空进入主目录。
+在侧栏顶部点击终端图标，或在顶栏「更多」中选择「SSH 远程开发」。在「连接到 SSH 主机」中填 OpenSSH 主机别名或 `dev@build-box`。端口留空时沿用 SSH 配置，通常是 22。也可以直接输入 `dev@build-box:2222`。
 
-1. 本机需要能在 PATH 中找到 `ssh`。首次连接，先点侧栏里的「打开 SSH 终端」，核对主机指纹后再确认。只有终端支持交互式登录。文件操作要求 OpenSSH 可以用密钥或 ssh-agent 免交互登录，并已记录主机公钥。
-2. 远端 Linux 需要 `python3`。点「连接」或按回车，点击目录进入，向上箭头返回父目录。更改路径后按回车可跳转。文件按需读取，无需部署常驻服务。
+| 登录方式 | 如何填写 |
+| --- | --- |
+| 自动 | 密钥和密码都留空。OpenSSH 尝试本机 SSH 配置、默认密钥和 ssh-agent。 |
+| 私钥 | 点击密钥栏的文件夹按钮选择本机私钥。加密私钥还需填写「密钥口令」。私钥留在本机。 |
+| 账号密码 | 密钥留空，输入远端账号密码。此模式要求服务器支持 SSH 密码认证。 |
+
+密码和口令只在本次会话内使用。远程目录、文件标签和从目录打开的终端都关闭后，相关凭据随会话释放。Pinara 不把密码或口令写入配置、命令行或子进程环境变量。使用跳板机时，请先为跳板机配置免交互登录，弹窗里的密码只用于目标主机。
+
+1. 本机 PATH 中需要支持 `SSH_ASKPASS_REQUIRE=force` 的 OpenSSH 客户端。点「连接」或按回车。首次连接时，先通过可信渠道核对主机指纹，再点「信任并连接」。已记录的主机密钥发生变化时连接会失败。需要手动交互登录时，可点弹窗左下角的终端按钮，直接在终端中完成认证。
+2. 远端 Linux 需要 `python3`。默认打开主目录，在侧栏输入 `~/firmware` 或绝对路径后按回车可跳转。点击目录进入，向上箭头返回父目录。文件按需读取，无需部署常驻服务。
 3. 点击文件打开带 SSH 标记的编辑器标签。悬停查看主机和完整路径。`Ctrl+S` 保存到原主机，`Ctrl+Shift+S` 保存全部。`Ctrl+Alt+S` 另存到本机，成功后该标签转为本地文件。关闭侧栏中的远程目录会保留已打开的标签及终端，切换主机不会改变已有标签的保存目标。
 4. 连上后点「打开 SSH 终端」，在当前远程目录运行构建、测试、Git 或新建文件命令。用「打开 / 刷新」更新列表。要结束终端，可输入 `exit` 或关闭终端标签。顶栏工程构建、clangd、Git 面板、烧录和调试仍使用本地工作区。
 
@@ -126,14 +134,21 @@ git diff --check
 普通检查不需要服务器。
 
 ```powershell
-cargo test --locked --offline -p pinara-engine --lib ssh::tests process::tests
+cargo test --locked --offline -p pinara-engine --lib -- ssh::tests process::tests
 cargo test --locked --offline -p pinara --bin pinara -- ssh_sidebar_and_failed_save untitled_tab_plus_button --test-threads=1
 ```
 
-真实回环测试需要独立的 Linux 测试主机和临时 SSH 配置文件。用 `PINARA_SSH_TEST_CONFIG` 指向这份配置，配置中定义 `Host pinara-loopback`、回环地址、端口、测试用户、专用密钥和已核对的主机公钥文件。远端需安装 Python 3，允许分配终端，并且主目录下有仅供测试的 `test file.c`。测试会改写该文件并在成功后恢复内容，请勿使用生产数据。
+本机认证测试使用 Python 3 和 Paramiko 临时启动回环 SSH 服务。用系统 OpenSSH 和编译好的 Pinara 验证指纹确认、密码、自动选择配置密钥、加密私钥及 Windows ConPTY 登录。测试服务只返回约定的目录和退出码。
 
 ```powershell
-cargo test --locked --offline -p pinara-engine --lib ssh::tests -- --include-ignored
+cargo build --locked --offline -p pinara
+python crates/pinara-engine/tests/fixtures/ssh_askpass.py
+```
+
+完整文件读写测试需要独立的 Linux 测试主机和临时 SSH 配置文件。用 `PINARA_SSH_TEST_CONFIG` 指向这份配置，配置中定义 `Host pinara-loopback`、回环地址、端口、测试用户、专用密钥和已核对的主机公钥文件。远端需安装 Python 3，允许分配终端，并且主目录下有仅供测试的 `test file.c`。测试会改写该文件并在成功后恢复内容，请勿使用生产数据。
+
+```powershell
+cargo test --locked --offline -p pinara-engine --lib ssh::tests -- --ignored --skip ssh_askpass_loopback
 ```
 
 本次范围是桌面编辑器。**硬件链路未验证**。

@@ -78,6 +78,9 @@ fn track_open_workspace(
 }
 
 fn main() {
+    if let Some(code) = pinara_engine::ssh::askpass_exit_code() {
+        std::process::exit(code);
+    }
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),

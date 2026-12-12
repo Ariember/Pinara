@@ -487,8 +487,76 @@ zh = "SSH 远程开发"
 en = "Remote Development (SSH)"
 
 [ssh_address]
-zh = "主机别名或 user@host:端口"
-en = "Host alias or user@host:port"
+zh = "用户@主机 或 SSH 别名"
+en = "user@host or SSH alias"
+
+[ssh_dialog]
+zh = "连接到 SSH 主机"
+en = "Connect to SSH Host"
+
+[ssh_host]
+zh = "主机"
+en = "Host"
+
+[ssh_port]
+zh = "端口"
+en = "Port"
+
+[ssh_identity]
+zh = "密钥"
+en = "Key"
+
+[ssh_key_hint]
+zh = "可选，留空使用 SSH 配置、agent 或密码"
+en = "Optional. Use SSH config, agent or password if empty"
+
+[ssh_pick_key]
+zh = "选择本机 SSH 私钥"
+en = "Choose a local SSH private key"
+
+[ssh_password]
+zh = "密码"
+en = "Password"
+
+[ssh_password_hint]
+zh = "可选，留空自动尝试密钥登录"
+en = "Optional. Leave blank to try keys automatically"
+
+[ssh_passphrase]
+zh = "密钥口令"
+en = "Passphrase"
+
+[ssh_passphrase_hint]
+zh = "仅在私钥已加密时填写"
+en = "Only for an encrypted private key"
+
+[ssh_invalid_port]
+zh = "SSH 端口范围为 1–65535"
+en = "SSH port must be between 1 and 65535"
+
+[ssh_conflict]
+zh = "主机地址与端口栏的端口不一致"
+en = "Ports in the host and port fields disagree"
+
+[ssh_invalid_key]
+zh = "请选择本机私钥文件，不能使用 .pub 公钥"
+en = "Choose a local private key, not a .pub file"
+
+[ssh_invalid_password]
+zh = "SSH 密码或口令不能包含换行或空字符"
+en = "SSH passwords and passphrases cannot contain line breaks or NUL"
+
+[ssh_verify]
+zh = "请核对主机指纹，确认后 OpenSSH 将记录此主机"
+en = "Verify the fingerprint before OpenSSH remembers this host"
+
+[ssh_trust]
+zh = "信任并连接"
+en = "Trust and Connect"
+
+[ssh_dismiss]
+zh = "取消"
+en = "Cancel"
 
 [ssh_path]
 zh = "远程目录（默认 ~）"
@@ -519,8 +587,8 @@ zh = "关闭远程目录，保留标签和终端"
 en = "Close remote folder and keep tabs and terminals"
 
 [ssh_hint]
-zh = "浏览文件需要密钥登录和远端 Python 3。首次连接请先用终端核对主机指纹。"
-en = "File access requires key authentication and remote Python 3. Verify the host fingerprint in the terminal first."
+zh = "浏览文件需要远端安装 Python 3。"
+en = "File access requires Python 3 on the remote host."
 
 [ssh_saving]
 zh = "正在通过 SSH 保存 {path}…"

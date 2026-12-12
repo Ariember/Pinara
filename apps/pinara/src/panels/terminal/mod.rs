@@ -25,6 +25,14 @@ use pinara_engine::terminal::{
 };
 
 use crate::app::PinaraWorkbench;
+use pinara_engine::ssh::SshHost;
+
+#[derive(Default)]
+struct LaunchOptions {
+    environment: Arc<BTreeMap<String, String>>,
+    preferred_cwd: Option<PathBuf>,
+    ssh: Option<SshHost>,
+}
 
 pub use chrome::render_terminal_panel_body;
 #[cfg(test)]
@@ -40,6 +48,7 @@ pub struct TerminalTab {
     pub focus: FocusHandle,
     pub shell: ShellChoice,
     pub environment: Arc<BTreeMap<String, String>>,
+    pub(crate) ssh: Option<SshHost>,
     pub custom_title: Option<String>,
     pub screen: TerminalScreen,
     pub session: Option<TerminalSession>,
@@ -402,7 +411,6 @@ impl PinaraWorkbench {
         self.spawn_terminal_tab_with_options(
             shell,
             Default::default(),
-            None,
             TerminalPlacement::Tab { focus },
             window,
             cx,
@@ -419,19 +427,39 @@ impl PinaraWorkbench {
     ) -> Option<u64> {
         self.spawn_terminal_tab_with_options(
             shell,
-            environment,
-            None,
+            LaunchOptions {
+                environment,
+                ..Default::default()
+            },
             TerminalPlacement::Tab { focus },
             window,
             cx,
         )
     }
 
+    pub(crate) fn spawn_ssh_terminal(
+        &mut self,
+        host: SshHost,
+        directory: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.spawn_terminal_tab_with_options(
+            host.terminal(Some(directory)),
+            LaunchOptions {
+                ssh: Some(host),
+                ..Default::default()
+            },
+            TerminalPlacement::Tab { focus: true },
+            window,
+            cx,
+        );
+    }
+
     fn spawn_terminal_tab_with_options(
         &mut self,
         shell: ShellChoice,
-        environment: Arc<BTreeMap<String, String>>,
-        preferred_cwd: Option<PathBuf>,
+        options: LaunchOptions,
         placement: TerminalPlacement,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -464,7 +492,8 @@ impl PinaraWorkbench {
             focus: focus_handle,
             surface,
             shell: shell.clone(),
-            environment,
+            environment: options.environment,
+            ssh: options.ssh,
             custom_title: None,
             screen: TerminalScreen::new(initial_size, DEFAULT_TERMINAL_SCROLLBACK_LINES),
             session: None,
@@ -488,7 +517,7 @@ impl PinaraWorkbench {
         self.start_terminal_session_for_tab(
             tab_id,
             shell.command,
-            preferred_cwd,
+            options.preferred_cwd,
             fallback_cwd,
             initial_size,
             cx,
@@ -516,23 +545,19 @@ impl PinaraWorkbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((shell, environment, preferred_cwd)) = self.terminal_panel.tab(tab_id).map(|t| {
+        let Some((shell, options)) = self.terminal_panel.tab(tab_id).map(|t| {
             (
                 t.shell.clone(),
-                t.environment.clone(),
-                t.screen.cwd().map(PathBuf::from),
+                LaunchOptions {
+                    environment: t.environment.clone(),
+                    preferred_cwd: t.screen.cwd().map(PathBuf::from),
+                    ssh: t.ssh.clone(),
+                },
             )
         }) else {
             return;
         };
-        self.spawn_terminal_tab_with_options(
-            shell,
-            environment,
-            preferred_cwd,
-            placement,
-            window,
-            cx,
-        );
+        self.spawn_terminal_tab_with_options(shell, options, placement, window, cx);
     }
 
     pub fn split_active_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -618,10 +643,10 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) {
         let handle = self.runtime.handle();
-        let Some(environment) = self
+        let Some((environment, ssh)) = self
             .terminal_panel
             .tab(tab_id)
-            .map(|t| t.environment.clone())
+            .map(|t| (t.environment.clone(), t.ssh.clone()))
         else {
             return;
         };
@@ -633,17 +658,21 @@ impl PinaraWorkbench {
                         .filter(|p| p.is_dir())
                         .or_else(|| fallback_cwd.as_ref().filter(|p| p.is_dir()).cloned())
                         .or(fallback_cwd);
-                    let req = TerminalSpawnRequest {
+                    let mut req = TerminalSpawnRequest {
                         command,
                         environment,
                         cwd,
                         size,
                     };
-                    TerminalSession::spawn(req)
+                    let login = match ssh {
+                        Some(host) => host.prepare_terminal_login(&mut req)?,
+                        None => None,
+                    };
+                    TerminalSession::spawn(req).map(|pair| (pair, login))
                 })
                 .await;
 
-            let (session, mut event_rx) = match spawned {
+            let ((session, mut event_rx), _login) = match spawned {
                 Ok(Ok(pair)) => pair,
                 Ok(Err(err)) => {
                     let msg = err.to_string();

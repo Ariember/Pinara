@@ -14658,6 +14658,9 @@ impl Render for PinaraWorkbench {
                 if event.keystroke.key == "escape" {
                     if this.dismiss_quick_open(window, cx) {
                         cx.stop_propagation();
+                    } else if this.ssh.dialog.is_some() {
+                        this.dismiss_ssh_dialog(window, cx);
+                        cx.stop_propagation();
                     } else if this.workspace_trust_modal.is_some() {
                         this.dismiss_workspace_trust_modal(cx);
                         cx.stop_propagation();
@@ -14885,6 +14888,7 @@ impl Render for PinaraWorkbench {
             .children(flash_config)
             .children(stlink_maint_modal)
             .children(probe_picker_modal)
+            .children(self.render_ssh_dialog(cx))
             .children(workspace_trust_modal)
             .children(self.render_quick_open(cx))
             .children(self.render_recent(cx))

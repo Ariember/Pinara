@@ -158,6 +158,7 @@ fn push_synthetic_tab(
         id: tab_id,
         shell,
         environment: Default::default(),
+        ssh: None,
         custom_title: None,
         screen,
         session: None,

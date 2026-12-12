@@ -26,12 +26,52 @@ fn ssh_sidebar_and_failed_save_retain_the_remote_buffer(cx: &mut TestAppContext)
     let id = VisualTestContext::update(vcx, |window, cx| {
         wb.update(cx, |wb, cx| {
             wb.show_ssh(window, cx);
+            assert!(wb.ssh.dialog.is_some());
+            assert!(wb.workbench_modal_open());
             wb.connect_ssh(window, cx);
             assert!(wb.ssh.error.is_some());
             assert!(wb.ssh.pending.is_none());
         });
         window.render_frame(cx);
         wb.update(cx, |wb, cx| {
+            wb.ssh
+                .address
+                .update(cx, |i, cx| i.set_value("board", window, cx));
+            wb.ssh
+                .port
+                .update(cx, |i, cx| i.set_value("2222", window, cx));
+            wb.ssh
+                .dialog
+                .as_ref()
+                .unwrap()
+                .secret
+                .update(cx, |i, cx| i.set_value("fixture password", window, cx));
+            let configured = wb.ssh.host(cx).unwrap();
+            assert_eq!(configured.address(), "board:2222");
+            assert!(
+                !configured
+                    .terminal(None)
+                    .command
+                    .contains("fixture password")
+            );
+            let cancel = CancelToken::new();
+            wb.ssh.pending = Some(cancel.clone());
+            wb.dismiss_ssh_dialog(window, cx);
+            assert!(cancel.is_cancelled());
+            assert!(wb.ssh.dialog.is_none());
+            wb.show_ssh(window, cx);
+            assert!(
+                wb.ssh
+                    .dialog
+                    .as_ref()
+                    .unwrap()
+                    .secret
+                    .read(cx)
+                    .value()
+                    .is_empty()
+            );
+            wb.ssh.port.update(cx, |i, cx| i.set_value("", window, cx));
+            wb.dismiss_ssh_dialog(window, cx);
             let id = DocumentId(wb.next_doc_id);
             wb.next_doc_id += 1;
             let path = "/project/main.c".to_string();

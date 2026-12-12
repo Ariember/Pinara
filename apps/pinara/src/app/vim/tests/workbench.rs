@@ -229,6 +229,7 @@ fn workbench_settings_find_and_terminal_keep_their_own_input(cx: &mut TestAppCon
                 focus,
                 shell: ShellChoice::new("Test shell", "pwsh.exe"),
                 environment: Default::default(),
+                ssh: None,
                 custom_title: None,
                 screen: TerminalScreen::new(
                     TerminalSize::new(80, 16),

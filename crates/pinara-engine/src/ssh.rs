@@ -1,5 +1,10 @@
 //! Stateless OpenSSH operations for POSIX hosts. Only the fixed bootstrap goes in argv.
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
+use tokio::sync::oneshot;
+use zeroize::Zeroizing;
+
+mod askpass;
+pub use askpass::{HostKeyPrompt, askpass_exit_code};
 
 use pinara_core::{DiskFingerprint, ProcessRequest, ShellChoice, TaskId, quote_shell_word};
 use serde::Deserialize;
@@ -10,13 +15,23 @@ use crate::process::{CancelToken, ProcessRunner};
 const HELPER: &[u8] = include_bytes!("ssh_remote.py");
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct SshHost {
     target: String,
     port: Option<u16>,
+    identity: Option<String>,
+    secret: Option<Arc<Zeroizing<String>>>,
     #[cfg(test)]
     config: Option<String>,
 }
+
+// Reconnecting with new credentials must not create a second editor for the same file.
+impl PartialEq for SshHost {
+    fn eq(&self, other: &Self) -> bool {
+        self.target == other.target && self.port == other.port
+    }
+}
+impl Eq for SshHost {}
 
 #[derive(Debug, Deserialize)]
 pub struct Directory {
@@ -40,10 +55,7 @@ impl SshHost {
         let address = address.trim();
         let invalid = "SSH: [user@]host[:port]";
         let (target, port) = match address.split_once(':') {
-            Some((target, port)) => (
-                target,
-                Some(port.parse::<u16>().ok().filter(|p| *p > 0).ok_or(invalid)?),
-            ),
+            Some((target, port)) => (target, Some(parse_port(port)?)),
             None => (address, None),
         };
         let valid = |part: &str| {
@@ -62,9 +74,44 @@ impl SshHost {
         Ok(Self {
             target: target.into(),
             port,
+            identity: None,
+            secret: None,
             #[cfg(test)]
             config: None,
         })
+    }
+
+    pub fn configured(
+        address: &str,
+        port: &str,
+        identity: &str,
+        secret: String,
+    ) -> Result<Self, String> {
+        let mut host = Self::parse(address)?;
+        if !port.trim().is_empty() {
+            let port = parse_port(port.trim())?;
+            if host.port.is_some_and(|p| p != port) {
+                return Err(pinara_core::tr!("workbench.window.ssh_conflict").into());
+            }
+            host.port = Some(port);
+        }
+        let identity = identity.trim();
+        if !identity.is_empty() {
+            if identity.contains('"')
+                || identity.chars().any(char::is_control)
+                || identity.to_ascii_lowercase().ends_with(".pub")
+            {
+                return Err(pinara_core::tr!("workbench.window.ssh_invalid_key").into());
+            }
+            host.identity = Some(identity.into());
+        }
+        if !secret.is_empty() {
+            if secret.contains(['\0', '\r', '\n']) {
+                return Err(pinara_core::tr!("workbench.window.ssh_invalid_password").into());
+            }
+            host.secret = Some(Arc::new(Zeroizing::new(secret)));
+        }
+        Ok(host)
     }
 
     pub fn address(&self) -> String {
@@ -84,6 +131,9 @@ impl SshHost {
         if let Some(port) = self.port {
             args.extend(["-p".into(), port.to_string()]);
         }
+        if let Some(identity) = &self.identity {
+            args.extend(["-oIdentitiesOnly=yes".into(), "-i".into(), identity.clone()]);
+        }
         #[cfg(test)]
         if let Some(config) = &self.config {
             args.extend(["-F".into(), config.clone()]);
@@ -92,7 +142,15 @@ impl SshHost {
     }
 
     pub fn terminal(&self, directory: Option<&str>) -> ShellChoice {
-        let mut args = self.args();
+        let mut args: Vec<_> = self.args().iter().map(|a| quote_shell_word(a)).collect();
+        if directory.is_some() && self.secret.is_some() {
+            args.extend([
+                "-oBatchMode=no".into(),
+                "-oStrictHostKeyChecking=yes".into(),
+                "-oNumberOfPasswordPrompts=1".into(),
+                self.authentication().into(),
+            ]);
+        }
         args.extend(["-tt".into(), self.target.clone()]);
         if let Some(path) = directory {
             // Keep arbitrary filenames out of both the ConPTY tokenizer and the remote shell.
@@ -111,8 +169,34 @@ impl SshHost {
         )
     }
 
+    fn authentication(&self) -> &'static str {
+        if self.identity.is_none() && self.secret.is_some() {
+            "-oPreferredAuthentications=password"
+        } else {
+            "-oPreferredAuthentications=publickey"
+        }
+    }
+
     pub async fn list(&self, path: &str, cancel: CancelToken) -> Result<Directory, String> {
-        let output = self.request("list", path, None, cancel).await?;
+        self.list_inner(path, cancel, None).await
+    }
+
+    pub async fn connect(
+        &self,
+        path: &str,
+        cancel: CancelToken,
+        confirm: oneshot::Sender<HostKeyPrompt>,
+    ) -> Result<Directory, String> {
+        self.list_inner(path, cancel, Some(confirm)).await
+    }
+
+    async fn list_inner(
+        &self,
+        path: &str,
+        cancel: CancelToken,
+        confirm: Option<oneshot::Sender<HostKeyPrompt>>,
+    ) -> Result<Directory, String> {
+        let output = self.request("list", path, None, cancel, confirm).await?;
         let dir: Directory = serde_json::from_slice(&output).map_err(|e| format!("SSH: {e}"))?;
         if !valid_path(&dir.path)
             || dir.entries.len() > 4096
@@ -128,7 +212,7 @@ impl SshHost {
     }
 
     pub async fn read(&self, path: &str, cancel: CancelToken) -> Result<Vec<u8>, String> {
-        let output = self.request("read", path, None, cancel).await?;
+        let output = self.request("read", path, None, cancel, None).await?;
         output
             .strip_prefix(b"file\n")
             .filter(|b| b.len() <= MAX_BYTES)
@@ -144,7 +228,7 @@ impl SshHost {
         cancel: CancelToken,
     ) -> Result<DiskFingerprint, String> {
         let output = self
-            .request("save", path, Some((expected, bytes)), cancel)
+            .request("save", path, Some((expected, bytes)), cancel, None)
             .await?;
         if output != b"saved\n" {
             return Err("SSH: missing save confirmation".into());
@@ -158,6 +242,7 @@ impl SshHost {
         path: &str,
         upload: Option<(&DiskFingerprint, &[u8])>,
         cancel: CancelToken,
+        confirm: Option<oneshot::Sender<HostKeyPrompt>>,
     ) -> Result<Vec<u8>, String> {
         let mut header = json!({"op":op,"path":path,"limit":MAX_BYTES});
         let mut input = HELPER.to_vec();
@@ -174,22 +259,55 @@ impl SshHost {
             input.extend_from_slice(bytes);
         }
         let mut args = self.args();
+        let interactive = confirm.is_some() || self.secret.is_some();
+        args.push(
+            if interactive {
+                "-oBatchMode=no"
+            } else {
+                "-oBatchMode=yes"
+            }
+            .into(),
+        );
+        args.push(
+            if confirm.is_some() {
+                "-oStrictHostKeyChecking=ask"
+            } else {
+                "-oStrictHostKeyChecking=yes"
+            }
+            .into(),
+        );
+        if interactive {
+            args.push(self.authentication().into());
+        }
         args.extend([
             "-T".into(),
-            "-oBatchMode=yes".into(),
-            "-oStrictHostKeyChecking=yes".into(),
+            "-oNumberOfPasswordPrompts=1".into(),
             self.target.clone(),
             format!(
                 "python3 -I -c 'import sys;exec(sys.stdin.buffer.read({}))'",
                 HELPER.len()
             ),
         ]);
-        let req = ProcessRequest::new(TaskId(0), "ssh", ".")
+        let mut req = ProcessRequest::new(TaskId(0), "ssh", ".")
             .args(args)
-            .timeout(Some(Duration::from_secs(30)));
-        let result = ProcessRunner::new()
-            .run_with_input(req, cancel, None, Some(input))
-            .await;
+            .timeout(Some(Duration::from_secs(if confirm.is_some() {
+                90
+            } else {
+                30
+            })));
+        let runner = ProcessRunner::new();
+        let result = if interactive {
+            let (broker, environment) =
+                askpass::Broker::prepare().map_err(|e| format!("SSH askpass: {e}"))?;
+            req.environment_overrides
+                .extend(environment.map(|(k, v)| (k.into(), v.into())));
+            tokio::select! {
+                result = runner.run_with_input(req, cancel, None, Some(input)) => result,
+                Err(err) = broker.serve(self, confirm) => return Err(format!("SSH askpass: {err}")),
+            }
+        } else {
+            runner.run_with_input(req, cancel, None, Some(input)).await
+        };
         if !result.is_success() || result.stdout_truncated {
             let detail = result.stderr_lossy();
             return Err(format!(
@@ -202,10 +320,126 @@ impl SshHost {
     }
 }
 
+fn parse_port(port: &str) -> Result<u16, String> {
+    port.parse()
+        .ok()
+        .filter(|p| *p > 0 && port.bytes().all(|b| b.is_ascii_digit()))
+        .ok_or_else(|| pinara_core::tr!("workbench.window.ssh_invalid_port").to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use pinara_core::command_words;
+
+    #[test]
+    fn ssh_form_validates_ports_and_keeps_credentials_out_of_commands() {
+        for port in ["0", "65536", "-1", "+22", "abc", "22 -v"] {
+            assert!(SshHost::configured("dev", port, "", String::new()).is_err());
+        }
+        assert!(SshHost::configured("dev:2222", "22", "", String::new()).is_err());
+        assert!(SshHost::configured("dev", "", "id.pub", String::new()).is_err());
+        assert!(SshHost::configured("dev", "", "", "x\ny".into()).is_err());
+        let key = r"C:\ssh keys\id_ed25519";
+        let host = SshHost::configured("user@dev", "2222", key, "private value".into()).unwrap();
+        assert_eq!(host.address(), "user@dev:2222");
+        let words = command_words(&host.terminal(None).command);
+        assert!(words.windows(2).any(|pair| pair == ["-i", key]));
+        assert!(!words.join(" ").contains("private value"));
+        assert!(
+            !SshHost::configured("alias", "", "", String::new())
+                .unwrap()
+                .args()
+                .contains(&"-p".to_string())
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "requires the disposable loopback fixture and a built Pinara askpass executable"]
+    async fn ssh_askpass_loopback() {
+        let config = std::env::var("PINARA_SSH_TEST_CONFIG").unwrap();
+        let key = std::env::var("PINARA_SSH_TEST_KEY").unwrap();
+        let mut host =
+            SshHost::configured("pinara-loopback", "", "", "fixture password".into()).unwrap();
+        host.config = Some(config.clone());
+        let cancel = CancelToken::new();
+        let (tx, rx) = oneshot::channel::<HostKeyPrompt>();
+        let reject = async {
+            rx.await.unwrap().answer.send(false).unwrap();
+        };
+        let (result, ()) = tokio::join!(host.connect("~", cancel.clone(), tx), reject);
+        assert!(result.is_err());
+        let (tx, rx) = oneshot::channel();
+        let approve = async {
+            if let Ok(HostKeyPrompt { message, answer }) = rx.await {
+                assert!(message.contains("SHA256:"));
+                answer.send(true).unwrap();
+                true
+            } else {
+                false
+            }
+        };
+        let (result, prompted) = tokio::join!(host.connect("~", cancel.clone(), tx), approve);
+        assert_eq!(result.unwrap().path, "/fixture");
+        assert!(prompted);
+        let mut automatic = SshHost::parse("pinara-auto").unwrap();
+        automatic.config = Some(config.clone());
+        let (tx, rx) = oneshot::channel();
+        drop(rx);
+        assert_eq!(
+            automatic
+                .connect("~", cancel.clone(), tx)
+                .await
+                .unwrap()
+                .path,
+            "/fixture"
+        );
+        assert_eq!(
+            host.list("~", cancel.clone()).await.unwrap().path,
+            "/fixture"
+        );
+        let mut encrypted =
+            SshHost::configured("pinara-loopback", "", &key, "fixture passphrase".into()).unwrap();
+        encrypted.config = Some(config);
+        assert_eq!(encrypted.list("~", cancel).await.unwrap().path, "/fixture");
+
+        #[cfg(windows)]
+        {
+            use crate::terminal::{TerminalEvent, TerminalSession, TerminalSpawnRequest};
+            use pinara_core::{TerminalScreen, TerminalSize};
+            let mut request = TerminalSpawnRequest {
+                command: host.terminal(Some("/fixture")).command,
+                environment: Default::default(),
+                cwd: None,
+                size: TerminalSize::DEFAULT,
+            };
+            let _login = host.prepare_terminal_login(&mut request).unwrap();
+            assert!(
+                !request
+                    .environment
+                    .values()
+                    .any(|v| v.contains("fixture password"))
+            );
+            let (session, mut events) = TerminalSession::spawn(request).unwrap();
+            let mut screen = TerminalScreen::new(TerminalSize::DEFAULT, 100);
+            let code = tokio::time::timeout(Duration::from_secs(15), async {
+                loop {
+                    match events.recv().await.unwrap() {
+                        TerminalEvent::Output(bytes) => {
+                            screen.process_bytes(&bytes);
+                            for reply in screen.take_pending_replies() {
+                                let _ = session.write(reply);
+                            }
+                        }
+                        TerminalEvent::Exited(code) => break code,
+                    }
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(code, 43, "{}", screen.dump_plain_text());
+        }
+    }
 
     #[test]
     fn ssh_destination_and_terminal_arguments() {
