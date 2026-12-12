@@ -1,0 +1,271 @@
+[role_build_core]
+zh = "构建核心"
+en = "Build Core"
+
+[role_language_server]
+zh = "语言服务"
+en = "Language Server"
+
+[role_flash_debug]
+zh = "烧录/调试"
+en = "Flash / Debug"
+
+[role_source_debug]
+zh = "源码调试"
+en = "Source Debug"
+
+[source_manual]
+zh = "手动配置"
+en = "Manual"
+
+[source_extra_dir]
+zh = "附加搜索目录"
+en = "Extra Search Dir"
+
+[source_common_dir]
+zh = "常见安装目录"
+en = "Common Install Dir"
+
+[badge_ready]
+zh = "就绪"
+en = "Ready"
+
+[badge_missing]
+zh = "未找到"
+en = "Not Found"
+
+[badge_not_found]
+zh = "路径不存在"
+en = "Path Missing"
+
+[badge_not_a_file]
+zh = "非可执行文件"
+en = "Not Executable"
+
+[badge_wrong_tool]
+zh = "工具不匹配"
+en = "Wrong Tool"
+
+[badge_execution_failed]
+zh = "执行失败"
+en = "Execution Failed"
+
+[badge_timed_out]
+zh = "探测超时"
+en = "Timed Out"
+
+[badge_cancelled]
+zh = "已取消"
+en = "Cancelled"
+
+[detail_available]
+zh = "已通过可执行性与版本校验"
+en = "Executable and version verified"
+
+[detail_missing]
+zh = "在 PATH 与常见安装目录中未检测到该工具，可手动指定可执行文件路径"
+en = "Not found in PATH or common installation directories; you can set the executable path manually"
+
+[detail_not_found]
+zh = "指定路径不存在: {path}"
+en = "Configured path does not exist: {path}"
+
+[detail_not_a_file]
+zh = "指定路径是目录而非可执行文件，请选择具体 .exe 文件: {path}"
+en = "Configured path is a directory, not an executable; choose the executable file: {path}"
+
+[detail_wrong_tool]
+zh = "路径 {path} 不是有效的 {expected}（实际输出: {output}）"
+en = "Path {path} is not a valid {expected} (actual output: {output})"
+
+[detail_execution_failed]
+zh = "执行 {path} 失败: {detail}"
+en = "Failed to run {path}: {detail}"
+
+[detail_timed_out]
+zh = "探测 {path} 超时（>{timeout_ms} ms），已通过进程组终止"
+en = "Probing {path} timed out (>{timeout_ms} ms); terminated via process group"
+
+[detail_cancelled]
+zh = "探测任务已取消"
+en = "Probe task cancelled"
+
+[schema_tools_config]
+zh = "工具链配置文件"
+en = "toolchain configuration file"
+
+[no_output]
+zh = "(无输出)"
+en = "(no output)"
+
+[family_arm_gnu]
+zh = "Arm GNU Toolchain"
+en = "Arm GNU Toolchain"
+
+[family_keil_ac6]
+zh = "Keil Arm Compiler 6 (AC6)"
+en = "Keil Arm Compiler 6 (AC6)"
+
+[family_keil_ac5]
+zh = "Keil Arm Compiler 5 (AC5)"
+en = "Keil Arm Compiler 5 (AC5)"
+
+[family_esp_idf]
+zh = "ESP-IDF 托管工具链"
+en = "ESP-IDF Managed Toolchain"
+
+[role_st_ecosystem]
+zh = "ST 生态协同"
+en = "ST Ecosystem"
+
+[role_keil_ecosystem]
+zh = "Keil 构建"
+en = "Keil Build"
+
+[role_optional_backend]
+zh = "扩展后端"
+en = "Optional Backend"
+
+[source_keil_ini]
+zh = "Keil TOOLS.INI"
+en = "Keil TOOLS.INI"
+
+[source_registry]
+zh = "Windows 注册表"
+en = "Windows Registry"
+
+[source_env]
+zh = "环境变量"
+en = "Environment Variable"
+
+[keil_status_not_detected]
+zh = "未检测到 Keil MDK"
+en = "Keil MDK not detected"
+
+[keil_status_ready_both]
+zh = "已检测到 Keil MDK（AC6 与 AC5 均就绪）"
+en = "Keil MDK detected (AC6 and AC5 ready)"
+
+[keil_status_ac6_only]
+zh = "已检测到 Keil MDK（AC6 就绪，AC5 未安装）"
+en = "Keil MDK detected (AC6 ready, AC5 not installed)"
+
+[keil_status_ac5_only]
+zh = "已检测到 Keil MDK（AC5 就绪，AC6 未安装）"
+en = "Keil MDK detected (AC5 ready, AC6 not installed)"
+
+[keil_status_uv4_only]
+zh = "已检测到 Keil UV4（未找到可用 AC5/AC6 编译器）"
+en = "Keil UV4 detected (no AC5/AC6 compiler found)"
+
+[pack_cap_spec_ready]
+zh = "有芯片参数/SVD"
+en = "Chip Spec / SVD Ready"
+
+[pack_cap_spec_missing]
+zh = "无芯片参数/SVD"
+en = "No Chip Spec / SVD"
+
+[pack_cap_backend_ready]
+zh = "有烧录后端支持"
+en = "Flash Backend Supported"
+
+[pack_cap_backend_missing]
+zh = "无烧录后端支持"
+en = "No Flash Backend"
+
+[pack_cap_board_verified]
+zh = "已通过真板验证"
+en = "Hardware Board Verified"
+
+[pack_cap_board_unverified]
+zh = "硬件链路未验证"
+en = "Hardware Link Unverified"
+
+[pack_source_user]
+zh = "手动指定"
+en = "User Configured"
+
+[pack_source_env]
+zh = "CMSIS_PACK_ROOT"
+en = "CMSIS_PACK_ROOT"
+
+[pack_source_rtepath]
+zh = "TOOLS.INI RTEPATH"
+en = "TOOLS.INI RTEPATH"
+
+[pack_source_appdata]
+zh = "AppData Arm\\Packs"
+en = "AppData Arm\\Packs"
+
+[pack_source_mdk]
+zh = "Keil ARM\\Packs"
+en = "Keil ARM\\Packs"
+
+[req_src_target]
+zh = "Target 绑定"
+en = "Target Binding"
+
+[req_src_project]
+zh = "项目默认"
+en = "Project Default"
+
+[req_src_legacy]
+zh = "旧版配置迁移"
+en = "Migrated Legacy Hint"
+
+[req_src_implicit]
+zh = "构建类型默认"
+en = "Provider Default"
+
+[sel_src_local_target]
+zh = "本机 Target 锁定 (.pinara/local.toml)"
+en = "Local Target Override (.pinara/local.toml)"
+
+[sel_src_local_project]
+zh = "本机项目锁定 (.pinara/local.toml)"
+en = "Local Project Override (.pinara/local.toml)"
+
+[sel_src_user_default]
+zh = "用户默认套件 (tools.toml)"
+en = "User Default Profile (tools.toml)"
+
+[sel_src_req_match]
+zh = "按项目版本要求匹配"
+en = "Matched Project Requirement"
+
+[sel_src_auto]
+zh = "本机自动匹配"
+en = "Auto-detected Best"
+
+[sel_src_none]
+zh = "未找到可用套件"
+en = "No Matching Profile"
+
+[resolve_warn_local_missing]
+zh = "本机锁定的套件 `{profile_id}` 当前不可用，已回退至 `{fallback}`"
+en = "Locally pinned profile `{profile_id}` is unavailable; fell back to `{fallback}`"
+
+[resolve_warn_local_missing_none]
+zh = "本机锁定的套件 `{profile_id}` 当前不可用，且未检测到同族替代套件"
+en = "Locally pinned profile `{profile_id}` is unavailable and no fallback profile was found"
+
+[resolve_warn_local_bound_missing]
+zh = "已保存的本机绑定套件 `{profile_id}` 已不存在或被移除，请重新选择或恢复原安装路径"
+en = "Saved local compiler profile `{profile_id}` is missing or was removed; please re-select a profile or restore the original installation"
+
+[relative_path_rejected]
+zh = "工具探测拒绝非绝对路径: {path}"
+en = "Tool probing rejected non-absolute path: {path}"
+
+[untrusted_workspace_path_rejected]
+zh = "受限工作区模式下拒绝执行工作区内的可执行文件: {path}"
+en = "Refused to execute binary inside untrusted workspace in Restricted Mode: {path}"
+
+[resolve_warn_version_mismatch]
+zh = "项目偏好 `{family}` 版本前缀 `{prefix}`，当前本机解析为 `{actual}`"
+en = "Project prefers `{family}` version prefix `{prefix}`, but local resolution selected `{actual}`"
+
+[resolve_warn_family_missing]
+zh = "本机未检测到满足项目要求的 `{family}` 编译器套件"
+en = "No `{family}` compiler profile matching the project requirement was detected locally"

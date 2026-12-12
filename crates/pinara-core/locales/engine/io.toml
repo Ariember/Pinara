@@ -1,0 +1,197 @@
+[watch_init_failed]
+zh = "无法初始化系统文件监听器: {err}"
+en = "Failed to initialize file watcher: {err}"
+
+[watch_dir_failed]
+zh = "无法监听目录 {path}: {err}"
+en = "Failed to watch directory {path}: {err}"
+
+[watch_workspace_failed]
+zh = "无法监听工作区目录 {path}: {err}"
+en = "Failed to watch workspace directory {path}: {err}"
+
+[watch_event_error]
+zh = "文件监听事件错误: {err}"
+en = "File watcher event error: {err}"
+
+[conpty_unsupported]
+zh = "当前系统不支持 Windows ConPTY（需要 Windows 10 1809 或更高版本）"
+en = "Windows ConPTY is not supported on this system (requires Windows 10 1809 or later)"
+
+[terminal_empty_command]
+zh = "终端启动命令为空，请在设置中选择有效终端"
+en = "Terminal launch command is empty; select a valid terminal in Settings"
+
+[terminal_command_nul]
+zh = "终端启动命令不能包含 NUL 字符"
+en = "Terminal launch command must not contain NUL characters"
+
+[terminal_invalid_executable]
+zh = "终端可执行文件名称无效"
+en = "Terminal executable name is invalid"
+
+[terminal_command_too_long]
+zh = "终端启动命令超出 Windows 命令行长度限制"
+en = "Terminal launch command exceeds the Windows command-line length limit"
+
+[terminal_exit_reservation_failed]
+zh = "无法为终端退出事件预留队列容量"
+en = "Unable to reserve queue capacity for the terminal exit event"
+
+[terminal_io_startup]
+zh = "终端输入输出初始化"
+en = "Terminal input/output initialization"
+
+[terminal_io_closed_during_startup]
+zh = "终端输入输出在启动期间关闭"
+en = "Terminal input/output closed during startup"
+
+[terminal_process_startup]
+zh = "终端进程启动"
+en = "Terminal process startup"
+
+[terminal_invalid_environment]
+zh = "终端环境变量名称或值无效"
+en = "Terminal environment variable name or value is invalid"
+
+[terminal_no_working_directory]
+zh = "没有可用的终端工作目录"
+en = "No valid terminal working directory is available"
+
+[terminal_input_pipe_failed]
+zh = "创建终端输入管道失败: {err}"
+en = "Failed to create terminal input pipe: {err}"
+
+[terminal_output_pipe_failed]
+zh = "创建终端输出管道失败: {err}"
+en = "Failed to create terminal output pipe: {err}"
+
+[conpty_create_failed]
+zh = "创建 Windows ConPTY 失败 (HRESULT 0x{code})"
+en = "Failed to create Windows ConPTY (HRESULT 0x{code})"
+
+[terminal_launch_failed]
+zh = "无法启动终端「{program}」: {err}"
+en = "Failed to start terminal '{program}': {err}"
+
+[conpty_platform_unsupported]
+zh = "当前平台暂未启用 ConPTY 内置终端后端"
+en = "Built-in ConPTY terminal backend is not enabled on this platform"
+
+[workspace_invalid_name]
+zh = "名称无效"
+en = "Invalid name"
+
+[workspace_cannot_rename_root]
+zh = "无法重命名根目录"
+en = "Cannot rename root directory"
+
+[workspace_target_exists]
+zh = "目标名称已存在"
+en = "Target name already exists"
+
+[workspace_scan_cancelled]
+zh = "目录扫描已取消"
+en = "Directory scan cancelled"
+
+[workspace_open_cancelled]
+zh = "工作区打开已取消"
+en = "Workspace open cancelled"
+
+[workspace_not_directory]
+zh = "路径不是有效目录: {path}"
+en = "Path is not a valid directory: {path}"
+
+[search_task_aborted]
+zh = "搜索任务异常结束: {err}"
+en = "Search task terminated unexpectedly: {err}"
+
+[search_cancelled]
+zh = "搜索已取消"
+en = "Search cancelled"
+
+[app_settings_serialize_failed]
+zh = "应用设置序列化失败: {err}"
+en = "Failed to serialize application settings: {err}"
+
+[app_settings_header]
+zh = "# Pinara 用户工作台设置\n# 本文件保存在本机用户配置目录。\n\n{body}"
+en = "# Pinara User Workbench Settings\n# This file is stored in the local user configuration directory.\n\n{body}"
+
+[artifact_serialize_failed]
+zh = "构建记录序列化失败: {err}"
+en = "Failed to serialize build record: {err}"
+
+[artifact_hash_mismatch]
+zh = "产物快照哈希不匹配 ({path}): 期望 {expected}，实际 {actual}"
+en = "Artifact snapshot hash mismatch ({path}): expected {expected}, got {actual}"
+
+[artifact_capture_cancelled]
+zh = "产物快照捕获已取消"
+en = "Artifact snapshot capture cancelled"
+
+[artifact_capture_timed_out]
+zh = "产物快照捕获超时"
+en = "Artifact snapshot capture timed out"
+
+[artifact_file_too_large]
+zh = "产物或文件超出读取上限 ({path}: 超过 {limit} 字节)"
+en = "Artifact or file exceeds maximum read size ({path}: exceeds {limit} bytes)"
+
+[artifact_not_regular_file]
+zh = "目标路径不是常规文件 ({path})"
+en = "Target path is not a regular file ({path})"
+
+[bound_flash_image_unpaired_stale]
+zh = "绑定的写入镜像在本次构建中未重新生成，且不存在与当前目标、配置及 ELF 内容匹配的已配对成功记录（请重新生成镜像）: {path}"
+en = "Bound programming image was not regenerated during this build and has no prior verified record paired with the current target, configuration, and ELF content (regenerate the image): {path}"
+
+[flash_record_serialize_failed]
+zh = "烧录记录序列化失败: {err}"
+en = "Failed to serialize flash record: {err}"
+
+[project_config_serialize_failed]
+zh = "项目配置序列化失败: {err}"
+en = "Failed to serialize project configuration: {err}"
+
+[project_config_header]
+zh = "# Pinara 工程工作流配置\n# 本文件仅记录 preset / target 等工作流引用；编译宏、头文件与源文件清单始终以 CMake / Makefile / .uvprojx 为唯一权威来源。\n# 本机绝对路径、探针序列号与串口选择请保留在用户配置或 .pinara/local.toml 中。\n\n{body}"
+en = "# Pinara Project Workflow Configuration\n# This file only records workflow references such as preset / target; macros, include paths, and source lists always come from CMake / Makefile / .uvprojx.\n# Keep machine-local absolute paths, probe serial numbers, and serial port selections in user config or .pinara/local.toml.\n\n{body}"
+
+[local_config_serialize_failed]
+zh = "本机项目配置序列化失败: {err}"
+en = "Failed to serialize local project configuration: {err}"
+
+[local_config_header]
+zh = "# Pinara 本机工程覆盖配置 (.pinara/local.toml)\n# 仅保存在本机工作区（请勿提交到共享 Git 仓库），用于本机工具绝对路径覆盖与探针选择。\n\n{body}"
+en = "# Pinara Machine-Local Project Overrides (.pinara/local.toml)\n# Stored locally per workspace (do not commit to shared Git repositories) for local tool absolute path overrides and probe selection.\n\n{body}"
+
+
+
+[program_image_unreadable]
+zh = "独立烧录镜像文件不可读 ({path}): {err}"
+en = "Program image file is unreadable ({path}): {err}"
+
+[program_image_hash_mismatch]
+zh = "独立烧录镜像快照哈希不匹配 ({path}): 期望 {expected}，实际 {actual}"
+en = "Program image snapshot hash mismatch ({path}): expected {expected}, got {actual}"
+
+[tools_config_serialize_failed]
+zh = "工具链配置序列化失败: {err}"
+en = "Failed to serialize toolchain configuration: {err}"
+
+[tools_config_header]
+zh = "# Pinara 本机用户工具链配置\n# 本文件保存在本机用户配置目录，不写入共享项目 .pinara/project.toml 或 Git。\n\n{body}"
+en = "# Pinara Local User Toolchain Configuration\n# This file is stored in the local user configuration directory and is not written to shared .pinara/project.toml or Git.\n\n{body}"
+
+[workspace_path_must_be_absolute]
+zh = "工程路径必须是绝对路径"
+en = "Workspace path must be absolute"
+
+[workspace_path_serialize_failed]
+zh = "工程路径序列化失败: {err}"
+en = "Failed to serialize workspace path: {err}"
+
+[write_queue_aborted]
+zh = "持久化写入任务意外结束"
+en = "Persistence write task terminated unexpectedly"

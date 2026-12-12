@@ -1,0 +1,85 @@
+<div align="center">
+  <img src="apps/pinara/assets/app/pinara-512.png" width="128" alt="Pinara logo" />
+  <h1>Pinara</h1>
+  <p><a href="README.md">English</a> · 简体中文</p>
+  <a href="https://github.com/Ariember/Pinara/actions/workflows/windows.yml"><img alt="Windows CI" src="https://github.com/Ariember/Pinara/actions/workflows/windows.yml/badge.svg?branch=main" /></a>
+</div>
+
+Pinara 是一款面向 **Windows 11 x64** 的原生嵌入式 IDE，使用 Rust 和 GPUI 开发。打开已有的 STM32 或 ESP-IDF 工程，就能沿用本机工具链，在同一窗口里编写 C/C++、构建固件和调试开发板。
+
+[快速开始](#快速开始) · [调试 STM32](#调试-stm32) · [硬件支持](#硬件支持) · [从源码运行](#从源码运行) · [致敬与感谢](#致敬与感谢)
+
+## 工作台一览
+
+- **编辑与导航**　通过文档大纲浏览函数，按 `Tab` 接受行内补全，借助 clangd 跳转到定义或查找引用。
+- **构建与分析**　选择构建目标，从编译诊断跳到源码，查看固件的存储空间占用。构建成功后，Pinara 会记录本次产物，供烧录和调试使用。
+- **板上调试**　通过 GDB 启动或附加调试会话，单步执行源码，查看表达式、内存和外设寄存器。加载芯片的 SVD 文件后，还可以查看寄存器名称和字段。
+- **串口与协作**　以文本或十六进制查看串口数据、记录日志，在多标签终端中运行命令，或在编辑器旁查看 Git 变更和提交历史。
+
+## 快速开始
+
+从 [Releases](https://github.com/Ariember/Pinara/releases) 下载 Windows x64 便携包，用同名 `.zip.sha256` 文件核对校验值，解压后运行 `pinara.exe`。若暂无发行版，可从成功的 [Windows CI 运行记录](https://github.com/Ariember/Pinara/actions/workflows/windows.yml) 下载 `pinara-windows-x64` 构建产物。
+
+### 选择工具链
+
+Pinara 使用本机工具。请按工程类型单独安装构建工具，代码补全和跳转还需要 **clangd**。
+
+| 工程类型 | 构建工具 |
+| --- | --- |
+| STM32 CMake 或 CubeMX Makefile | Arm GNU Toolchain 和 Ninja，CMake 工程另需 CMake |
+| Keil MDK（`.uvprojx`） | 与所选目标匹配的 Arm Compiler 5 或 6 |
+| ESP-IDF | ESP-IDF 及目标芯片对应的工具链 |
+
+### 首次构建
+
+1. 打开工程目录，确认来源可靠后再信任工作区。
+2. CMake 工程按 **Ctrl+Shift+M** 载入。ESP-IDF 工程可在「设置 → 工具链 → ESP-IDF 版本」中选择 SDK。
+3. 若有多个目标，先在工程面板中选择目标，再按 **Ctrl+Shift+B** 构建。
+
+### 工程设置
+
+- **Keil MDK**　打开 `.uvprojx` 工程后选择目标，核对本机 Arm 编译器版本是否与目标配置一致。
+- **ESP-IDF**　Pinara 通过顶层 `CMakeLists.txt` 对 ESP-IDF `project.cmake` 的引用识别工程。若使用自定义入口，可在 `.pinara/project.toml` 的 `[build]` 下设置 `provider = "esp-idf"`。
+
+## 调试 STM32
+
+打开自己的 STM32 工程，构建包含调试符号的固件。以下步骤以 STM32F103（64 KiB）和 ST-LINK/V2 为例。
+
+1. 在「烧录」面板核对板卡配置、探针和固件，再执行「烧录并校验」。烧录会覆盖板上的原有固件。
+2. 在主循环中选择一行可执行代码，按 **F9** 设置断点。
+3. 启动源码调试。命中断点后，将当前作用域内的变量加入监视列表。继续运行到下次命中，比较变量的值。
+
+### 常用快捷键
+
+| 操作 | 快捷键 |
+| --- | --- |
+| 打开文件夹 / 构建目标 | `Ctrl+Shift+O` / `Ctrl+Shift+B` |
+| 跳转定义 / 查找引用 | `F12` / `Shift+F12` |
+| 打开问题面板 / 下一条诊断 | `Ctrl+Shift+D` / `F8` |
+| 切换断点 / 打开串口监视器 | `F9` / `Ctrl+Shift+U` |
+
+## 硬件支持
+
+**当前为 Alpha 版。** STM32F103（64 KiB）搭配 ST-LINK/V2 已通过真板烧录、校验和源码调试验证。烧录前请核对板卡配置和固件是否与设备匹配。
+
+ESP32 和 ESP32-C3 工程已在 Windows 上编译通过。ESP 串口烧录、JTAG 调试及 USB-UART 收发的硬件链路未验证。详见[联调记录](docs/validation/v02-system.md)和[待验项目](docs/README.md)。
+
+## 从源码运行
+
+安装 Visual Studio 2022（含 MSVC），通过 rustup 安装 Rust。仓库在 [rust-toolchain.toml](rust-toolchain.toml) 中指定了 Rust 版本。仓库不包含示例工程。将下方的 `C:\path\to\firmware` 换成自己的工程目录，在仓库根目录运行命令。
+
+```powershell
+cargo run --locked -p pinara -- "C:\path\to\firmware"
+```
+
+开发环境、检查命令和贡献者许可协议（CLA）见[开发基线](docs/baseline.md)和[贡献指南](CONTRIBUTING.md)。
+
+## 致敬与感谢
+
+感谢 [DEEIX-AI/Winc](https://github.com/DEEIX-AI/Winc) 为文件树下方的大纲、编辑器浮动控件、设置、Git 历史和终端标签提供设计参考。
+
+也感谢 [GPUI](https://www.gpui.rs/) 和 [gpui-kit](https://crates.io/crates/gpui-kit) 的贡献者提供原生界面框架和编辑器组件。
+
+## 许可证
+
+Copyright © 2026 [Ariember](https://github.com/Ariember)。Pinara 按 [GPL-3.0-only](LICENSE) 分发，单独授权的组件保留各自条款。参见[发布许可规范](docs/licensing.md)与[贡献者许可协议](CONTRIBUTING.md#4-贡献者许可协议cla)。另行商业授权须先确认相关权利并签署书面协议。请明确标识非官方构建。

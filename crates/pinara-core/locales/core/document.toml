@@ -1,0 +1,23 @@
+[lsp_non_utf8_note]
+zh = "非 UTF-8 仅保证编辑兼容，clangd 语言服务以 UTF-8 项目为主"
+en = "Non-UTF-8 files are supported for editing; clangd language services primarily target UTF-8 projects"
+
+[invalid_gbk_bytes]
+zh = "包含无效的 GBK 字节序列"
+en = "Contains invalid GBK byte sequences"
+
+[invalid_gb18030_bytes]
+zh = "包含无效的 GB18030 字节序列"
+en = "Contains invalid GB18030 byte sequences"
+
+[invalid_utf16le_odd_length]
+zh = "字节长度为奇数（{len} 字节），不是合法的 UTF-16 LE 序列"
+en = "Odd byte length ({len} bytes) is not a valid UTF-16 LE sequence"
+
+[invalid_utf16be_odd_length]
+zh = "字节长度为奇数（{len} 字节），不是合法的 UTF-16 BE 序列"
+en = "Odd byte length ({len} bytes) is not a valid UTF-16 BE sequence"
+
+[unpaired_utf16_surrogate]
+zh = "包含未配对的 UTF-16 代理项"
+en = "Contains unpaired UTF-16 surrogate code units"

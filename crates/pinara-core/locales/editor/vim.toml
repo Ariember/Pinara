@@ -1,0 +1,31 @@
+[normal]
+zh = "普通"
+en = "Normal"
+
+[insert]
+zh = "插入"
+en = "Insert"
+
+[visual]
+zh = "字符选择"
+en = "Visual"
+
+[visual_line]
+zh = "整行选择"
+en = "Visual line"
+
+[command]
+zh = "命令"
+en = "Command"
+
+[readonly]
+zh = "当前文档为只读，Vim 编辑操作未执行。"
+en = "This document is read-only. The Vim edit was not applied."
+
+[unsupported]
+zh = "此按键序列尚未包含在 Vim 基础模式中。"
+en = "This key sequence is outside the basic Vim subset."
+
+[count_limit]
+zh = "Vim 次数最多为 9999，单次重复粘贴最多为 16 MiB。"
+en = "Vim counts support up to 9999 and a repeated paste up to 16 MiB."

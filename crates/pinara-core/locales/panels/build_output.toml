@@ -1,0 +1,359 @@
+[status_idle]
+zh = "构建: 空闲"
+en = "Build: Idle"
+
+[status_running]
+zh = "构建: {stage}中..."
+en = "Build: {stage}..."
+
+[status_succeeded]
+zh = "构建: 成功"
+en = "Build: Succeeded"
+
+[status_succeeded_warnings]
+zh = "构建: 成功 (含警告)"
+en = "Build: Succeeded (Warnings)"
+
+[status_failed]
+zh = "构建: {kind}"
+en = "Build: {kind}"
+
+[status_cancelled]
+zh = "构建: 已取消"
+en = "Build: Cancelled"
+
+[status_timed_out]
+zh = "构建: 已超时"
+en = "Build: Timed Out"
+
+[jobs_label]
+zh = "并行 {jobs} 线程"
+en = "{jobs} Jobs"
+
+[jobs_tooltip]
+zh = "同时编译任务数：{jobs} 线程（对应 cmake --build -j {jobs}，点击选择）"
+en = "Parallel build jobs: {jobs} (cmake --build -j {jobs}; click to change)"
+
+[jobs_menu_title]
+zh = "编译并行线程数 (-j)"
+en = "Parallel Build Jobs (-j)"
+
+[jobs_single]
+zh = "1 线程 · 单线程（低占用）"
+en = "1 job · Single-threaded (low CPU)"
+
+[jobs_recommended]
+zh = "{jobs} 线程 · 推荐"
+en = "{jobs} jobs · Recommended"
+
+[jobs_max]
+zh = "{jobs} 线程 · 最高并行"
+en = "{jobs} jobs · Maximum"
+
+[jobs_count]
+zh = "{jobs} 线程"
+en = "{jobs} jobs"
+
+[tab_output]
+zh = "输出"
+en = "Output"
+
+[tab_flash]
+zh = "烧录"
+en = "Flash"
+
+[tab_debug]
+zh = "调试"
+en = "Debug"
+
+[tab_serial]
+zh = "串口"
+en = "Serial"
+
+[tab_problems]
+zh = "诊断"
+en = "Problems"
+
+[tab_references]
+zh = "引用"
+en = "References"
+
+[tab_git_history]
+zh = "Git 历史"
+en = "Git History"
+
+[tooltip_move_git_log_to_editor]
+zh = "将历史移到编辑区"
+en = "Move Git History to editor area"
+
+[tooltip_collapse_panel]
+zh = "收起面板"
+en = "Collapse panel"
+
+[btn_build]
+zh = "构建"
+en = "Build"
+
+[tooltip_build]
+zh = "增量构建当前 Preset 与目标 (Ctrl+Shift+B)"
+en = "Incremental build for current Preset and target (Ctrl+Shift+B)"
+
+[btn_rebuild]
+zh = "重建"
+en = "Rebuild"
+
+[tooltip_rebuild]
+zh = "清理重建（执行 --clean-first 清理并重新构建）"
+en = "Clean rebuild (runs --clean-first)"
+
+[btn_stop]
+zh = "停止"
+en = "Stop"
+
+[tooltip_stop]
+zh = "停止当前构建"
+en = "Stop current build"
+
+[btn_auto_save]
+zh = "自动保存"
+en = "Auto-Save"
+
+[tooltip_auto_save_on]
+zh = "构建前自动保存已修改文件：开（点击切换）"
+en = "Auto-save modified files before build: On (click to toggle)"
+
+[tooltip_auto_save_off]
+zh = "构建前自动保存已修改文件：关（点击切换）"
+en = "Auto-save modified files before build: Off (click to toggle)"
+
+[btn_errors_only]
+zh = "仅告警/错误"
+en = "Errors & Warnings"
+
+[tooltip_errors_only_on]
+zh = "仅看告警和错误：开（点击显示全部）"
+en = "Show errors & warnings only: On (click to show all)"
+
+[tooltip_errors_only_off]
+zh = "仅看告警和错误：关（点击筛选告警和错误）"
+en = "Show errors & warnings only: Off (click to filter)"
+
+[btn_follow]
+zh = "跟随"
+en = "Follow"
+
+[tooltip_follow_on]
+zh = "自动滚动到底部：开（点击暂停）"
+en = "Auto-scroll to bottom: On (click to pause)"
+
+[tooltip_follow_off]
+zh = "自动滚动到底部：已暂停（点击开启）"
+en = "Auto-scroll to bottom: Paused (click to resume)"
+
+[tooltip_clear_output]
+zh = "清空输出"
+en = "Clear output"
+
+[trust_gate_message]
+zh = "安全门控：当前工程处于受限模式，Pinara 不会自动执行 CMake 脚本。确认信任后可执行「{action}」（并记住此文件夹信任状态）。"
+en = "Trust Gate: This project is in Restricted Mode, so Pinara will not run CMake scripts automatically. Trust this workspace to run \"{action}\" (your choice will be remembered for this folder)."
+
+[trust_gate_confirm]
+zh = "信任工程并{action}"
+en = "Trust & {action}"
+
+[btn_cancel]
+zh = "取消"
+en = "Cancel"
+
+[artifact_snapshot_sha]
+zh = " | 快照 SHA-256: {sha}…{debug_warn}"
+en = " | Snapshot SHA-256: {sha}…{debug_warn}"
+
+[debug_warn_split]
+zh = " | ⚠ 引用分离调试信息，不可完整源码调试"
+en = " | ⚠ Split debug info referenced; full source debugging unavailable"
+
+[debug_warn_missing]
+zh = " | ⚠ 缺少内嵌调试信息，不可完整源码调试"
+en = " | ⚠ Missing embedded debug info; full source debugging unavailable"
+
+[debug_warn_no_line]
+zh = " | ⚠ 仅含符号无源码行表，可烧录校验，已禁用源码单步调试"
+en = " | ⚠ Symbols only (no line tables); flashable, source debugging disabled"
+
+[debug_warn_compressed]
+zh = " | ⚠ 含不受支持或损坏的压缩调试段，已禁用源码调试"
+en = " | ⚠ Unsupported or corrupt compressed debug sections; source debugging disabled"
+
+[dirty_source_warn]
+zh = " | ⚠ 构建期间源码有变动，建议重新构建"
+en = " | ⚠ Source files changed during build; consider rebuilding"
+
+[default_target]
+zh = "默认"
+en = "Default"
+
+[configure_included]
+zh = "，含 configure"
+en = ", with configure"
+
+[configure_skipped]
+zh = "，增量跳过 configure"
+en = ", skipped configure"
+
+[summary_succeeded]
+zh = "{action}成功（Preset: {preset}，目标: {target}，耗时 {duration_ms} ms{configure_note}）{elf_text}{artifact_text}{dirty_warn}"
+en = "{action} succeeded (Preset: {preset}, Target: {target}, {duration_ms} ms{configure_note}){elf_text}{artifact_text}{dirty_warn}"
+
+[summary_succeeded_warnings]
+zh = "{action}成功（含警告 | {preset}，目标: {target}，耗时 {duration_ms} ms{configure_note}）{elf_text}{artifact_text}{dirty_warn}"
+en = "{action} succeeded with warnings ({preset}, Target: {target}, {duration_ms} ms{configure_note}){elf_text}{artifact_text}{dirty_warn}"
+
+[preserved_snapshot]
+zh = "（已保留上次成功产物快照: SHA-256 {sha}…，{path}）"
+en = " (last successful snapshot preserved: SHA-256 {sha}…, {path})"
+
+[preserved_elf]
+zh = "（已保留上次成功产物: {path}）"
+en = " (last successful artifact preserved: {path})"
+
+[summary_cancelled]
+zh = "构建已在「{stage}」阶段取消并清理 Windows 进程树（耗时 {duration_ms} ms）"
+en = "Build cancelled during \"{stage}\" and Windows process tree terminated ({duration_ms} ms)"
+
+[summary_timed_out]
+zh = "构建在「{stage}」阶段超时并已强制回收进程树（耗时 {duration_ms} ms）"
+en = "Build timed out during \"{stage}\" and process tree was forcibly terminated ({duration_ms} ms)"
+
+[log_gap_warning]
+zh = "⚠ 日志已达上限或触发背压：已滚动淘汰 {dropped_lines} 行（{dropped_bytes} B），背压丢弃 {dropped_chunks} 块（未伪装完整日志）"
+en = "⚠ Log limit or backpressure reached: evicted {dropped_lines} lines ({dropped_bytes} B), dropped {dropped_chunks} chunks (incomplete log)"
+
+[btn_locate_diagnostics]
+zh = "定位诊断 ({count})"
+en = "Diagnostics ({count})"
+
+[btn_open_diagnostics]
+zh = "打开诊断面板"
+en = "Open Problems"
+
+[truncated_lines]
+zh = "… 仅显示最近 {max} 行匹配的输出"
+en = "… Showing last {max} matching output lines"
+
+[empty_filtered]
+zh = "当前筛选条件下无告警或错误（可关闭「仅告警/错误」查看完整输出）"
+en = "No warnings or errors under current filter (disable \"Errors & Warnings\" to view full output)"
+
+[empty_all]
+zh = "暂无输出"
+en = "No output yet"
+
+[btn_memory_details]
+zh = "空间明细 (Top {symbols} · {sections} 段)"
+en = "Memory Details (Top {symbols} · {sections} sec)"
+
+[mem_capacity_unknown]
+zh = "容量未知"
+en = "Capacity unknown"
+
+[mem_tag_high_usage]
+zh = "≥85%"
+en = "≥85%"
+
+[mem_tag_overflow]
+zh = "空间溢出"
+en = "Overflow"
+
+[mem_overflow_plus]
+zh = "+{bytes} 溢出"
+en = "+{bytes} overflow"
+
+[mem_tag_preserved]
+zh = "上次成功快照"
+en = "Last good snapshot"
+
+[mem_tag_no_line_short]
+zh = "无行表"
+en = "no line table"
+
+[mem_tag_no_dwarf_short]
+zh = "无 DWARF"
+en = "no DWARF"
+
+[mem_tag_bound_image]
+zh = "写入镜像: {format} ({size})"
+en = "Write image: {format} ({size})"
+
+[mem_note_static_stack_heap]
+zh = "含静态栈/堆保留 {size}（静态保留值 ≠ 运行时峰值）"
+en = "Incl. {size} static stack/heap reservation (not runtime peak)"
+
+[mem_note_ext_flash]
+zh = "含外部 Flash 加载段"
+en = "Contains external Flash load segments"
+
+[mem_note_unmapped]
+zh = "含未映射自定义地址段"
+en = "Contains custom unmapped address sections"
+
+[mem_note_flash_overlap]
+zh = "检测到 Flash 加载区间重叠冲突"
+en = "Overlapping Flash load segments detected"
+
+[mem_note_ram_overlay]
+zh = "含 RAM 重叠段 (OVERLAY 已去重)"
+en = "Contains overlapping RAM sections (OVERLAY deduplicated)"
+
+[mem_unknown_region]
+zh = "未知区域"
+en = "Unknown region"
+
+[mem_linker_overflow_region_sec_bytes]
+zh = "区域 {region}（段 {section}）空间溢出 +{bytes}"
+en = "Region {region} (section {section}) overflowed by +{bytes}"
+
+[mem_linker_overflow_region_bytes]
+zh = "区域 {region} 空间溢出 +{bytes}"
+en = "Region {region} overflowed by +{bytes}"
+
+[mem_linker_overflow_region_sec]
+zh = "区域 {region} 无法容纳段 {section}"
+en = "Section {section} will not fit in region {region}"
+
+[mem_armlink_program_size]
+zh = "Program Size: Code={code} RO-data={ro} RW-data={rw} ZI-data={zi}  ·  对照 Flash ≈ Code+RO+RW ({flash})，RAM = RW+ZI ({ram})"
+en = "Program Size: Code={code} RO-data={ro} RW-data={rw} ZI-data={zi}  ·  Flash ≈ Code+RO+RW ({flash}), RAM = RW+ZI ({ram})"
+
+[mem_tab_top_symbols]
+zh = "Top 符号 ({count})"
+en = "Top Symbols ({count})"
+
+[mem_tab_sections]
+zh = "驻留段明细 ({count})"
+en = "Resident Sections ({count})"
+
+[mem_symbols_click_hint]
+zh = "点击任意符号行直接跳转到源码定义"
+en = "Click any symbol row to jump to its source definition"
+
+[mem_sections_lma_vma_hint]
+zh = "按 ELF SHF_ALLOC / PT_LOAD 严格区分加载地址 (LMA Flash) 与运行地址 (VMA RAM)"
+en = "Strictly separates load address (LMA Flash) from execution address (VMA RAM) via SHF_ALLOC / PT_LOAD"
+
+[mem_empty_symbols]
+zh = "当前产物未包含可统计大小的符号表 (.symtab STT_FUNC / STT_OBJECT)"
+en = "No sized function or object symbols found in .symtab"
+
+[mem_empty_sections]
+zh = "当前产物未包含可驻留段 (SHF_ALLOC)"
+en = "No resident SHF_ALLOC sections found in artifact"
+
+[mem_section_stack_heap_badge]
+zh = "静态栈/堆保留"
+en = "Static stack/heap"
+
+[symbol_source_unavailable]
+zh = "未在当前工作区源码中定位到符号「{symbol}」（可能来自工具链运行库或未携带源码行表）"
+en = "Could not locate symbol \"{symbol}\" in workspace sources (may belong to a toolchain library or lack line info)"

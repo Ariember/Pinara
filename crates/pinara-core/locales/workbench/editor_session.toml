@@ -1,0 +1,63 @@
+[invalid_state]
+zh = "编辑会话记录无效或版本不受支持，已停止读取。"
+en = "The editor session record is invalid or uses an unsupported version."
+
+[load_failed]
+zh = "无法读取本机编辑会话。原记录已保留，可清空记录后重新开始。"
+en = "Could not read the local editor session. The existing record is preserved. Clear the history to start again."
+
+[save_failed]
+zh = "本机编辑会话保存失败。"
+en = "The local editor session could not be saved."
+
+[close_failed]
+zh = "会话保存失败，窗口尚未关闭。跳过保存会丢失本次会话变更，尚未写入的历史清理也不会生效，旧路径可能保留。"
+en = "The session could not be saved, so the window remains open. Skipping discards session changes and any history clearing that has not reached disk. Old paths may remain."
+
+[retry_close]
+zh = "重试"
+en = "Retry"
+
+[skip_close]
+zh = "跳过会话保存并退出"
+en = "Exit without saving the session"
+
+[files_title]
+zh = "最近使用的文件"
+en = "Recently used files"
+
+[folders_title]
+zh = "最近使用的文件夹"
+en = "Recently used folders"
+
+[clear]
+zh = "清空此列表"
+en = "Clear this list"
+
+[close]
+zh = "关闭列表"
+en = "Close list"
+
+[empty]
+zh = "没有可显示的记录"
+en = "There are no entries to display"
+
+[disabled]
+zh = "此类记录已关闭，可在设置中启用。"
+en = "History for these items is disabled. You can enable it in settings."
+
+[unavailable]
+zh = "该路径当前不可用，已从最近列表移除。"
+en = "This path is unavailable and has been removed from the recent list."
+
+[loading]
+zh = "正在读取本机记录…"
+en = "Reading local history…"
+
+[access_failed]
+zh = "暂时无法访问该路径，记录已保留。"
+en = "This path could not be accessed. Its history entry has been kept."
+
+[restore_skipped]
+zh = "会话恢复已停止，保留当前编辑状态。"
+en = "Session restoration stopped. Your current editing state is preserved."

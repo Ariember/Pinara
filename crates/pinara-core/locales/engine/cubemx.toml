@@ -1,0 +1,19 @@
+[exe_not_found]
+zh = "STM32CubeMX 可执行文件不存在：{path}"
+en = "STM32CubeMX executable does not exist: {path}"
+
+[exe_not_a_file]
+zh = "STM32CubeMX 路径不是文件：{path}"
+en = "STM32CubeMX path is not a file: {path}"
+
+[ioc_not_found]
+zh = "未找到 .ioc 工程文件：{path}"
+en = "CubeMX .ioc file not found: {path}"
+
+[ioc_invalid_ext]
+zh = "目标文件不是有效的 .ioc 配置文件：{path}"
+en = "Target file is not a .ioc configuration file: {path}"
+
+[launch_failed]
+zh = "启动 STM32CubeMX 失败：{err}"
+en = "Failed to launch STM32CubeMX: {err}"

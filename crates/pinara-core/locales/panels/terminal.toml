@@ -1,0 +1,251 @@
+[input_not_sent]
+zh = "终端未接收输入，请检查会话状态后重试。"
+en = "Terminal input was not sent. Check the session and try again."
+
+[tab_tooltip_exited]
+zh = "{name}（已退出，退出码 {code}）"
+en = "{name} (exited, code {code})"
+
+[tab_close_tooltip]
+zh = "关闭标签页并结束进程 ({detail})"
+en = "Close tab and terminate process ({detail})"
+
+[new_default_tooltip]
+zh = "新建默认终端：{name} (Ctrl+Shift+`)"
+en = "New default terminal: {name} (Ctrl+Shift+`)"
+
+[shell_menu_tooltip]
+zh = "选择终端类型新建标签页"
+en = "Choose shell for new terminal tab"
+
+[shell_menu_title]
+zh = "新建指定终端"
+en = "New Terminal Profile"
+
+[shell_default_item]
+zh = "{name}（默认）"
+en = "{name} (Default)"
+
+[menu_rescan_shells]
+zh = "重新检测本机终端"
+en = "Rescan Installed Shells"
+
+[menu_terminal_settings]
+zh = "终端设置…"
+en = "Terminal Settings…"
+
+[tooltip_find]
+zh = "在终端中查找 (Ctrl+Shift+F)"
+en = "Find in terminal (Ctrl+Shift+F)"
+
+[tooltip_restart]
+zh = "重新启动当前终端"
+en = "Restart active terminal"
+
+[tooltip_clear]
+zh = "清空终端输出 (Ctrl+K)"
+en = "Clear terminal output (Ctrl+K)"
+
+[tooltip_collapse]
+zh = "收起终端"
+en = "Hide terminal"
+
+[cwd_chip_tooltip]
+zh = "当前工作目录：{cwd}（点击复制）"
+en = "Working directory: {cwd} (click to copy)"
+
+[copied_cwd_notice]
+zh = "已复制终端工作目录：{cwd}"
+en = "Copied terminal working directory: {cwd}"
+
+[copied_command_notice]
+zh = "已复制终端启动命令：{cmd}"
+en = "Copied terminal launch command: {cmd}"
+
+[copied_all_output_notice]
+zh = "已复制终端全部输出"
+en = "Copied all terminal output"
+
+[scroll_to_bottom_pill]
+zh = "↓ 回到底部"
+en = "↓ Scroll to bottom"
+
+[empty_no_tabs]
+zh = "尚未打开任何终端标签页"
+en = "No terminal tabs open"
+
+[empty_no_tabs_hint]
+zh = "打开默认终端以执行构建脚本、Git 命令或嵌入式工具链指令"
+en = "Start a terminal session to run build scripts, Git commands, or embedded CLI tools"
+
+[btn_new_default]
+zh = "新建默认终端"
+en = "New Terminal"
+
+[spawn_failed_banner]
+zh = "终端启动失败：{err}"
+en = "Failed to start terminal: {err}"
+
+[btn_terminal_settings]
+zh = "终端设置"
+en = "Terminal Settings"
+
+[exited_banner]
+zh = "进程已退出（退出码 {code}）"
+en = "Process exited (code {code})"
+
+[btn_restart]
+zh = "重新启动"
+en = "Restart"
+
+[module_disabled_notice]
+zh = "终端模块已关闭，可在「设置 → 模块」中重新启用"
+en = "Terminal module is disabled; re-enable it in Settings → Modules"
+
+[spawn_task_aborted]
+zh = "终端启动任务异常中止: {err}"
+en = "Terminal spawn task aborted unexpectedly: {err}"
+
+[copied_selection_notice]
+zh = "已复制终端所选内容"
+en = "Copied terminal selection"
+
+[find_placeholder]
+zh = "在终端输出中查找…"
+en = "Find in terminal output…"
+
+[find_no_matches]
+zh = "无结果"
+en = "No results"
+
+[find_match_count]
+zh = "{current}/{total}"
+en = "{current}/{total}"
+
+[find_tooltip_case]
+zh = "区分大小写"
+en = "Match case"
+
+[find_tooltip_prev]
+zh = "上一个匹配项 (Shift+Enter)"
+en = "Previous match (Shift+Enter)"
+
+[find_tooltip_next]
+zh = "下一个匹配项 (Enter)"
+en = "Next match (Enter)"
+
+[find_tooltip_close]
+zh = "关闭查找栏 (Esc)"
+en = "Close find bar (Esc)"
+
+[rename_placeholder]
+zh = "输入标签名称（留空恢复自动标题）"
+en = "Tab title (leave empty to reset)"
+
+[ctx_copy]
+zh = "复制"
+en = "Copy"
+
+[ctx_paste]
+zh = "粘贴"
+en = "Paste"
+
+[ctx_select_all]
+zh = "全选"
+en = "Select All"
+
+[ctx_copy_all_output]
+zh = "复制全部输出"
+en = "Copy All Output"
+
+[ctx_find]
+zh = "在终端中查找…"
+en = "Find in Terminal…"
+
+[ctx_clear]
+zh = "清空终端"
+en = "Clear Terminal"
+
+[ctx_scroll_to_top]
+zh = "滚动到顶部"
+en = "Scroll to Top"
+
+[ctx_scroll_to_bottom]
+zh = "滚动到底部"
+en = "Scroll to Bottom"
+
+[ctx_new_terminal]
+zh = "新建默认终端"
+en = "New Terminal"
+
+[ctx_duplicate_tab]
+zh = "复制当前标签页"
+en = "Duplicate Tab"
+
+[ctx_restart_terminal]
+zh = "重新启动终端"
+en = "Restart Terminal"
+
+[ctx_close_terminal]
+zh = "关闭当前终端"
+en = "Close Terminal"
+
+[ctx_terminal_settings]
+zh = "终端设置…"
+en = "Terminal Settings…"
+
+[tab_ctx_rename]
+zh = "重命名标签…"
+en = "Rename Tab…"
+
+[tab_ctx_duplicate]
+zh = "复制标签页"
+en = "Duplicate Tab"
+
+[tab_ctx_restart]
+zh = "重新启动"
+en = "Restart Session"
+
+[tab_ctx_copy_command]
+zh = "复制启动命令"
+en = "Copy Launch Command"
+
+[tab_ctx_copy_cwd]
+zh = "复制当前目录"
+en = "Copy Working Directory"
+
+[tab_ctx_clear]
+zh = "清空此终端"
+en = "Clear Output"
+
+[tab_ctx_close]
+zh = "关闭标签页"
+en = "Close Tab"
+
+[tab_ctx_close_others]
+zh = "关闭其他标签页"
+en = "Close Other Tabs"
+
+[tab_ctx_close_exited]
+zh = "关闭已退出标签页"
+en = "Close Exited Tabs"
+
+[link_file_missing_notice]
+zh = "未找到终端路径对应的文件：{path}"
+en = "File not found from terminal link: {path}"
+
+[split]
+zh = "拆分终端"
+en = "Split terminal"
+
+[maximize]
+zh = "最大化终端面板"
+en = "Maximize terminal panel"
+
+[restore]
+zh = "还原终端面板"
+en = "Restore terminal panel"
+
+[close_pane]
+zh = "关闭当前分屏"
+en = "Close focused pane"

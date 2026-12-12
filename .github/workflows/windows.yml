@@ -1,0 +1,108 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all -- --check
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Install firmware build tools for integration tests
+        working-directory: ${{ runner.temp }}
+        run: |
+          $gcc = 'xpack-arm-none-eabi-gcc-15.2.1-1.1'
+          Invoke-WebRequest "https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v15.2.1-1.1/$gcc-win32-x64.zip" -OutFile gcc.zip
+          if ((Get-FileHash gcc.zip).Hash -ne 'bae6a3d1667697ce750c3b13d6d26d80973ecedc2cc87bf04869e83447fd93ea') {
+            throw 'Arm GCC checksum mismatch'
+          }
+          7z x gcc.zip -bso0
+          if ($LASTEXITCODE) { throw 'Arm GCC extraction failed' }
+          (Resolve-Path "$gcc/bin").Path >> $env:GITHUB_PATH
+          # The CMake isolation tests copy ninja.exe away from its install directory.
+          Invoke-WebRequest https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip -OutFile ninja.zip
+          if ((Get-FileHash ninja.zip).Hash -ne '07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65') {
+            throw 'Ninja checksum mismatch'
+          }
+          Expand-Archive ninja.zip -DestinationPath ninja
+          (Resolve-Path ninja).Path >> $env:GITHUB_PATH
+          if (!(Get-Command make.exe, mingw32-make.exe -ErrorAction SilentlyContinue)) {
+            choco install make -y --no-progress
+          }
+      # Avoid RUNNER~1 aliases when tests compare temporary paths with canonical paths.
+      - run: cargo test --workspace --locked --no-fail-fast -- --test-threads=1
+        env:
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
+
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Prepare license checks and standard library notices
+        run: |
+          rustup component add rust-docs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo install cargo-deny --version 0.22.3 --locked
+      - run: cargo deny check licenses sources
+      - name: Build and verify Windows x64 ZIP
+        id: package
+        run: |
+          $package = ./scripts/package-portable.ps1 -OutputDir $env:RUNNER_TEMP -Verify
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$($package.Version)") {
+            throw "Expected tag v$($package.Version), got $env:GITHUB_REF_NAME"
+          }
+          "directory=$(Split-Path -Parent $package.ZipPath)" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pinara-windows-x64
+          path: ${{ steps.package.outputs.directory }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [checks, portable]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pinara-windows-x64
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check *.zip.sha256
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          flags=()
+          if [[ ${GITHUB_REF_NAME%%+*} == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --notes "Corresponding source for $GITHUB_SHA and third-party notices are included in the portable ZIP under source/ and licenses/." \
+            --generate-notes "${flags[@]}" *.zip *.zip.sha256

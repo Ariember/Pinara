@@ -1,0 +1,503 @@
+[scan_cancelled]
+zh = "CMake 工程只读扫描已取消"
+en = "Read-only CMake workspace scan cancelled"
+
+[configure_cancelled]
+zh = "CMake 配置已取消"
+en = "CMake configure cancelled"
+
+[preset_missing_binary_dir]
+zh = "configurePreset \"{name}\" 未定义 binaryDir，Pinara 不会猜测构建目录"
+en = "configurePreset \"{name}\" does not define binaryDir; Pinara will not guess a build directory"
+
+[preset_not_selectable]
+zh = "configurePreset \"{name}\" 当前不可选（hidden={hidden}，条件={condition}）"
+en = "configurePreset \"{name}\" is not selectable (hidden={hidden}, condition={condition})"
+
+[configure_op_label]
+zh = "CMake 配置 ({preset})"
+en = "CMake configure ({preset})"
+
+[configure_ok_missing_reply]
+zh = "CMake 配置返回 0，但在 {build_dir} 中未找到 client-pinara File API 回复索引"
+en = "CMake configure exited 0, but no client-pinara File API reply index was found in {build_dir}"
+
+[assess_missing_binary_dir]
+zh = "configurePreset \"{name}\" 缺少 binaryDir"
+en = "configurePreset \"{name}\" is missing binaryDir"
+
+[assess_no_cache]
+zh = "构建目录尚无 CMakeCache.txt，首次构建需先执行 configure"
+en = "No CMakeCache.txt in build directory; initial build requires configure"
+
+[assess_read_cache_failed]
+zh = "无法读取 CMakeCache.txt ({err})，需重新配置"
+en = "Unable to read CMakeCache.txt ({err}); reconfigure required"
+
+[assess_source_mismatch]
+zh = "CMakeCache.txt 记录的源码目录 ({cached}) 与当前工程目录 ({current}) 不一致"
+en = "Source directory in CMakeCache.txt ({cached}) does not match the current workspace ({current})"
+
+[assess_preset_mismatch]
+zh = "构建目录 {build_dir} 归属于预设 {cached}，当前选择为 {selected}。请为各预设使用独立的 binaryDir。"
+en = "Build directory {build_dir} belongs to preset {cached}, but {selected} was selected. Use a separate binaryDir for each preset."
+
+[assess_shared_preset_cache]
+zh = "构建目录 {build_dir} 未记录预设归属，预设 {selected} 与 {other} 共用 binaryDir。请分别配置到新的独立目录。"
+en = "Build directory {build_dir} has no recorded preset and presets {selected} and {other} share binaryDir. Configure into separate unused directories."
+
+[file_api_preset_mismatch]
+zh = "File API 回复与当前选择的预设 {selected} 不匹配，请重新配置。"
+en = "File API reply does not match selected preset {selected}. Configure again."
+
+[assess_generator_mismatch]
+zh = "CMakeCache.txt 生成器为 \"{cached}\"，但 Preset \"{preset}\" 要求 \"{expected}\""
+en = "CMakeCache.txt uses generator \"{cached}\", but preset \"{preset}\" requires \"{expected}\""
+
+[assess_toolchain_mismatch]
+zh = "CMakeCache.txt 工具链文件 ({cached}) 与 Preset \"{preset}\" 指定的工具链 ({expected}) 不一致"
+en = "Toolchain file in CMakeCache.txt ({cached}) does not match the toolchain specified by preset \"{preset}\" ({expected})"
+
+[assess_missing_build_ninja]
+zh = "构建目录缺少 build.ninja，需重新配置"
+en = "Build directory is missing build.ninja; reconfigure required"
+
+[assess_missing_file_api]
+zh = "构建目录尚无 client-pinara File API 回复，需执行 configure 写入查询"
+en = "No client-pinara File API reply in build directory; configure required to write query"
+
+[assess_invalid_file_api]
+zh = "现有 File API 回复无效 ({err})，需重新配置"
+en = "Existing File API reply is invalid ({err}); reconfigure required"
+
+[assess_config_updated]
+zh = "配置文件 {path} 较上次 configure 有更新"
+en = "Configuration file {path} changed since last configure"
+
+[log_error]
+zh = "[错误] {message}"
+en = "[Error] {message}"
+
+[log_mutex]
+zh = "[互斥] {message}"
+en = "[Error: Busy] {message}"
+
+[log_incompatible]
+zh = "[不兼容] {message}"
+en = "[Error: Incompatible] {message}"
+
+[log_finished]
+zh = "[结束] {message}"
+en = "[Finished] {message}"
+
+[build_dir_busy]
+zh = "构建目录 {build_dir} 正被任务 #{task_id}（{operation}）占用，请等待完成或取消该任务"
+en = "Build directory {build_dir} is busy with task #{task_id} ({operation}); wait for it to finish or cancel it"
+
+[assess_task_failed]
+zh = "检测构建目录状态失败 ({err})"
+en = "Failed to inspect build directory status ({err})"
+
+[build_dir_incompatible_stopped]
+zh = "构建目录不兼容，已停止（未删除旧目录）: {reason}；请改用新构建目录或手动清理后重试"
+en = "Incompatible build directory; stopped without deleting the existing directory: {reason}. Use a different build directory or clean it manually and retry"
+
+[log_needs_configure]
+zh = "需要执行 CMake configure：{reason}"
+en = "CMake configure required: {reason}"
+
+[log_requested_configure]
+zh = "按请求执行 CMake configure（preset={preset}）"
+en = "Running requested CMake configure (preset={preset})"
+
+[file_api_query_write_failed]
+zh = "写入 client-pinara File API 查询失败: {err}"
+en = "Failed to write client-pinara File API query: {err}"
+
+[log_start_configure]
+zh = "[任务 #{task_id}] 启动配置: {cmd}（工作目录: {cwd}）"
+en = "[Task #{task_id}] Starting configure: {cmd} (cwd: {cwd})"
+
+[log_file_api_parsed]
+zh = "已解析 client-pinara File API（{index}），发现 {count} 个可执行目标"
+en = "Parsed client-pinara File API ({index}); found {count} executable target(s)"
+
+[configure_ok_missing_matching_reply]
+zh = "CMake 配置返回 0，但在 {build_dir} 中未找到匹配的 client-pinara File API 回复索引"
+en = "CMake configure exited 0, but no matching client-pinara File API reply index was found in {build_dir}"
+
+[file_api_parse_failed]
+zh = "解析 client-pinara File API 失败: {err}"
+en = "Failed to parse client-pinara File API: {err}"
+
+[log_skip_configure_up_to_date]
+zh = "构建目录 {build_dir} 已是最新配置，跳过重复 configure（直接增量构建）"
+en = "Build directory {build_dir} is up to date; skipping configure for incremental build"
+
+[default_executable_target]
+zh = "默认可执行目标"
+en = "default executable target"
+
+[single_configuration]
+zh = "单配置"
+en = "single-config"
+
+[selected_target_missing]
+zh = "所选目标 \"{target}\" 不存在于当前 preset \"{preset}\"、配置 \"{config}\" 的 File API 可执行目标列表中"
+en = "Selected target \"{target}\" was not found among File API executable targets for preset \"{preset}\" and configuration \"{config}\""
+
+[log_start_build]
+zh = "[任务 #{task_id}] 启动构建: {cmd}"
+en = "[Task #{task_id}] Starting build: {cmd}"
+
+[elf_mtime_unchanged]
+zh = "（增量未重新链接，时间戳未变）"
+en = " (incremental no-op; timestamp unchanged)"
+
+[elf_mtime_updated]
+zh = "（已更新）"
+en = " (updated)"
+
+[log_elf_verified]
+zh = "已校验 ELF 产物: {path}（{bytes} 字节，{bits}-bit {endian} {machine}）{note}"
+en = "Verified ELF artifact: {path} ({bytes} bytes, {bits}-bit {endian} {machine}){note}"
+
+[elf_verify_task_failed]
+zh = "校验 ELF 产物任务异常: {err}"
+en = "ELF artifact verification task failed: {err}"
+
+[snapshot_warn_split_dwarf]
+zh = "（[警告] ELF 引用分离调试信息 .dwo/debuglink，快照不含完整符号，不可用于完整源码调试）"
+en = " ([Warning] ELF references split debug info (.dwo/debuglink); snapshot lacks full symbols and cannot be used for full source debugging)"
+
+[snapshot_warn_no_dwarf]
+zh = "（[警告] ELF 缺少内嵌 DWARF 调试信息，可烧录但不可用于完整源码调试）"
+en = " ([Warning] ELF lacks embedded DWARF debug info; flashable, but cannot be used for full source debugging)"
+
+[snapshot_warn_no_debug_line]
+zh = "（[警告] 产物仅含符号但缺少 .debug_line 源码行表，可烧录校验，已禁用源码单步调试）"
+en = " ([Warning] Artifact has symbols without .debug_line source line tables; flashable, source-level debugging disabled)"
+
+[snapshot_warn_unsupported_compressed_dwarf]
+zh = "（[警告] 产物包含不受支持或损坏的压缩调试段，可烧录校验，已禁用源码单步调试）"
+en = " ([Warning] Artifact contains unsupported or corrupt compressed debug sections; flashable, source-level debugging disabled)"
+
+[log_bound_flash_image]
+zh = "已绑定实际写入镜像: [{format}] {bytes} 字节，SHA-256 {sha256}…，{path}"
+en = "Bound programming image: [{format}] {bytes} bytes, SHA-256 {sha256}…, {path}"
+
+[log_memory_usage_summary]
+zh = "固件静态空间: Flash {flash} · RAM {ram}{delta}"
+en = "Firmware static memory: Flash {flash} · RAM {ram}{delta}"
+
+[bound_flash_image_missing]
+zh = "已配置绑定烧录镜像 [flash].image_path，但构建后未找到文件: {path}"
+en = "Configured [flash].image_path was not found after build: {path}"
+
+[bound_flash_image_stale]
+zh = "本次构建已重新生成 ELF，但绑定的烧录镜像未同步更新（拒绝绑定旧镜像）: {path}"
+en = "ELF was relinked during this build, but the bound programming image was not updated (refusing stale image): {path}"
+
+[log_snapshot_created]
+zh = "已建立产物快照: SHA-256 {sha256}，{path}{warning}"
+en = "Created artifact snapshot: SHA-256 {sha256}, {path}{warning}"
+
+[snapshot_failed]
+zh = "产物快照失败: {err}"
+en = "Artifact snapshot failed: {err}"
+
+[default_target_short]
+zh = "默认"
+en = "default"
+
+[log_build_completed]
+zh = "[完成] {action}成功（preset={preset}，目标={target}，耗时 {duration_ms} ms）"
+en = "[Done] {action} succeeded (preset={preset}, target={target}, {duration_ms} ms)"
+
+[verify_elf_missing]
+zh = "构建返回 0，但目标产物 {path} 不存在或无法读取: {err}"
+en = "Build exited 0, but target artifact {path} does not exist or cannot be read: {err}"
+
+[verify_elf_not_file]
+zh = "目标产物路径不是常规文件: {path}"
+en = "Target artifact path is not a regular file: {path}"
+
+[verify_elf_empty]
+zh = "目标产物为空文件 (0 字节): {path}"
+en = "Target artifact is empty (0 bytes): {path}"
+
+[verify_elf_open_failed]
+zh = "无法打开目标产物 {path}: {err}"
+en = "Failed to open target artifact {path}: {err}"
+
+[verify_elf_read_header_failed]
+zh = "读取目标产物头部失败 {path}: {err}"
+en = "Failed to read target artifact header {path}: {err}"
+
+[verify_elf_invalid_magic]
+zh = "目标产物 {path} 缺少有效 ELF 魔数头（读取 {bytes} 字节）"
+en = "Target artifact {path} lacks a valid ELF header ({bytes} bytes read)"
+
+[file_api_query_serialize_failed]
+zh = "File API query 序列化失败: {err}"
+en = "Failed to serialize File API query: {err}"
+
+[file_api_read_task_failed]
+zh = "读取 CMake File API 任务失败: {err}"
+en = "CMake File API read task failed: {err}"
+
+[file_api_index_parse_failed]
+zh = "index JSON 解析失败: {err}"
+en = "Failed to parse index JSON: {err}"
+
+[file_api_missing_client_reply]
+zh = "最新回复 {index} 中不包含 `{client}/query.json` 响应，请先通过 Pinara 写入查询并重新配置"
+en = "Latest reply {index} does not contain a `{client}/query.json` response; write the query via Pinara and reconfigure"
+
+[file_api_query_error]
+zh = "CMake File API 查询返回错误: {err}"
+en = "CMake File API query returned an error: {err}"
+
+[file_api_missing_responses]
+zh = "client-pinara reply 缺少 responses 数组"
+en = "client-pinara reply is missing the responses array"
+
+[file_api_object_warning]
+zh = "File API 对象响应告警: {err}"
+en = "File API object response warning: {err}"
+
+[file_api_missing_codemodel]
+zh = "client-pinara responses 缺少 codemodel-v2 引用"
+en = "client-pinara responses are missing a codemodel-v2 reference"
+
+[file_api_source_dir_mismatch]
+zh = "File API 源码目录不匹配：回复记录为 {reply}，当前工作区为 {expected}"
+en = "File API source directory mismatch: reply reports {reply}, current workspace is {expected}"
+
+[file_api_build_dir_mismatch]
+zh = "File API 构建目录不匹配：回复记录为 {reply}，当前配置构建目录为 {expected}"
+en = "File API build directory mismatch: reply reports {reply}, configured build directory is {expected}"
+
+[file_api_toolchains_read_failed]
+zh = "toolchains-v1 读取失败: {err}"
+en = "Failed to read toolchains-v1: {err}"
+
+[file_api_missing_toolchains]
+zh = "File API 回复未包含 toolchains-v1"
+en = "File API reply does not include toolchains-v1"
+
+[file_api_cache_read_failed]
+zh = "cache-v2 读取失败: {err}"
+en = "Failed to read cache-v2: {err}"
+
+[file_api_cmake_files_read_failed]
+zh = "cmakeFiles-v1 读取失败: {err}"
+en = "Failed to read cmakeFiles-v1: {err}"
+
+[file_api_missing_compile_commands]
+zh = "构建目录尚未生成 compile_commands.json（请确认使用 Ninja/Makefile 生成器且启用 CMAKE_EXPORT_COMPILE_COMMANDS=ON）"
+en = "compile_commands.json was not generated in the build directory (ensure a Ninja/Makefile generator and CMAKE_EXPORT_COMPILE_COMMANDS=ON)"
+
+[file_api_conflicting_compile_commands]
+zh = "compile_commands.json 检测到 {count} 个源文件存在多套冲突编译命令（建议拆分专用 preset/构建目录，避免 clangd 歧义）"
+en = "compile_commands.json has {count} source file(s) with conflicting compile commands (consider separate presets/build directories to avoid clangd ambiguity)"
+
+[read_failed]
+zh = "读取失败: {err}"
+en = "Read failed: {err}"
+
+[json_parse_failed]
+zh = "JSON 解析失败: {err}"
+en = "JSON parse failed: {err}"
+
+[presets_read_task_failed]
+zh = "读取 CMakePresets 任务失败: {err}"
+en = "CMakePresets read task failed: {err}"
+
+[preset_duplicate_configure]
+zh = "重复定义的 configurePreset \"{name}\"（首次定义位于 {first_file}）"
+en = "Duplicate configurePreset \"{name}\" (first defined in {first_file})"
+
+[preset_duplicate_build]
+zh = "重复定义的 buildPreset \"{name}\""
+en = "Duplicate buildPreset \"{name}\""
+
+[preset_include_cycle]
+zh = "检测到 CMakePresets include 循环引用，已中止递归加载"
+en = "Circular include detected in CMakePresets; recursive loading aborted"
+
+[preset_read_file_failed]
+zh = "无法读取文件: {err}"
+en = "Unable to read file: {err}"
+
+[preset_json_syntax_error]
+zh = "JSON 语法错误: {err}"
+en = "JSON syntax error: {err}"
+
+[preset_root_must_be_object]
+zh = "根节点必须是 JSON 对象"
+en = "Root element must be a JSON object"
+
+[preset_version_out_of_range]
+zh = "CMakePresets version={version} 超出当前已验证版本范围（1..={max}），已尝试兼容解析"
+en = "CMakePresets version={version} is outside the verified range (1..={max}); attempting best-effort parsing"
+
+[preset_missing_version]
+zh = "缺少必需的整数 `version` 字段"
+en = "Missing required integer `version` field"
+
+[preset_include_missing]
+zh = "include 引用的预设文件不存在: {path}"
+en = "Included preset file does not exist: {path}"
+
+[preset_configure_non_object]
+zh = "configurePresets 中存在非对象条目"
+en = "Non-object entry found in configurePresets"
+
+[preset_configure_missing_name]
+zh = "configurePreset 缺少字符串 `name` 字段"
+en = "configurePreset is missing string `name` field"
+
+[preset_build_missing_name]
+zh = "buildPreset 缺少字符串 `name` 字段"
+en = "buildPreset is missing string `name` field"
+
+[preset_missing_binary_dir_issue]
+zh = "未指定 binaryDir；Pinara 不会猜测构建目录，请在该 preset 中补充 binaryDir"
+en = "binaryDir is not specified; Pinara will not guess a build directory—please add binaryDir to this preset"
+
+[preset_configure_cycle]
+zh = "configurePreset \"{name}\" 存在循环继承"
+en = "configurePreset \"{name}\" has circular inheritance"
+
+[preset_cannot_inherit_user]
+zh = "CMakePresets.json 中的 \"{name}\" 不能继承 CMakeUserPresets.json 中的 \"{parent}\""
+en = "\"{name}\" in CMakePresets.json cannot inherit from \"{parent}\" in CMakeUserPresets.json"
+
+[preset_parent_not_found]
+zh = "configurePreset \"{name}\" 继承的父预设 \"{parent}\" 未找到"
+en = "Parent preset \"{parent}\" inherited by configurePreset \"{name}\" was not found"
+
+[preset_build_cycle]
+zh = "buildPreset \"{name}\" 存在循环继承"
+en = "buildPreset \"{name}\" has circular inheritance"
+
+[preset_unknown_macro]
+zh = "未识别的 CMake preset 宏 {macro}，已原样保留"
+en = "Unrecognized CMake preset macro {macro}; kept verbatim"
+
+[preset_skipped_vendor_macro]
+zh = "跳过未求值的厂商宏 {macro}"
+en = "Skipped unevaluated vendor macro {macro}"
+
+[cond_not_object]
+zh = "condition 不是有效 JSON 对象"
+en = "condition is not a valid JSON object"
+
+[cond_missing_type]
+zh = "condition 缺少 type 字段"
+en = "condition is missing the type field"
+
+[cond_const_false]
+zh = "condition const 为 false"
+en = "condition const evaluated to false"
+
+[cond_const_missing_value]
+zh = "condition const 缺少布尔 value"
+en = "condition const is missing boolean value"
+
+[cond_missing_lhs_rhs]
+zh = "condition {kind} 缺少 lhs/rhs"
+en = "condition {kind} is missing lhs/rhs"
+
+[cond_comparison_failed]
+zh = "{kind} 不满足: \"{lhs}\" vs \"{rhs}\""
+en = "{kind} not satisfied: \"{lhs}\" vs \"{rhs}\""
+
+[cond_missing_string]
+zh = "condition {kind} 缺少 string"
+en = "condition {kind} is missing string"
+
+[cond_missing_list]
+zh = "condition {kind} 缺少 list"
+en = "condition {kind} is missing list"
+
+[cond_in_list_failed]
+zh = "{kind} 不满足: \"{value}\""
+en = "{kind} not satisfied: \"{value}\""
+
+[cond_missing_conditions]
+zh = "condition {kind} 缺少 conditions"
+en = "condition {kind} is missing conditions"
+
+[cond_any_of_none]
+zh = "anyOf 中没有任何子条件满足"
+en = "None of the conditions in anyOf were satisfied"
+
+[cond_not_missing_condition]
+zh = "condition not 缺少 condition"
+en = "condition not is missing condition"
+
+[cond_not_negated_false]
+zh = "not 条件取反后为 false"
+en = "Negated condition evaluated to false"
+
+[cond_unsupported_offline]
+zh = "未离线求值的条件类型 \"{kind}\"，将交由 CMake 判定"
+en = "Condition type \"{kind}\" is not evaluated offline and will be left to CMake"
+
+[preset_name_empty]
+zh = "Preset 名称不能为空"
+en = "Preset name cannot be empty"
+
+[preset_existing_parse_failed]
+zh = "现有 CMakePresets.json 解析失败，拒绝覆盖: {err}"
+en = "Failed to parse existing CMakePresets.json; refusing to overwrite: {err}"
+
+[preset_existing_not_object]
+zh = "现有 CMakePresets.json 根节点不是 JSON 对象，拒绝覆盖"
+en = "Root of existing CMakePresets.json is not a JSON object; refusing to overwrite"
+
+[preset_existing_configure_not_array]
+zh = "现有 CMakePresets.json 中的 configurePresets 不是数组，拒绝覆盖"
+en = "configurePresets in existing CMakePresets.json is not an array; refusing to overwrite"
+
+[preset_existing_duplicate_name]
+zh = "现有 CMakePresets.json 已存在同名 preset \"{name}\"，为避免覆盖用户配置已取消合并"
+en = "Existing CMakePresets.json already contains preset \"{name}\"; merge cancelled to avoid overwriting user configuration"
+
+[preset_serialize_failed]
+zh = "CMakePresets.json 序列化失败: {err}"
+en = "Failed to serialize CMakePresets.json: {err}"
+
+[preset_invalid_target_path]
+zh = "无效的目标路径: {path}"
+en = "Invalid target path: {path}"
+
+[assess_make_program_mismatch]
+zh = "CMakeCache.txt 中的 CMAKE_MAKE_PROGRAM ({cached}) 与当前选定 Ninja ({expected}) 不一致，需重新配置"
+en = "CMAKE_MAKE_PROGRAM in CMakeCache.txt ({cached}) differs from the selected Ninja ({expected}); reconfigure required"
+
+[assess_compiler_mismatch]
+zh = "CMakeCache.txt 中的 C 编译器 ({cached}) 与当前选定套件 ({expected}) 不一致"
+en = "C compiler in CMakeCache.txt ({cached}) differs from the selected toolchain profile ({expected})"
+
+[log_toolchain_isolated_dir]
+zh = "已按编译器套件 `{profile}` 启用隔离构建目录: {build_dir}"
+en = "Using isolated build directory for compiler profile `{profile}`: {build_dir}"
+
+[log_toolchain_verified]
+zh = "File API 工具链核验通过: 编译器与 CMAKE_MAKE_PROGRAM 均匹配锁定套件 `{profile}`"
+en = "File API toolchain verification passed: compiler and CMAKE_MAKE_PROGRAM match locked profile `{profile}`"
+
+[log_toolchain_discrepancy]
+zh = "[告警] File API 工具链后验差异: {detail}"
+en = "[Warning] Post-configure File API toolchain discrepancy: {detail}"
+
+[user_preset_existing_parse_failed]
+zh = "现有 CMakeUserPresets.json 解析失败，拒绝覆盖: {err}"
+en = "Failed to parse existing CMakeUserPresets.json; refusing to overwrite: {err}"
+
+[toolchain_lock_unsatisfied_stopped]
+zh = "CMake 实际采用的工具链与锁定套件不一致，已阻止构建（{details}）。请检查 CMakePresets.json 的 environment/cacheVariables 或工具链文件中的硬编码编译器覆盖，或重新配置匹配的套件"
+en = "CMake selected a toolchain that does not match the locked profile; stopped before build ({details}). Check CMakePresets.json environment/cacheVariables or hardcoded compiler overrides in your toolchainFile, or select a matching profile"

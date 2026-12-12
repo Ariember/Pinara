@@ -1,0 +1,51 @@
+[note_official_msi]
+zh = "官方 MSI 安装包"
+en = "Official MSI installer"
+
+[note_ninja_portable]
+zh = "用户级便携安装，无需管理员权限"
+en = "Per-user portable install, no admin privileges required"
+
+[note_arm_gnu_bundle]
+zh = "同时安装 arm-none-eabi-gcc 与 arm-none-eabi-gdb"
+en = "Installs both arm-none-eabi-gcc and arm-none-eabi-gdb"
+
+[note_llvm_bundle]
+zh = "同时安装 clangd 与 clang-format"
+en = "Installs both clangd and clang-format"
+
+[note_openocd_scripts]
+zh = "附带内置 STM32 / ST-Link 脚本目录"
+en = "Includes built-in STM32 / ST-Link scripts"
+
+[note_clang_format_uv]
+zh = "轻量独立安装（~2 MB，无需管理员权限）"
+en = "Lightweight standalone install (~2 MB, no admin privileges required)"
+
+[note_clang_format_pip]
+zh = "轻量独立安装（无需管理员权限）"
+en = "Lightweight standalone install (no admin privileges required)"
+
+[note_llvm_full_suite]
+zh = "完整 LLVM 套件（同时安装 clangd 与 clang-format）"
+en = "Full LLVM suite (installs both clangd and clang-format)"
+
+[note_cmake_format_uv]
+zh = "安装 cmake-format 独立工具"
+en = "Installs standalone cmake-format"
+
+[note_cmake_format_pip]
+zh = "通过 Python pip 安装 cmakelang"
+en = "Installs cmakelang via Python pip"
+
+[note_rustfmt_component]
+zh = "为当前 Rust 工具链添加 rustfmt 组件"
+en = "Adds rustfmt component to the active Rust toolchain"
+
+[note_go_toolchain]
+zh = "安装 Go 工具链（内置 gofmt）"
+en = "Installs the Go toolchain (includes gofmt)"
+
+[note_prettier_global]
+zh = "全局安装 Prettier（覆盖 JS/TS/JSON/YAML/MD）"
+en = "Installs Prettier globally (JS/TS/JSON/YAML/MD)"

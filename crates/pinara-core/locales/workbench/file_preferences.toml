@@ -1,0 +1,91 @@
+[tree_indent_guides_desc]
+zh = "在展开的目录下绘制层级线。"
+en = "Draw hierarchy lines beneath expanded folders."
+
+[tree_full_name_on_hover_desc]
+zh = "指向树中条目时展示完整名称，包括紧凑目录的各段名称。"
+en = "Point to a tree entry to read its entire name, including compact folder segments."
+
+[show_file_details_desc]
+zh = "文件提示框显示磁盘字节数和 UTC 修改时间。读取失败会显示提示。"
+en = "File tooltips include the on-disk byte count and modification time in UTC. Read failures are reported."
+
+[tree_exclude_patterns_desc]
+zh = "每行一个 glob，仅影响文件树。*.o 匹配任意层级，src/*.o 匹配相对根目录的路径，** 跨目录。隐藏目录也隐藏其子项。最多 64 条、总计 8192 字节，每条 512 字节和 32 个通配结构。"
+en = "One glob per line, affecting only the tree. *.o matches at any depth, src/*.o is relative to the workspace, and ** spans folders. Hidden folders include their descendants. Maximum 64 patterns, 8192 bytes total, 512 bytes and 32 wildcard constructs per pattern."
+
+[copy_path_separator_desc]
+zh = "选择文件树和编辑标签复制完整路径时使用的目录分隔符。"
+en = "Choose directory separators for absolute paths copied from the tree and editor tabs."
+
+[copy_relative_path_separator_desc]
+zh = "单独选择相对于工作区根目录的路径格式。"
+en = "Choose the format of paths relative to the workspace root independently."
+
+[native_separator]
+zh = "保持本机路径格式"
+en = "Keep the native path format"
+
+[forward_separator]
+zh = "使用 /"
+en = "Use /"
+
+[backward_separator]
+zh = '使用 \'
+en = 'Use \'
+
+[exclude_placeholder]
+zh = "*.o\n**/缓存\nbuild/**"
+en = "*.o\n**/cache\nbuild/**"
+
+[apply_exclusions]
+zh = "应用隐藏规则"
+en = "Apply hiding rules"
+
+[exclusion_error]
+zh = "隐藏规则未应用。{reason}"
+en = "Hiding rules were not applied. {reason}"
+
+[invalid_pattern]
+zh = "规则必须包含文件名或目录名。"
+en = "A pattern must contain a file or folder name."
+
+[oversized_input]
+zh = "保存的规则超出编辑上限，未放入输入框。可以输入新规则后应用，或重置清空；原配置尚未修改。"
+en = "The saved rules exceed the editing limit and were not put in the input field. Apply replacement rules or reset to clear them. The saved configuration has not been changed."
+
+[pattern_limit]
+zh = "规则超出上限或包含控制字符。最多 64 条、总计 8192 字节，每条不超过 512 字节和 32 个通配结构。"
+en = "The rules exceed a limit or contain control characters. Use at most 64 patterns, 8192 bytes total, and 512 bytes with 32 wildcard constructs per pattern."
+
+[copy_absolute]
+zh = "复制完整文件路径"
+en = "Copy full file path"
+
+[copied]
+zh = "路径已放入剪贴板。"
+en = "The path is now on the clipboard."
+
+[path_unavailable]
+zh = "无法生成所选路径，剪贴板内容未更改。"
+en = "The requested path could not be produced. The clipboard was left unchanged."
+
+[details]
+zh = "磁盘大小 {bytes} 字节\n修改于 {modified}"
+en = "On-disk size {bytes} bytes\nModified {modified}"
+
+[unknown_time]
+zh = "时间不可用"
+en = "Time unavailable"
+
+[details_loading]
+zh = "正在读取磁盘属性…"
+en = "Reading on-disk properties…"
+
+[details_unavailable]
+zh = "无法读取磁盘属性，文件可能已移动或不可访问。"
+en = "On-disk properties could not be read. The file may have moved or become inaccessible."
+
+[details_timeout]
+zh = "读取磁盘属性已超时。"
+en = "Reading on-disk properties timed out."

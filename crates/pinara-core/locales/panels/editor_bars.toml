@@ -1,0 +1,139 @@
+[find_placeholder]
+zh = "在当前文件中查找…"
+en = "Find in current file…"
+
+[replace_placeholder]
+zh = "替换为…"
+en = "Replace with…"
+
+[goto_placeholder]
+zh = "跳转到行[:列]，例如 42 或 42:8"
+en = "Go to line[:col], e.g. 42 or 42:8"
+
+[no_matches]
+zh = "无匹配"
+en = "No matches"
+
+[tooltip_toggle_replace]
+zh = "展开/收起替换"
+en = "Toggle Replace"
+
+[tooltip_match_case]
+zh = "区分大小写 (Alt+C)"
+en = "Match Case (Alt+C)"
+
+[tooltip_prev_match]
+zh = "上一个匹配 (Shift+Enter)"
+en = "Previous Match (Shift+Enter)"
+
+[tooltip_next_match]
+zh = "下一个匹配 (Enter)"
+en = "Next Match (Enter)"
+
+[tooltip_close_find]
+zh = "关闭查找 (Esc)"
+en = "Close Find (Esc)"
+
+[btn_replace]
+zh = "替换"
+en = "Replace"
+
+[btn_replace_all]
+zh = "全部替换"
+en = "Replace All"
+
+[goto_label]
+zh = "跳转行 (1–{total})"
+en = "Go to Line (1–{total})"
+
+[btn_goto]
+zh = "跳转"
+en = "Go"
+
+[tooltip_close]
+zh = "关闭"
+en = "Close"
+
+[match_count]
+zh = "{current}/{total}"
+en = "{current}/{total}"
+
+[tooltip_whole_word]
+zh = "仅匹配完整单词 (Alt+W)"
+en = "Match complete words (Alt+W)"
+
+[tooltip_regex]
+zh = "按正则表达式查找 (Alt+R)"
+en = "Search using a regular expression (Alt+R)"
+
+[selection]
+zh = "选区"
+en = "Selection"
+
+[tooltip_selection]
+zh = "将查找范围限制到所选文本"
+en = "Limit the search to the selected text"
+
+[select_all]
+zh = "全部选中"
+en = "Select all"
+
+[tooltip_select_all]
+zh = "将每个匹配结果设为编辑选区 (Alt+Enter)"
+en = "Create an editor selection for every match (Alt+Enter)"
+
+[invalid_pattern]
+zh = "表达式无法解析"
+en = "Unable to parse pattern"
+
+[match_limit_exceeded]
+zh = "匹配数量过多"
+en = "Too many matches"
+
+[too_many_matches]
+zh = "匹配超过 {limit} 处，请缩小查询范围或限定选区。未使用部分结果。"
+en = "More than {limit} matches. Narrow the query or search within a selection. No partial results were used."
+
+[too_many_selections]
+zh = "全选匹配最多支持 {limit} 个选区，请缩小查询范围或限定选区。原选区已保留。"
+en = "Select all matches supports up to {limit} selections. Narrow the query or search within a selection. Existing selections were kept."
+
+[invalid_location]
+zh = "请输入行号，或用冒号分隔行号与列号"
+en = "Enter a line number, optionally followed by a colon and column"
+
+[tooltip_replace]
+zh = "替换当前结果并移到下一处 (Enter)"
+en = "Replace the current match and continue (Enter)"
+
+[tooltip_replace_all]
+zh = "一次替换所有结果，可整体撤销 (Ctrl+Alt+Enter)"
+en = "Replace every match in one undo step (Ctrl+Alt+Enter)"
+
+[capture_hint]
+zh = "捕获组使用 $1 或 $group，字面量 $ 使用 $$"
+en = "Captures use $1 or $group. Write $$ for a literal $."
+
+[matching_lines]
+zh = "匹配行"
+en = "Matching lines"
+
+[tooltip_matching_lines]
+zh = "列出命中的原文行，点击定位"
+en = "List matching source lines and click to navigate"
+
+[lines_limited]
+zh = "已列出前 {limit} 行，可缩小查找范围"
+en = "Showing the first {limit} lines. Narrow the search to see fewer results."
+
+[keyword_too_long]
+zh = "持续高亮的文本需在 {limit} 字节以内"
+en = "Persistent highlighting accepts up to {limit} bytes of text"
+
+[keyword_limited]
+zh = "已持续高亮前 {limit} 处匹配"
+en = "Persistent highlighting is limited to the first {limit} matches"
+
+[keyword_timeout]
+zh = "持续高亮计算超时，请重新切换高亮"
+en = "Persistent highlighting timed out. Toggle it again to retry."

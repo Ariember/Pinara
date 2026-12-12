@@ -1,0 +1,87 @@
+[format_disabled]
+zh = "已禁用"
+en = "Disabled"
+
+[format_no_preset]
+zh = "无预设"
+en = "No preset"
+
+[format_cancelled]
+zh = "格式化已取消"
+en = "Formatting cancelled"
+
+[format_not_configured]
+zh = "语言 `{language}` 未配置可用格式化工具或已禁用"
+en = "No formatter is configured or formatting is disabled for `{language}`"
+
+[format_no_selection]
+zh = "未选中可格式化的文本范围"
+en = "No formattable text range selected"
+
+[format_tool_not_found]
+zh = "未找到格式化工具 `{program}`（请安装后加入 PATH，或在设置→格式化中指定路径）"
+en = "Formatter `{program}` not found (install it and add it to PATH, or specify its path in Settings → Formatting)"
+
+[format_timeout]
+zh = "格式化工具 `{name}` 运行超时（{secs}s）"
+en = "Formatter `{name}` timed out ({secs}s)"
+
+[format_exit_code]
+zh = "退出码 {code}"
+en = "exit code {code}"
+
+[format_failed]
+zh = "{name} 格式化失败：{detail}"
+en = "{name} formatting failed: {detail}"
+
+[format_output_limit]
+zh = "{name} 输出超过上限，已放弃应用"
+en = "{name} output exceeded the size limit and was not applied"
+
+[format_non_utf8]
+zh = "{name} 输出包含非 UTF-8 字节，已放弃应用"
+en = "{name} output contains non-UTF-8 bytes and was not applied"
+
+[install_already_installed]
+zh = "{target} 已安装，正在重新检测路径…"
+en = "{target} is already installed; re-detecting paths…"
+
+[install_succeeded]
+zh = "已通过 {manager} 安装 {target}（耗时 {secs}s）"
+en = "Installed {target} via {manager} ({secs}s)"
+
+[install_failed]
+zh = "{manager} 安装失败（退出码 {code}）"
+en = "{manager} installation failed (exit code {code})"
+
+[install_spawn_failed]
+zh = "无法启动 {manager}"
+en = "Failed to launch {manager}"
+
+[install_terminated]
+zh = "安装进程被外部终止"
+en = "Installation process was terminated externally"
+
+[install_no_error_detail]
+zh = "未返回详细错误输出，请检查网络连接或手动执行安装命令。"
+en = "No detailed error output was returned. Check your network connection or run the install command manually."
+
+[probe_no_output]
+zh = "无输出"
+en = "no output"
+
+[probe_exit_code]
+zh = "退出码 {code}（{first_line}）"
+en = "exit code {code} ({first_line})"
+
+[probe_terminated]
+zh = "进程被外部信号终止"
+en = "Process terminated by external signal"
+
+[openocd_scripts_dir]
+zh = "内置脚本目录: {path}"
+en = "Built-in scripts directory: {path}"
+
+[openocd_scripts_not_found]
+zh = "未在同级目录找到内置 OpenOCD scripts 目录（烧录前需手动指定 -s 路径）"
+en = "Built-in OpenOCD scripts directory not found alongside the executable (specify -s manually before flashing)"

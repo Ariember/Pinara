@@ -1,0 +1,163 @@
+[title]
+zh = "本地配色库"
+en = "Local color library"
+
+[description]
+zh = "创建和编辑个人配色，或从自己选择的 JSON、JSONC 文件导入。导入仅保留支持的界面颜色和通用语法颜色。"
+en = "Create and edit personal colors, or import a JSON or JSONC file you choose. Imports keep supported interface and generic syntax colors."
+
+[import]
+zh = "选择颜色文件"
+en = "Choose color file"
+
+[cancel]
+zh = "取消读取"
+en = "Cancel reading"
+
+[apply_light]
+zh = "用于亮色模式"
+en = "Use in light mode"
+
+[apply_dark]
+zh = "用于暗色模式"
+en = "Use in dark mode"
+
+[save_copy]
+zh = "在配色库保存副本"
+en = "Save a library copy"
+
+[delete]
+zh = "移出配色库"
+en = "Remove from library"
+
+[restore_light]
+zh = "亮色恢复内置配色"
+en = "Restore built-in light colors"
+
+[restore_dark]
+zh = "暗色恢复内置配色"
+en = "Restore built-in dark colors"
+
+[unnamed]
+zh = "未命名本地配色"
+en = "Unnamed local colors"
+
+[invalid_metadata]
+zh = "配色名称、标识或颜色模式无效。"
+en = "The color scheme name, identifier, or appearance is invalid."
+
+[invalid_color]
+zh = "受支持的颜色必须为十六进制颜色，配置库中仅能保存已支持的字段。"
+en = "Supported colors must use hexadecimal notation. Only supported fields can be stored in the library."
+
+[invalid_json]
+zh = "文件不是有效的 JSON 或 JSONC 配色对象。"
+en = "The file is not a valid JSON or JSONC color scheme object."
+
+[includes_unsupported]
+zh = "此文件依赖其他文件。请先自行合并颜色后再导入，Pinara 不会读取继承路径。"
+en = "This file depends on another file. Merge the colors before importing. Pinara does not read inheritance paths."
+
+[no_colors]
+zh = "文件中没有可导入的颜色。"
+en = "The file has no supported colors to import."
+
+[too_large]
+zh = "颜色文件超过 1 MiB 上限。"
+en = "The color file exceeds the 1 MiB limit."
+
+[library_full]
+zh = "配色库已达到 32 项上限，请先移除不需要的项目。"
+en = "The library has reached its limit of 32 entries. Remove an unused entry first."
+
+[missing_theme]
+zh = "所选配色已不在本地配色库中。"
+en = "The selected colors are no longer in the local library."
+
+[read_failed]
+zh = "无法读取所选文件，请检查它是否为可访问的 UTF-8 JSON 或 JSONC 普通文件。"
+en = "Cannot read the selected file. Check that it is an accessible regular UTF-8 JSON or JSONC file."
+
+[timeout]
+zh = "读取颜色文件超时，请重试或选择其他文件。"
+en = "Reading the color file timed out. Try again or choose another file."
+
+[preview]
+zh = "配色预览"
+en = "Color preview"
+
+[preview_code]
+zh = "// 本地颜色预览"
+en = "// Local color preview"
+
+[mode_light]
+zh = "亮色"
+en = "Light"
+
+[mode_dark]
+zh = "暗色"
+en = "Dark"
+
+[create]
+zh = "新建个人配色"
+en = "Create personal colors"
+
+[edit]
+zh = "编辑"
+en = "Edit"
+
+[new_name]
+zh = "我的配色"
+en = "My colors"
+
+[name]
+zh = "名称"
+en = "Name"
+
+[background]
+zh = "编辑器背景"
+en = "Background"
+
+[foreground]
+zh = "编辑器文字"
+en = "Text"
+
+[accent]
+zh = "按钮强调色"
+en = "Button accent"
+
+[comment]
+zh = "注释"
+en = "Comments"
+
+[edit_help]
+zh = "颜色接受 #RGB、#RGBA、#RRGGBB 或 #RRGGBBAA。预览后可保存、另存为或应用。保存已启用的配色会更新所有使用它的模式。取消或关闭设置会丢弃未保存内容。"
+en = "Colors accept #RGB, #RGBA, #RRGGBB or #RRGGBBAA. After previewing, save, save a copy or apply. Saving an active scheme updates every mode using it. Canceling or closing settings discards unsaved edits."
+
+[preview_edit]
+zh = "检查并预览"
+en = "Validate and preview"
+
+[cancel_edit]
+zh = "取消编辑"
+en = "Cancel editing"
+
+[preview_required]
+zh = "输入已改变，请重新预览后再保存或应用。"
+en = "The inputs have changed. Preview again before saving or applying."
+
+[edit_stale]
+zh = "原配色已被修改或删除，请重新选择后编辑，或另存为副本。"
+en = "The original colors changed or were removed. Select them again to edit, or save a copy."
+
+[save_new]
+zh = "保存到配色库"
+en = "Save to color library"
+
+[save_edit]
+zh = "保存修改"
+en = "Save changes"
+
+[save_and_apply_edit]
+zh = "保存并应用修改"
+en = "Save and apply changes"

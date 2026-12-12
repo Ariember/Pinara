@@ -1,0 +1,375 @@
+[err_probe_kind_mismatch]
+zh = "当前探针与板卡配置的探针类型不匹配"
+en = "The selected probe type does not match the board profile"
+
+[tier_verified]
+zh = "已真机验证"
+en = "Hardware verified"
+
+[tier_experimental]
+zh = "实验支持（未真机验证）"
+en = "Experimental (not hardware verified)"
+
+[probe_custom]
+zh = "自定义探针"
+en = "Custom probe"
+
+[err_profile_id_empty]
+zh = "设备配置（DeviceProfile）的 id 不能为空"
+en = "DeviceProfile id cannot be empty"
+
+[err_profile_interface_empty]
+zh = "设备配置 \"{id}\" 的 OpenOCD interface 脚本不能为空"
+en = "OpenOCD interface script for device profile \"{id}\" cannot be empty"
+
+[err_profile_target_empty]
+zh = "设备配置 \"{id}\" 的 OpenOCD target 脚本不能为空"
+en = "OpenOCD target script for device profile \"{id}\" cannot be empty"
+
+[err_profile_control_char]
+zh = "设备配置 \"{id}\" 的 {field} 包含非法控制字符"
+en = "Field {field} in device profile \"{id}\" contains illegal control characters"
+
+[err_profile_speed_zero]
+zh = "设备配置 \"{id}\" 的 adapter_speed_khz 必须大于 0"
+en = "adapter_speed_khz for device profile \"{id}\" must be greater than 0"
+
+[profile_stm32f103_md_name]
+zh = "STM32F103 中容量 (64 KiB) + ST-LINK/V2"
+en = "STM32F103 Medium-density (64 KiB) + ST-LINK/V2"
+
+[profile_stm32f103_md_notes]
+zh = "已于 Windows 11 x64 + xPack OpenOCD 0.12.0-7 + ST-LINK/V2 (V2J46S7) 完成真机烧录校验与 GDB MI3 源码断点验证"
+en = "Hardware-verified on Windows 11 x64 with xPack OpenOCD 0.12.0-7 and ST-LINK/V2 (V2J46S7) for flash verification and GDB MI3 source breakpoints"
+
+[profile_stm32f4x_name]
+zh = "STM32F4xx + ST-LINK (实验)"
+en = "STM32F4xx + ST-LINK (Experimental)"
+
+[profile_stm32f4x_notes]
+zh = "仅完成离线 Cortex-M4 交叉编译验证，尚未在真实 STM32F4 开发板上实测"
+en = "Verified only for offline Cortex-M4 cross-compilation; not yet tested on physical STM32F4 hardware"
+
+[probe_default_label]
+zh = "{probe}（默认探针）"
+en = "{probe} (default probe)"
+
+[err_probe_serial_control_char]
+zh = "探针序列号包含非法控制字符"
+en = "Probe serial number contains illegal control characters"
+
+[op_probe_check]
+zh = "探针连接检测"
+en = "Probe connection check"
+
+[op_flash]
+zh = "烧录与校验"
+en = "Flash & verify"
+
+[op_debug]
+zh = "源码调试会话"
+en = "Source debug session"
+
+[stage_verifying_artifact]
+zh = "核验产物快照"
+en = "Verifying artifact snapshot"
+
+[stage_acquiring_device]
+zh = "获取设备锁"
+en = "Acquiring device lock"
+
+[stage_connecting_probe]
+zh = "连接探针与目标"
+en = "Connecting probe & target"
+
+[stage_programming]
+zh = "写入 Flash"
+en = "Programming Flash"
+
+[stage_verifying_flash]
+zh = "校验目标内容"
+en = "Verifying Flash"
+
+[stage_resetting_target]
+zh = "复位目标"
+en = "Resetting target"
+
+[stage_recording_result]
+zh = "保存烧录记录"
+en = "Saving flash record"
+
+[stage_finished]
+zh = "已结束"
+en = "Finished"
+
+[failure_artifact_integrity_mismatch]
+zh = "产物快照校验失败"
+en = "Artifact snapshot verification failed"
+
+[failure_probe_not_found]
+zh = "未发现探针"
+en = "Probe not found"
+
+[failure_probe_busy]
+zh = "探针被占用"
+en = "Probe is busy"
+
+[failure_usb_driver_error]
+zh = "USB/驱动访问失败"
+en = "USB/driver access failed"
+
+[failure_swd_connection_failed]
+zh = "SWD 连接失败"
+en = "SWD connection failed"
+
+[failure_target_power_or_config_mismatch]
+zh = "目标未供电或配置不匹配"
+en = "Target unpowered or configuration mismatch"
+
+[failure_flash_algorithm_or_target_mismatch]
+zh = "Flash 算法/目标不匹配或受保护"
+en = "Flash algorithm/target mismatch or readout protected"
+
+[failure_program_write_failed]
+zh = "Flash 写入失败"
+en = "Flash programming failed"
+
+[failure_verify_failed]
+zh = "目标内容校验失败"
+en = "Flash verification failed"
+
+[failure_reset_failed]
+zh = "目标复位失败"
+en = "Target reset failed"
+
+[failure_cancelled]
+zh = "用户已取消"
+en = "Cancelled by user"
+
+[failure_timed_out]
+zh = "烧录超时"
+en = "Flash timed out"
+
+[failure_unknown]
+zh = "未知烧录错误（请查看原始日志）"
+en = "Unknown flash error (see raw log)"
+
+[err_openocd_path_empty]
+zh = "OpenOCD 目标文件路径不能为空"
+en = "OpenOCD target file path cannot be empty"
+
+[err_openocd_path_control_char]
+zh = "OpenOCD 路径包含非法控制字符: {raw}"
+en = "OpenOCD path contains illegal control characters: {raw}"
+
+[err_openocd_tcl_control_char]
+zh = "OpenOCD Tcl 参数包含非法控制字符（NUL/CR/LF）"
+en = "OpenOCD Tcl argument contains illegal control characters (NUL/CR/LF)"
+
+[schema_flash_record]
+zh = "烧录记录 (FlashRecord)"
+en = "FlashRecord"
+
+[err_flash_record_missing_id]
+zh = "烧录记录缺少 record_id"
+en = "Flash record is missing record_id"
+
+[err_flash_record_missing_artifact]
+zh = "烧录记录缺少产物标识或 ELF SHA-256"
+en = "Flash record is missing artifact ID or ELF SHA-256"
+
+[err_raw_bin_missing_base_addr]
+zh = "绑定原始二进制 (.bin) 写入镜像时必须指定起始烧录地址 (base_address)"
+en = "Binding a raw binary (.bin) programming image requires an explicit Flash base_address"
+
+[err_flash_image_empty]
+zh = "绑定的写入镜像为空文件 (0 字节)"
+en = "Bound programming image is empty (0 bytes)"
+
+[err_flash_image_missing_hash]
+zh = "绑定的写入镜像缺少 SHA-256 校验值"
+en = "Bound programming image is missing its SHA-256 digest"
+
+[err_flash_image_invalid_elf]
+zh = "绑定的 ELF 写入镜像缺少有效 ELF 头"
+en = "Bound ELF programming image lacks a valid ELF header"
+
+[err_flash_image_not_arm32]
+zh = "绑定的 ELF 写入镜像不是 32 位 ARM 架构 ({machine})"
+en = "Bound ELF programming image is not 32-bit ARM ({machine})"
+
+[err_intel_hex_invalid_utf8]
+zh = "绑定的 Intel HEX 写入镜像包含非 ASCII/UTF-8 字节"
+en = "Bound Intel HEX programming image contains non-ASCII/UTF-8 bytes"
+
+[err_intel_hex_bad_record]
+zh = "绑定的 Intel HEX 写入镜像存在格式错误的记录行"
+en = "Bound Intel HEX programming image contains a malformed record line"
+
+[err_intel_hex_checksum]
+zh = "绑定的 Intel HEX 写入镜像记录校验和错误"
+en = "Bound Intel HEX programming image has a record checksum mismatch"
+
+[err_intel_hex_missing_eof]
+zh = "绑定的 Intel HEX 写入镜像缺少 :00000001FF 结束记录"
+en = "Bound Intel HEX programming image is missing an EOF (:00000001FF) record"
+
+[err_intel_hex_empty_data]
+zh = "绑定的 Intel HEX 写入镜像不包含任何非空数据记录"
+en = "Bound Intel HEX programming image contains no non-empty data records"
+
+[chip_stm32f103_md_name]
+zh = "STM32F103C8 / 中容量 (64 KiB)"
+en = "STM32F103C8 / Medium-density (64 KiB)"
+
+[chip_stm32f103_hd_name]
+zh = "STM32F103RC 高容量 (256 KiB)"
+en = "STM32F103RC High-density (256 KiB)"
+
+[chip_stm32f4x_name]
+zh = "STM32F4xx (Cortex-M4)"
+en = "STM32F4xx (Cortex-M4)"
+
+[chip_stm32g4x_name]
+zh = "STM32G4xx (Cortex-M4)"
+en = "STM32G4xx (Cortex-M4)"
+
+[chip_stm32h7x_name]
+zh = "STM32H7xx (Cortex-M7 主核)"
+en = "STM32H7xx (Cortex-M7 cpu0)"
+
+[backend_openocd]
+zh = "OpenOCD"
+en = "OpenOCD"
+
+[backend_cube_programmer]
+zh = "STM32CubeProgrammer CLI"
+en = "STM32CubeProgrammer CLI"
+
+[backend_pyocd]
+zh = "pyOCD (CMSIS-Pack .FLM)"
+en = "pyOCD (CMSIS-Pack .FLM)"
+
+[backend_pref_auto]
+zh = "自动路由"
+en = "Auto Route"
+
+[op_maintenance]
+zh = "ST-LINK 芯片维护"
+en = "ST-LINK maintenance"
+
+[maint_read_info]
+zh = "读取设备信息与选项字节（只读）"
+en = "Read Device Info & Option Bytes (read-only)"
+
+[maint_mass_erase]
+zh = "整片擦除 (Mass Erase)"
+en = "Full Chip Mass Erase"
+
+[maint_unlock_rdp0]
+zh = "解除读保护至 Level 0 (-rdu)"
+en = "Remove Read Protection to Level 0 (-rdu)"
+
+[err_chip_id_empty]
+zh = "目标芯片配置 chip_id 不能为空"
+en = "TargetChipSpec chip_id cannot be empty"
+
+[err_chip_control_char]
+zh = "目标芯片配置 \"{id}\" 的 {field} 包含非法控制字符"
+en = "Field {field} in target chip \"{id}\" contains illegal control characters"
+
+[err_cube_requires_stlink]
+zh = "STM32CubeProgrammer CLI 仅支持 ST-LINK 探针（当前为 {probe}）"
+en = "STM32CubeProgrammer CLI only supports ST-LINK probes (current probe: {probe})"
+
+[err_cube_no_gdb_server]
+zh = "STM32CubeProgrammer CLI 不提供 GDB 源码调试服务，请切换为自动路由、OpenOCD 或 pyOCD"
+en = "STM32CubeProgrammer CLI does not provide a GDB server for source debugging; select Auto, OpenOCD, or pyOCD"
+
+[err_pyocd_missing_target]
+zh = "芯片 \"{chip}\" 未声明 pyOCD target 名称，无法启动 pyOCD"
+en = "Target chip \"{chip}\" has no pyOCD target identifier configured"
+
+[err_openocd_missing_target_script]
+zh = "芯片 \"{chip}\" 缺少内置 OpenOCD target 脚本，请使用 pyOCD + CMSIS-Pack (.FLM) 后端"
+en = "Target chip \"{chip}\" has no OpenOCD target script; use the pyOCD + CMSIS-Pack (.FLM) backend"
+
+[err_external_loader_requires_stlink]
+zh = "外部存储 Loader (.stldr) 需要连接 ST-LINK 并通过 STM32CubeProgrammer CLI 烧录"
+en = "External Flash Loader (.stldr) programming requires an ST-LINK probe with STM32CubeProgrammer CLI"
+
+[err_raw_bin_requires_base_address]
+zh = "原始二进制镜像 (.bin) 烧录必须指定起始加载地址（如 0x08000000）"
+en = "Programming a raw binary image (.bin) requires an explicit load base address (e.g. 0x08000000)"
+
+[err_maintenance_confirmation_required]
+zh = "破坏性 ST-LINK 维护操作（{action}）必须经过用户在维护弹窗中显式二次确认"
+en = "Destructive ST-LINK maintenance ({action}) requires explicit user confirmation in the maintenance dialog"
+
+[err_segment_flash_overflow]
+zh = "加载段 #{index} (0x{start:08X}..0x{end:08X}, {size} B) 超出芯片声明的 Flash 区间 ({region}: 0x{reg_start:08X}..0x{reg_end:08X})"
+en = "Load segment #{index} (0x{start:08X}..0x{end:08X}, {size} B) exceeds declared chip Flash region ({region}: 0x{reg_start:08X}..0x{reg_end:08X})"
+
+[err_segment_external_without_loader]
+zh = "检测到外部存储加载段 #{index} (0x{start:08X}, {size} B)，但当前路由未配置外部 Flash 算法或 .stldr Loader"
+en = "Detected external memory load segment #{index} (0x{start:08X}, {size} B), but no external Flash algorithm or .stldr loader is configured"
+
+[debug_unavailable_split_dwarf]
+zh = "产物使用分离式 DWARF（.dwo / .gnu_debuglink），暂不支持源码调试；请改为内嵌 DWARF 重新构建"
+en = "Artifact uses split DWARF (.dwo / .gnu_debuglink); rebuild with embedded DWARF for source debugging"
+
+[debug_unavailable_no_line_table]
+zh = "产物仅含符号表而缺少源码行表（.debug_line），支持烧录校验，但源码单步调试请使用 Debug 配置重新构建"
+en = "Artifact contains symbols without a source line table (.debug_line); flashing is supported, but rebuild with Debug line info for source-level debugging"
+
+[err_maintenance_requires_unique_stlink_serial]
+zh = "ST-LINK 维护要求唯一可寻址的 ST-LINK 序列号（sn=），拒绝在无序列号或序列号冲突时执行维护"
+en = "ST-LINK maintenance requires a uniquely addressable ST-LINK serial number (sn=); refusing maintenance without a unique serial"
+
+[err_maintenance_target_mismatch]
+zh = "实际连接的目标芯片（Device ID {observed}）与工程配置目标（预期 {expected}）不匹配，已阻止维护操作"
+en = "Connected target MCU (Device ID {observed}) does not match configured project target (expected {expected}); maintenance blocked"
+
+[err_maintenance_probe_changed]
+zh = "探针序列号已变更（确认绑定 {expected}，当前检测 {observed}），已中止维护操作"
+en = "Probe serial changed (confirmed {expected}, observed {observed}); maintenance aborted"
+
+[err_maintenance_scope_mismatch]
+zh = "维护确认绑定的擦除范围或目标信息与当前请求不一致，请重新读取目标后确认"
+en = "Maintenance confirmation target or erase scope does not match the current request; re-read target info and confirm again"
+
+[maint_scope_mass_erase]
+zh = "内置 Flash 全片擦除（{flash}）{loader}"
+en = "Full internal Flash erase ({flash}){loader}"
+
+[maint_scope_external_loader_suffix]
+zh = " + 外部 Loader ({loader})"
+en = " + External Loader ({loader})"
+
+[maint_scope_rdp0]
+zh = "读保护回退至 Level 0（硬件强制清空内置 Flash：{flash}）"
+en = "RDP regression to Level 0 (mandatory hardware full internal Flash erase: {flash})"
+
+[maint_flash_unknown]
+zh = "容量未报"
+en = "size unreported"
+
+[err_segment_external_unsupported_by_backend]
+zh = "检测到外部存储加载段 #{index} (0x{start:08X}, {size} B)，当前所选后端（{backend}）无法编程该外部段"
+en = "Detected external memory load segment #{index} (0x{start:08X}, {size} B), which cannot be programmed by the selected backend ({backend})"
+
+[err_pyocd_probe_not_exact]
+zh = "未找到精确匹配的调试探针序列号 \"{expected}\"（已拒绝非精确/子串匹配：{available}）"
+en = "Selected debug probe UID \"{expected}\" is not connected (refusing non-exact/substring match against: {available})"
+
+[err_pyocd_probe_ambiguous]
+zh = "检测到多支探针与序列号 \"{expected}\" 冲突或子串重叠（{available}），拒绝执行 pyOCD"
+en = "Multiple connected probes collide or overlap with UID \"{expected}\" ({available}); refusing pyOCD connection"
+
+[err_pyocd_probe_none]
+zh = "pyOCD 未检测到任何已连接的调试探针"
+en = "pyOCD detected no connected debug probes"
+
+[err_pyocd_probe_choice_required]
+zh = "连接了多支探针（{available}），必须先绑定唯一探针序列号"
+en = "Multiple probes are connected ({available}); an explicit unique probe UID is required"

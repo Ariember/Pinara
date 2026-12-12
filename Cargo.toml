@@ -1,0 +1,110 @@
+    [workspace]
+resolver = "2"
+members = [
+    "apps/pinara",
+    "crates/pinara-core",
+    "crates/pinara-engine",
+    "crates/pinara-markdown",
+]
+default-members = ["apps/pinara"]
+
+[workspace.package]
+version = "0.1.0-alpha.0"
+edition = "2024"
+authors = ["Ariember <zzzfraternity@gmail.com>"]
+license = "GPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+pinara-core = { path = "crates/pinara-core" }
+pinara-engine = { path = "crates/pinara-engine" }
+pinara-markdown = { path = "crates/pinara-markdown" }
+
+# Pinned GPUI Kit release verified on Windows x64 MSVC (broad tree-sitter language suite;
+# excludes `tree-sitter-sql` whose `tree-sitter-sequel` pins `cc ~1.2.1` conflicting with `cc 1.13.0`)
+gpui-kit = { version = "=0.13.0", features = [
+    "tree-sitter-bash",
+    "tree-sitter-c",
+    "tree-sitter-cmake",
+    "tree-sitter-cpp",
+    "tree-sitter-csharp",
+    "tree-sitter-css",
+    "tree-sitter-diff",
+    "tree-sitter-go",
+    "tree-sitter-graphql",
+    "tree-sitter-html",
+    "tree-sitter-java",
+    "tree-sitter-javascript",
+    "tree-sitter-kotlin",
+    "tree-sitter-lua",
+    "tree-sitter-make",
+    "tree-sitter-markdown",
+    "tree-sitter-php",
+    "tree-sitter-proto",
+    "tree-sitter-python",
+    "tree-sitter-ruby",
+    "tree-sitter-rust",
+    "tree-sitter-scala",
+    "tree-sitter-swift",
+    "tree-sitter-toml",
+    "tree-sitter-tsx",
+    "tree-sitter-typescript",
+    "tree-sitter-yaml",
+    "tree-sitter-zig",
+] }
+# Reused from Cargo.lock (already locked by gpui-kit 0.13.0) for Editor LSP provider traits in `apps/pinara`
+lsp-types = "=0.97.0"
+# Shared by editor and workspace searches, already in the GPUI dependency graph.
+globset = "=0.4.22"
+regex = "=1.13.2"
+
+# Async runtime & structured errors
+tokio = { version = "=1.53.1", features = ["rt-multi-thread", "process", "io-util", "time", "sync", "fs", "macros"] }
+thiserror = "=2.0.20"
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
+toml = "=0.8.23"
+sha2 = "=0.10.9"
+# Reused from Cargo.lock (already locked via gpui-kit/image/resvg) for bounded ELF debug-section zlib decompression in `pinara-core`
+flate2 = "=1.1.11"
+encoding_rs = "=0.8.44"
+notify = "=9.0.0"
+dirs = "=6.0.0"
+unicode-width = "=0.2.3"
+windows-sys = { version = "=0.59.0", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+] }
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+
+[profile.dev]
+debug = "limited"
+split-debuginfo = "unpacked"
+
+[profile.dev.package]
+resvg = { opt-level = 3 }
+taffy = { opt-level = 3 }
+ttf-parser = { opt-level = 3 }
+smol = { opt-level = 3 }
+gpui-pre = { opt-level = 3 }
+gpui-pre-platform = { opt-level = 3 }
+tree-sitter = { opt-level = 3 }
+gpui-pre-sum-tree = { opt-level = 3 }
+ropey = { opt-level = 3 }
+
+[profile.release]
+strip = "symbols"

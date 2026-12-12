@@ -1,0 +1,611 @@
+[source_changed_notice]
+zh = "源码有改动 · {path}。此快照可能与当前源码行和变量不一致。"
+en = "Source modified · {path}. This snapshot may not match current source lines and variables."
+
+[pause_target_first]
+zh = "请先暂停目标并等待调试命令完成"
+en = "Pause the target and wait for pending debug commands to finish first"
+
+[verify_passed]
+zh = "Flash 内容校验通过"
+en = "Flash contents verified"
+
+[verify_unknown]
+zh = "符号与板上固件匹配情况未知"
+en = "Symbol match with on-board firmware is unknown"
+
+[verify_not_verified]
+zh = "Flash 尚未校验"
+en = "Flash not verified yet"
+
+[err_rebuild_with_dwarf]
+zh = "请使用内嵌 DWARF 调试信息重新构建"
+en = "Rebuild with embedded DWARF debug information"
+
+[err_missing_debug_line]
+zh = "产物仅含符号但缺少 .debug_line 源码行表（可烧录校验，已禁用源码单步调试）"
+en = "Artifact lacks .debug_line source line tables (flash & verify allowed; source-level debugging disabled)"
+
+[err_split_dwarf]
+zh = "产物引用分离调试信息 (.dwo/debuglink)，请使用内嵌 DWARF 重新构建"
+en = "Artifact references split debug info (.dwo/debuglink); rebuild with embedded DWARF"
+
+[err_unsupported_compressed_dwarf]
+zh = "产物调试段使用了不受支持或损坏的压缩格式，无法启动源码调试"
+en = "Artifact uses unsupported or corrupt compressed debug sections; source debugging unavailable"
+
+[bound_image_suffix]
+zh = " · 写入 {format} ({size}) + 符号 ELF/AXF"
+en = " · Write {format} ({size}) + Symbol ELF/AXF"
+
+[err_select_gdb_mi]
+zh = "请选择 gdb-mi 调试后端"
+en = "Select the gdb-mi debug backend"
+
+[err_detect_arm_gdb]
+zh = "请在工具链设置中检测 Arm GDB"
+en = "Detect Arm GDB in Toolchain Settings"
+
+[err_launch_external_segment_unsupported]
+zh = "当前产物包含外部 Flash 加载段，所选调试后端无法直接写入；请先用外部编程器烧录后使用「附加并暂停」，或改用支持该外部算法的 Pack"
+en = "Artifact contains external Flash load segments unsupported by the debug launch backend; flash externally first and use Attach & Halt, or configure a Pack with the external algorithm"
+
+[status_resumed_disconnected]
+zh = "已继续运行并断开"
+en = "Resumed and disconnected"
+
+[status_halted_disconnected]
+zh = "已保持暂停并断开"
+en = "Kept halted and disconnected"
+
+[status_lost_connection]
+zh = "连接已丢失，目标状态未知。停点数据已清除。检查探针后可重新附加。{error}"
+en = "Connection lost; target state is unknown. Stop data cleared. Check the probe and re-attach. {error}"
+
+[status_ended_unknown]
+zh = "会话结束，目标状态未知 · {error}"
+en = "Session ended; target state is unknown · {error}"
+
+[action_continue]
+zh = "继续"
+en = "Continue"
+
+[action_interrupt]
+zh = "暂停"
+en = "Pause"
+
+[action_next]
+zh = "步过"
+en = "Step Over"
+
+[action_step]
+zh = "步入"
+en = "Step Into"
+
+[action_finish]
+zh = "步出"
+en = "Step Out"
+
+[action_stop_resume]
+zh = "继续运行并断开"
+en = "Resume & Disconnect"
+
+[action_stop_halt]
+zh = "保持暂停并断开"
+en = "Keep Halted & Disconnect"
+
+[action_board_profile]
+zh = "板卡配置"
+en = "Board Profile"
+
+[action_launch_debug]
+zh = "下载并启动调试"
+en = "Flash & Debug"
+
+[action_attach_halt]
+zh = "附加并暂停"
+en = "Attach & Halt"
+
+[rebuilt_artifact_notice]
+zh = "已生成新快照 {artifact_id}。当前会话继续使用原符号。结束会话后可用新快照启动调试。"
+en = "New snapshot {artifact_id} built. The active session keeps using the original symbols; end it to debug the new snapshot."
+
+[snapshot_current]
+zh = "会话快照"
+en = "Session Snapshot"
+
+[snapshot_previous]
+zh = "上次会话快照"
+en = "Previous Session Snapshot"
+
+[stop_no_source_location]
+zh = "当前停点缺少源码位置 · {reason}"
+en = "Current stop has no source location · {reason}"
+
+[action_toggle_breakpoint]
+zh = "切换当前行断点 (F9)"
+en = "Toggle Breakpoint on Current Line (F9)"
+
+[bp_failed]
+zh = "操作失败 · {error}"
+en = "Failed · {error}"
+
+[bp_bound]
+zh = "已绑定 #{number} → {path}:{line}"
+en = "Bound #{number} → {path}:{line}"
+
+[bp_unbound]
+zh = "未绑定"
+en = "Unbound"
+
+[bp_disabled]
+zh = "已禁用"
+en = "Disabled"
+
+[action_disable]
+zh = "禁用"
+en = "Disable"
+
+[action_enable]
+zh = "启用"
+en = "Enable"
+
+[action_remove]
+zh = "移除"
+en = "Remove"
+
+[val_optimized_out]
+zh = "不可用（已优化）"
+en = "Unavailable (optimized out)"
+
+[val_unavailable]
+zh = "不可用"
+en = "Unavailable"
+
+[val_uninitialized]
+zh = "不可用（未初始化）"
+en = "Unavailable (uninitialized)"
+
+[expr_placeholder]
+zh = "变量或表达式，回车查看"
+en = "Variable or expression, press Enter"
+
+[section_call_stack]
+zh = "调用栈"
+en = "Call Stack"
+
+[waiting_for_session]
+zh = "等待调试会话"
+en = "Waiting for debug session"
+
+[loading_call_stack]
+zh = "正在读取调用栈…"
+en = "Loading call stack…"
+
+[unavailable_with_error]
+zh = "不可用 · {error}"
+en = "Unavailable · {error}"
+
+[no_frames]
+zh = "没有可用栈帧"
+en = "No stack frames available"
+
+[unknown_function]
+zh = "未知函数"
+en = "unknown function"
+
+[max_frames_hint]
+zh = "最多显示 64 帧"
+en = "Showing up to 64 frames"
+
+[section_locals]
+zh = "局部变量与参数 · #{level}"
+en = "Locals & Args · #{level}"
+
+[loading_locals]
+zh = "正在读取变量…"
+en = "Loading variables…"
+
+[no_locals]
+zh = "此帧没有局部变量或参数"
+en = "No local variables or arguments in this frame"
+
+[arg_prefix]
+zh = "参数 "
+en = "arg "
+
+[local_inspect_button]
+zh = "{kind}{name}  {ty} · 查看值"
+en = "{kind}{name}  {ty} · Inspect"
+
+[section_expressions]
+zh = "表达式"
+en = "Expressions"
+
+[loading_value]
+zh = "正在读取…"
+en = "Evaluating…"
+
+[section_registers]
+zh = "CPU 寄存器 · 停机帧 #0"
+en = "CPU Registers · Halted Frame #0"
+
+[loading_registers]
+zh = "正在读取寄存器…"
+en = "Loading registers…"
+
+[esp_terminal_action]
+zh = "打开 ESP-IDF GDB 终端"
+en = "Open ESP-IDF GDB terminal"
+
+[esp_terminal_hint]
+zh = "构建并烧录工程、连接 JTAG 后，在集成终端中使用 GDB 命令调试。"
+en = "Build and flash the project, then connect JTAG and debug with GDB commands in the integrated terminal."
+
+[tab_stack_watch]
+zh = "栈与观察"
+en = "Stack & Watch"
+
+[tab_memory]
+zh = "内存"
+en = "Memory"
+
+[tab_peripherals]
+zh = "外设 SVD"
+en = "SVD"
+
+[tab_fault]
+zh = "异常 Fault"
+en = "Fault"
+
+[tab_live_rtt]
+zh = "实时 / RTT"
+en = "Live / RTT"
+
+[badge_frozen_running]
+zh = "运行中已冻结"
+en = "Frozen (Running)"
+
+[badge_stale_disconnected]
+zh = "会话已断开"
+en = "Disconnected"
+
+[section_watch]
+zh = "持久观察 (Watch)"
+en = "Persistent Watch"
+
+[watch_input_placeholder]
+zh = "添加观察表达式（数组/结构体/指针），回车保存"
+en = "Add watch expression, press Enter"
+
+[watch_add]
+zh = "添加"
+en = "Add"
+
+[watch_empty]
+zh = "暂无观察表达式，列表保存在本机工作区状态中"
+en = "No watch expressions yet; saved locally per workspace"
+
+[watch_changed_badge]
+zh = "已变化"
+en = "Changed"
+
+[watch_waiting_stop]
+zh = "暂停时求值"
+en = "Evaluates on halt"
+
+[watch_expand]
+zh = "展开 ({count})"
+en = "Expand ({count})"
+
+[watch_collapse]
+zh = "收起"
+en = "Collapse"
+
+[watch_page_range]
+zh = "{start}..{end} / {total}"
+en = "{start}..{end} / {total}"
+
+[watch_page_offset]
+zh = "偏移 {start}..{end}"
+en = "Items {start}..{end}"
+
+[action_prev_page]
+zh = "上一页"
+en = "Prev"
+
+[action_next_page]
+zh = "下一页"
+en = "Next"
+
+[section_memory]
+zh = "停点内存查看器"
+en = "Stop-Point Memory Viewer"
+
+[memory_input_placeholder]
+zh = "起始地址或表达式（如 0x20000000、&g_buf[0]）"
+en = "Address or expression (e.g. 0x20000000, &g_buf[0])"
+
+[memory_action_go]
+zh = "定位"
+en = "Go"
+
+[memory_action_append_page]
+zh = "追加下一页"
+en = "Load More"
+
+[memory_view_hex]
+zh = "HEX 字节"
+en = "HEX"
+
+[memory_view_word]
+zh = "32-bit Word"
+en = "Word32"
+
+[memory_view_ascii]
+zh = "ASCII"
+en = "ASCII"
+
+[memory_resolved_range]
+zh = "基址 0x{base:08X} · 窗口 0x{start:08X}..0x{end:08X}"
+en = "Base 0x{base:08X} · Window 0x{start:08X}..0x{end:08X}"
+
+[memory_unreadable_banner]
+zh = "未映射或读取失败区间：{ranges}"
+en = "Unmapped or unreadable ranges: {ranges}"
+
+[memory_idle_hint]
+zh = "在目标暂停（停点）后按页读取内存（单页 256~1024 B）"
+en = "Reads target memory by page while halted (256–1024 B/page)"
+
+[memory_loading]
+zh = "正在读取内存页…"
+en = "Reading memory page…"
+
+[section_svd]
+zh = "只读 SVD 外设寄存器"
+en = "Read-Only SVD Peripherals"
+
+[svd_action_browse]
+zh = "选择本地 SVD…"
+en = "Select SVD…"
+
+[svd_action_discover]
+zh = "扫描本机"
+en = "Scan Host"
+
+[svd_action_clear]
+zh = "卸载"
+en = "Clear"
+
+[svd_prompt_select_file]
+zh = "选择 CMSIS-SVD (.svd) 外设定义文件"
+en = "Select CMSIS-SVD (.svd) file"
+
+[svd_filter_placeholder]
+zh = "按外设名或寄存器名即时过滤（如 USART、BRR、ODR）"
+en = "Filter by peripheral or register name (e.g. USART, BRR, ODR)"
+
+[svd_loading]
+zh = "正在解析 SVD 索引…"
+en = "Indexing SVD file…"
+
+[svd_discovering]
+zh = "正在只读扫描本机与工程 SVD…"
+en = "Scanning local & workspace SVD files…"
+
+[svd_empty_hint]
+zh = "选择本地 .svd 文件，或接入本机 Keil CMSIS-Pack / ST SVD 以按需查看外设位域。"
+en = "Select a local .svd file or scan local Keil CMSIS-Pack / ST directories to inspect peripheral bitfields on demand."
+
+[svd_candidates_header]
+zh = "本机发现的候选 SVD（点击加载）"
+en = "Discovered Local SVD Candidates"
+
+[svd_safety_note]
+zh = "仅读取已展开外设中的无副作用寄存器；含读取副作用或只写寄存器需单独显式点击读取。"
+en = "Only expanded peripherals' side-effect-free registers are auto-read; readAction and write-only registers require an explicit click."
+
+[svd_action_explicit_read]
+zh = "显式读取"
+en = "Read Once"
+
+[svd_not_read_yet]
+zh = "未读取"
+en = "Unread"
+
+[svd_reset_label]
+zh = "复位值 0x{val:08X}"
+en = "Reset 0x{val:08X}"
+
+[svd_no_matching_peripherals]
+zh = "没有匹配过滤条件的外设或寄存器"
+en = "No peripherals or registers match the current filter"
+
+[fault_banner_alert]
+zh = "检测到 Cortex-M 异常停点 · 点击查看原因与触发位置"
+en = "Cortex-M Fault detected · Click to inspect cause and faulting source"
+
+[section_fault]
+zh = "Cortex-M 异常与 HardFault 诊断"
+en = "Cortex-M Fault & HardFault Analyzer"
+
+[fault_action_analyze]
+zh = "读取异常寄存器"
+en = "Analyze Fault"
+
+[fault_action_jump_pc]
+zh = "跳转触发 PC 源码"
+en = "Jump to PC Source"
+
+[fault_action_jump_lr]
+zh = "跳转调用处 LR 源码"
+en = "Jump to LR Source"
+
+[fault_idle_hint]
+zh = "停在 HardFault / BusFault / UsageFault / MemManage 时自动解码 CFSR/HFSR/BFAR/MMFAR 与异常压栈帧；也可在任意暂停点手动点击读取。"
+en = "Automatically decodes CFSR/HFSR/BFAR/MMFAR and the stacked exception frame on Fault stops, or click Analyze Fault while halted."
+
+[fault_loading]
+zh = "正在读取 SCB 故障寄存器与异常栈帧…"
+en = "Reading SCB fault registers and exception stack frame…"
+
+[fault_no_active_flags]
+zh = "当前 CFSR / HFSR 未置位活动故障标志"
+en = "No active fault flags set in CFSR / HFSR"
+
+[fault_addr_valid]
+zh = "有效故障地址"
+en = "Valid Fault Addr"
+
+[fault_addr_invalid]
+zh = "未置有效位（仅供参考）"
+en = "Valid bit clear"
+
+[fault_stacked_frame_header]
+zh = "硬件异常压栈帧 · {stack} @ 0x{sp:08X}"
+en = "Hardware Exception Frame · {stack} @ 0x{sp:08X}"
+
+[fault_pc_location_header]
+zh = "压栈 PC 定位"
+en = "Stacked PC Location"
+
+[fault_lr_location_header]
+zh = "压栈 LR 返回点定位"
+en = "Stacked LR Call Site"
+
+[section_live_watch]
+zh = "运行态全局变量采样 (Live Watch)"
+en = "Non-Halting Live Watch (AHB-AP)"
+
+[live_watch_hint]
+zh = "通过 OpenOCD 后台 SWD AHB-AP 周期读取全局变量地址，无需暂停 CPU。"
+en = "Periodically samples global variable RAM addresses via OpenOCD AHB-AP without halting the CPU."
+
+[live_watch_input_placeholder]
+zh = "全局变量或静态成员（如 g_tick_count）"
+en = "Global variable (e.g. g_tick_count)"
+
+[live_watch_start]
+zh = "开启采样"
+en = "Start Sampling"
+
+[live_watch_pause]
+zh = "暂停采样"
+en = "Pause Sampling"
+
+[live_watch_running_tag]
+zh = "运行态实时"
+en = "Live (Running)"
+
+[live_watch_halted_tag]
+zh = "暂停态采样"
+en = "Halted Sample"
+
+[section_rtt]
+zh = "SEGGER RTT 实时终端 (OpenOCD)"
+en = "SEGGER RTT Channel (OpenOCD)"
+
+[rtt_auto_symbol_found]
+zh = "ELF 已定位 _SEGGER_RTT @ 0x{addr:08X} ({size} B)"
+en = "ELF resolved _SEGGER_RTT @ 0x{addr:08X} ({size} B)"
+
+[rtt_auto_symbol_absent]
+zh = "当前 ELF 未检出 _SEGGER_RTT 符号，将按下方 SRAM 区间扫描控制块"
+en = "No _SEGGER_RTT symbol in ELF; will scan the configured SRAM range"
+
+[rtt_addr_placeholder]
+zh = "控制块或 SRAM 起始地址（如 0x20000000）"
+en = "Control block or SRAM start (e.g. 0x20000000)"
+
+[rtt_send_placeholder]
+zh = "发送文本到 RTT 下行通道 0，回车发送"
+en = "Send text to RTT downlink, press Enter"
+
+[rtt_action_start]
+zh = "启动 RTT"
+en = "Start RTT"
+
+[rtt_action_stop]
+zh = "停止 RTT"
+en = "Stop RTT"
+
+[rtt_action_send]
+zh = "发送"
+en = "Send"
+
+[rtt_action_clear]
+zh = "清空"
+en = "Clear"
+
+[rtt_action_follow]
+zh = "跟随"
+en = "Follow"
+
+[rtt_status_stopped]
+zh = "RTT 未启动"
+en = "RTT stopped"
+
+[rtt_status_starting]
+zh = "正在配置并连接 OpenOCD RTT…"
+en = "Configuring and connecting OpenOCD RTT…"
+
+[rtt_status_running]
+zh = "RTT 运行中 · Ch{channel} @ 0x{addr:08X} (TCP :{port})"
+en = "RTT streaming · Ch{channel} @ 0x{addr:08X} (TCP :{port})"
+
+[rtt_empty_output]
+zh = "等待目标板 RTT 上行输出…"
+en = "Waiting for target RTT uplink output…"
+
+[experimental_tier_notice]
+zh = "实验支持组合（{chip} + {probe} + {backend}）：硬件链路未在基线真板签收，请核对目标供电与复位状态。"
+en = "Experimental combination ({chip} + {probe} + {backend}): not signed off in hardware baseline; verify target power and reset state."
+
+[dwarf_summary_badge]
+zh = "DWARF v{versions}{compressed}"
+en = "DWARF v{versions}{compressed}"
+
+[dwarf_compressed_suffix]
+zh = " (压缩段)"
+en = " (compressed)"
+
+[rtt_invalid_hex_payload]
+zh = "RTT HEX 发送格式无效：{detail}"
+en = "Invalid RTT HEX payload: {detail}"
+
+[watch_limit_reached]
+zh = "持久观察最多支持 {max} 项表达式，请先移除不再需要的项"
+en = "Persistent Watch supports up to {max} expressions; remove unused entries first"
+
+[watch_count_badge]
+zh = "{count}/{max}"
+en = "{count}/{max}"
+
+[memory_page_stale_badge]
+zh = "部分内存页等待刷新"
+en = "Refreshing pages…"
+
+[svd_expanding_peripheral]
+zh = "正在后台展开外设寄存器…"
+en = "Expanding peripheral registers…"
+
+[svd_badge_stale_value]
+zh = "历史停点值"
+en = "Previous Stop"
+
+[rtt_mode_auto]
+zh = "自动符号"
+en = "Auto Symbol"
+
+[rtt_mode_manual]
+zh = "手动区间"
+en = "Manual Range"
+
+[rtt_manual_mode_hint]
+zh = "手动扫描区间：{addr}（{size_kb} KiB）"
+en = "Manual SRAM scan: {addr} ({size_kb} KiB)"
+
+[rtt_invalid_manual_address]
+zh = "手动 RTT 起始地址格式无效：`{input}`（请输入如 0x20000000 的十六进制或非负十进制地址）"
+en = "Invalid manual RTT start address `{input}` (enter hex like 0x20000000 or decimal)"

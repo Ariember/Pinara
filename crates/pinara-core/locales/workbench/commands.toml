@@ -1,0 +1,89 @@
+new = { zh = "新建文件", en = "New file" }
+save_plain = { zh = "保存时跳过格式化", en = "Save without formatting" }
+language = { zh = "选择文件语言", en = "Choose file language" }
+recent_files = { zh = "打开最近的文件", en = "Open recent file" }
+recent_folders = { zh = "打开最近的文件夹", en = "Open recent folder" }
+toggle_vim = { zh = "切换 Vim 基础按键", en = "Toggle basic Vim bindings" }
+lf = { zh = "转换行尾为 LF", en = "Set line endings to LF" }
+crlf = { zh = "转换行尾为 CRLF", en = "Set line endings to CRLF" }
+clear_bookmarks = { zh = "清除全部书签", en = "Clear all bookmarks" }
+diff_mode = { zh = "切换单栏和并排比较", en = "Toggle inline comparison" }
+diff_next = { zh = "跳到下一处差异", en = "Go to next change" }
+diff_previous = { zh = "跳到上一处差异", en = "Go to previous change" }
+diff_restore = { zh = "用左侧版本还原当前差异", en = "Restore this change from the left side" }
+all_results = { zh = "选中所有查找结果", en = "Select all search matches" }
+toggle_all_readonly = { zh = "切换全部已打开文档的只读状态", en = "Toggle read-only for all open documents" }
+readonly_composing = { zh = "请先结束输入法组合，再切换只读状态。", en = "Finish composing text before changing read-only mode." }
+all_locked = { zh = "已将所有打开的文档设为只读。", en = "All open documents are read-only." }
+all_unlocked = { zh = "已解除编辑锁定。磁盘只读文件仍受保护。", en = "Editor locks released. Read-only files on disk remain protected." }
+highlight_keyword = { zh = "切换所选词的高亮", en = "Toggle highlights for selected term" }
+clear_highlights = { zh = "清除关键词高亮", en = "Clear keyword highlights" }
+matching_lines = { zh = "切换匹配行列表", en = "Toggle matching lines" }
+menu_search = { zh = "查找与标记", en = "Find and highlight" }
+keep_drafts_and_exit = { zh = "保留草稿并退出", en = "Keep drafts and exit" }
+open_drafts = { zh = "查看退出时保留的草稿", en = "Review drafts kept on exit" }
+case = { zh = "切换大小写匹配", en = "Toggle case-sensitive search" }
+whole = { zh = "切换整词查找", en = "Toggle whole-word search" }
+regex = { zh = "切换正则查找", en = "Toggle regular expression search" }
+selection = { zh = "在选区内查找", en = "Find in selection" }
+compare_saved = { zh = "与磁盘上的版本比较", en = "Compare with saved file" }
+compare_clipboard = { zh = "与剪贴板文本比较", en = "Compare with clipboard text" }
+close_comparison = { zh = "退出比较视图", en = "Close comparison" }
+code_ref = { zh = "复制行引用", en = "Copy code reference" }
+code_ref_path = { zh = "复制带完整路径的行引用", en = "Copy code reference with full path" }
+history = { zh = "查看选区的 Git 历史", en = "Git history for selection" }
+blame = { zh = "切换 Git 逐行追溯", en = "Toggle Git blame" }
+markdown = { zh = "切换 Markdown 预览", en = "Toggle Markdown preview" }
+files_view = { zh = "显示文件树", en = "Show files" }
+table = { zh = "切换 CSV 和 TSV 表格预览", en = "Toggle CSV and TSV table preview" }
+fullscreen = { zh = "切换全屏", en = "Toggle full screen" }
+status = { zh = "切换状态栏", en = "Toggle status bar" }
+sticky = { zh = "切换作用域固定显示", en = "Toggle sticky scroll" }
+ui_zoom_in = { zh = "放大界面", en = "Zoom in UI" }
+ui_zoom_out = { zh = "缩小界面", en = "Zoom out UI" }
+ui_zoom_reset = { zh = "恢复界面缩放", en = "Reset UI scale" }
+mode_system = { zh = "跟随系统外观", en = "Follow system appearance" }
+mode_light = { zh = "启用浅色模式", en = "Switch to light mode" }
+mode_dark = { zh = "启用深色模式", en = "Switch to dark mode" }
+clip_source = { zh = "剪贴板", en = "Clipboard" }
+clip_empty = { zh = "剪贴板里没有可比较的文本。", en = "Clipboard contains no text to compare." }
+menu_lines = { zh = "行操作与转换", en = "Lines and transformations" }
+menu_pane = { zh = "拆分和导航", en = "Split and navigate" }
+menu_fold = { zh = "代码折叠", en = "Fold code" }
+menu_md = { zh = "Markdown 格式", en = "Markdown formatting" }
+plain_paste = { zh = "粘贴为纯文本", en = "Paste as plain text" }
+breakpoint = { zh = "切换断点", en = "Toggle breakpoint" }
+references = { zh = "查找引用", en = "Find references" }
+serial = { zh = "打开串口面板", en = "Open serial panel" }
+palette = { zh = "命令面板", en = "Command palette" }
+quick = { zh = "快速打开文件", en = "Quick open file" }
+tabs = { zh = "切换打开的标签", en = "Switch open tabs" }
+symbols = { zh = "转到当前文件中的符号", en = "Go to symbol in file" }
+back = { zh = "转到上一位置", en = "Go back" }
+forward = { zh = "转到下一位置", en = "Go forward" }
+search_files = { zh = "搜索工作区", en = "Find in workspace" }
+replace_files = { zh = "在工作区预览替换", en = "Find and replace in workspace" }
+next_result = { zh = "转到下一个工作区匹配项", en = "Go to next workspace match" }
+previous_result = { zh = "转到上一个工作区匹配项", en = "Go to previous workspace match" }
+replace_here = { zh = "替换当前匹配项", en = "Replace current match" }
+replace_matches = { zh = "替换文档内全部匹配项", en = "Replace all document matches" }
+show_outline = { zh = "展开当前文件大纲", en = "Show current file outline" }
+restart_lsp = { zh = "启动或重启语言服务", en = "Start or restart language service" }
+stop_lsp = { zh = "停止语言服务", en = "Stop language service" }
+find_next = { zh = "查找下一处", en = "Find next" }
+find_previous = { zh = "查找上一处", en = "Find previous" }
+format_selection = { zh = "格式化选区", en = "Format selection" }
+toggle_bookmark = { zh = "切换当前行书签", en = "Toggle bookmark" }
+next_bookmark = { zh = "下一书签", en = "Next bookmark" }
+previous_bookmark = { zh = "上一书签", en = "Previous bookmark" }
+bookmarks = { zh = "浏览书签", en = "Browse bookmarks" }
+font_bigger = { zh = "增大编辑器字号", en = "Increase editor font size" }
+font_smaller = { zh = "减小编辑器字号", en = "Decrease editor font size" }
+font_default = { zh = "恢复编辑器默认字号", en = "Reset editor font size" }
+wrap = { zh = "切换自动换行", en = "Toggle word wrap" }
+numbers = { zh = "切换行号", en = "Toggle line numbers" }
+show_whitespace = { zh = "切换空白字符标记", en = "Toggle whitespace markers" }
+show_minimap = { zh = "切换代码缩略图", en = "Toggle minimap" }
+appearance = { zh = "外观设置", en = "Appearance settings" }
+editor_settings = { zh = "编辑器设置", en = "Editor settings" }
+shortcuts = { zh = "键盘快捷键", en = "Keyboard shortcuts" }

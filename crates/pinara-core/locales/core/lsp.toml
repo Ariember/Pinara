@@ -1,0 +1,299 @@
+[status_syntax_highlight_only]
+zh = "语法高亮可用"
+en = "Syntax highlighting only"
+
+[status_starting]
+zh = "语言服务启动中"
+en = "Starting language server"
+
+[status_indexing]
+zh = "索引中"
+en = "Indexing"
+
+[status_ready]
+zh = "语言服务就绪"
+en = "Language server ready"
+
+[status_shutting_down]
+zh = "语言服务停止中"
+en = "Stopping language server"
+
+[status_stopped]
+zh = "语言服务已停止"
+en = "Language server stopped"
+
+[status_failed]
+zh = "语言服务失败"
+en = "Language server failed"
+
+[framing_header_too_large]
+zh = "LSP 协议头超过长度上限 ({limit} 字节)"
+en = "LSP header exceeds maximum length ({limit} bytes)"
+
+[framing_header_invalid_utf8]
+zh = "LSP 协议头不是有效的 UTF-8 编码"
+en = "LSP header is not valid UTF-8"
+
+[framing_malformed_header_line]
+zh = "LSP 协议头行格式无效: {line}"
+en = "Malformed LSP header line: {line}"
+
+[framing_missing_content_length]
+zh = "LSP 协议头缺少必填字段 Content-Length"
+en = "LSP header is missing required Content-Length field"
+
+[framing_duplicate_content_length]
+zh = "LSP 协议头包含重复的 Content-Length（{first} 与 {second}）"
+en = "LSP header contains duplicate Content-Length values ({first} and {second})"
+
+[framing_invalid_content_length]
+zh = "LSP Content-Length 数值无效: {raw}"
+en = "Invalid LSP Content-Length value: {raw}"
+
+[framing_message_too_large]
+zh = "LSP 单条报文长度 ({content_length} 字节) 超过上限 ({limit} 字节)"
+en = "LSP message body ({content_length} bytes) exceeds limit ({limit} bytes)"
+
+[framing_unexpected_eof_in_header]
+zh = "LSP stdout 在协议头未结束时意外关闭（剩余 {buffered_bytes} 字节）"
+en = "LSP stdout closed unexpectedly before header finished ({buffered_bytes} bytes remaining)"
+
+[framing_unexpected_eof_in_body]
+zh = "LSP stdout 在报文体未接收完整时意外关闭（期望 {expected} 字节，实收 {received} 字节）"
+en = "LSP stdout closed unexpectedly before message body finished (expected {expected} bytes, received {received} bytes)"
+
+[err_invalid_json]
+zh = "LSP JSON 解析失败: {message}"
+en = "LSP JSON parse failed: {message}"
+
+[err_invalid_message]
+zh = "LSP JSON-RPC 2.0 报文格式无效: {message}"
+en = "Invalid LSP JSON-RPC 2.0 message: {message}"
+
+[err_invalid_config]
+zh = "LSP 配置无效: {message}"
+en = "Invalid LSP configuration: {message}"
+
+[err_spawn_failed]
+zh = "启动 LSP 进程失败 ({executable}): {message}"
+en = "Failed to start LSP process ({executable}): {message}"
+
+[err_io]
+zh = "LSP 进程 I/O 失败: {message}"
+en = "LSP process I/O failed: {message}"
+
+[err_timeout]
+zh = "LSP 请求超时 ({method}, {timeout_ms} ms)"
+en = "LSP request timed out ({method}, {timeout_ms} ms)"
+
+[err_cancelled]
+zh = "LSP 请求已取消 ({method})"
+en = "LSP request cancelled ({method})"
+
+[err_rpc_error]
+zh = "LSP 服务端返回错误 [{code}]: {message}"
+en = "LSP server returned error [{code}]: {message}"
+
+[err_server_exited]
+zh = "LSP 服务端已退出: {detail}"
+en = "LSP server exited: {detail}"
+
+[err_transport_closed]
+zh = "LSP 通道已关闭: {detail}"
+en = "LSP transport closed: {detail}"
+
+[rpc_root_must_be_object]
+zh = "JSON-RPC 报文根节点必须为 JSON Object"
+en = "JSON-RPC message root must be a JSON object"
+
+[rpc_unsupported_version]
+zh = "不支持的 jsonrpc 版本: {version}"
+en = "Unsupported jsonrpc version: {version}"
+
+[rpc_missing_version]
+zh = "缺少必填字段 jsonrpc=\"2.0\""
+en = "Missing required field jsonrpc=\"2.0\""
+
+[rpc_method_non_empty_string]
+zh = "method 字段必须为非空字符串"
+en = "Field method must be a non-empty string"
+
+[rpc_response_missing_id]
+zh = "响应报文缺少 id 字段"
+en = "Response message is missing id field"
+
+[rpc_response_missing_result_or_error]
+zh = "响应报文缺少 result 或 error 字段"
+en = "Response message is missing result or error field"
+
+[rpc_response_both_result_and_error]
+zh = "响应报文不能同时包含非空 result 与 error"
+en = "Response message cannot contain both non-null result and error"
+
+[rpc_invalid_id]
+zh = "JSON-RPC id 必须为整数或字符串，实际为: {actual}"
+en = "JSON-RPC id must be an integer or string, got: {actual}"
+
+[rpc_invalid_error_object]
+zh = "JSON-RPC error 对象格式无效: {err}"
+en = "Invalid JSON-RPC error object: {err}"
+
+[config_extra_args_query_driver_forbidden]
+zh = "禁止通过 extra_args 绕过受限定的 query_drivers 校验"
+en = "Passing --query-driver via extra_args to bypass restricted query_drivers validation is not allowed"
+
+[config_query_driver_empty]
+zh = "query-driver 路径不能为空"
+en = "query-driver path cannot be empty"
+
+[config_query_driver_wildcard]
+zh = "query-driver 禁止使用通配符，必须指向已确认工具链的精确编译器路径: {raw}"
+en = "query-driver must not contain wildcards; specify an exact verified compiler path: {raw}"
+
+[config_query_driver_comma]
+zh = "query-driver 路径不能包含逗号分隔符: {raw}"
+en = "query-driver path cannot contain commas: {raw}"
+
+[config_query_driver_must_be_absolute]
+zh = "query-driver 必须使用绝对路径: {raw}"
+en = "query-driver must be an absolute path: {raw}"
+
+[config_query_driver_armcc_forbidden]
+zh = "禁止将 Keil AC5 armcc 放入 clangd --query-driver（armcc 不兼容 GCC/Clang 驱动查询参数）: {raw}"
+en = "Keil AC5 armcc must never be passed to clangd --query-driver (incompatible with GCC/Clang driver query flags): {raw}"
+
+[binding_missing_derived_db_reason]
+zh = "尚未为当前工程目标生成派生编译数据库（未启动 clangd）"
+en = "Derived compilation database has not been generated for the active target yet (clangd not started)"
+
+[binding_missing_derived_db_hint]
+zh = "请先信任工作区并选择有效工程目标，Pinara 将在 .pinara/derived/ 生成清洗版 compile_commands.json"
+en = "Trust the workspace and select a valid target so Pinara can generate a sanitized compile_commands.json under .pinara/derived/"
+
+[derived_badge_keil]
+zh = "派生索引视图（AC5/AC6 兼容映射）"
+en = "Derived Index View (AC5/AC6 compatibility mapping)"
+
+[derived_badge_makefile]
+zh = "派生索引视图（Makefile 静态映射）"
+en = "Derived Index View (Makefile static mapping)"
+
+[derived_notice_keil]
+zh = "当前由 .pinara/derived/ 清洗版数据库驱动（已映射 Clang Triple 与系统头），实际编译与链接通过与否始终以 Keil 编译器构建输出为准。"
+en = "Driven by sanitized .pinara/derived/ database (Clang triple & system headers mapped); actual build pass/fail is always determined by Keil compiler output."
+
+[derived_notice_makefile]
+zh = "当前由 .pinara/derived/ Makefile 派生数据库驱动，实际编译与链接通过与否始终以 Make 构建输出为准。"
+en = "Driven by .pinara/derived/ Makefile database; actual build pass/fail is always determined by Make build output."
+
+[makefile_derived_unavailable_dynamic]
+zh = "Makefile 含无法静态求值的外部 include 或动态条件/函数（{detail}），已停用派生索引以避免与实际构建分叉"
+en = "Makefile contains external includes or dynamic conditionals/functions that cannot be statically evaluated ({detail}); derived index disabled to prevent divergence"
+
+[makefile_derived_unavailable_no_sources]
+zh = "Makefile 未静态解析出可索引的 C/C++ 源文件，派生索引不可用"
+en = "No indexable C/C++ source files were statically resolved from Makefile; derived index unavailable"
+
+[resp_completion_missing_items]
+zh = "textDocument/completion 响应缺少 items 数组"
+en = "textDocument/completion response is missing items array"
+
+[resp_completion_invalid_type]
+zh = "textDocument/completion 响应既不是数组也不是 CompletionList 对象"
+en = "textDocument/completion response must be an array or CompletionList object"
+
+[resp_hover_invalid_type]
+zh = "textDocument/hover 响应必须是对象或 null"
+en = "textDocument/hover response must be an object or null"
+
+[resp_definition_invalid]
+zh = "textDocument/definition 响应格式无效"
+en = "Invalid textDocument/definition response format"
+
+[resp_references_invalid]
+zh = "textDocument/references 响应格式无效"
+en = "Invalid textDocument/references response format"
+
+[notif_publish_diagnostics_not_object]
+zh = "publishDiagnostics 参数必须是对象"
+en = "publishDiagnostics params must be an object"
+
+[notif_publish_diagnostics_missing_uri]
+zh = "publishDiagnostics 缺少 uri 字段"
+en = "publishDiagnostics is missing uri field"
+
+[notif_publish_diagnostics_missing_array]
+zh = "publishDiagnostics 缺少 diagnostics 数组"
+en = "publishDiagnostics is missing diagnostics array"
+
+[binding_untrusted_reason]
+zh = "当前工作区尚未信任，已阻止自动启动 clangd 与 --query-driver"
+en = "Workspace is not trusted; automatic launch of clangd and --query-driver is blocked"
+
+[binding_untrusted_hint]
+zh = "当前工作区处于受限模式，请在状态栏或 CMake 面板信任工作区后再启用语言服务"
+en = "Workspace is in restricted mode; trust the workspace from the status bar or CMake panel to enable language services"
+
+[binding_missing_clangd_reason]
+zh = "本机未检测到可用的 clangd（仅提供 tree-sitter 语法高亮）"
+en = "No usable clangd found on this machine (tree-sitter syntax highlighting only)"
+
+[binding_missing_clangd_hint]
+zh = "请在“工具链设置 (Ctrl+,)”中配置 clangd 绝对路径"
+en = "Configure the absolute path to clangd in Toolchain Settings (Ctrl+,)"
+
+[binding_missing_file_api_reason]
+zh = "尚未解析当前 Preset 的 CMake File API 与编译数据库（未启动 clangd）"
+en = "CMake File API and compilation database have not been resolved for the current preset (clangd not started)"
+
+[binding_missing_file_api_hint]
+zh = "请先在 CMake 工程面板执行“配置 CMake (File API)”以生成 compile_commands.json"
+en = "Run \"Configure CMake (File API)\" in the CMake panel to generate compile_commands.json"
+
+[binding_preset_mismatch_reason]
+zh = "当前选定 Preset \"{selected}\" 尚未匹配已生成的 File API（现有快照属于 \"{snapshot}\"）"
+en = "Selected preset \"{selected}\" does not match the generated File API snapshot (current snapshot is for \"{snapshot}\")"
+
+[binding_preset_mismatch_hint]
+zh = "请为当前 Preset 重新运行 CMake 配置后再启动 clangd"
+en = "Re-run CMake configure for the current preset before starting clangd"
+
+[binding_compile_commands_parse_err]
+zh = "compile_commands.json 解析失败：{err}"
+en = "Failed to parse compile_commands.json: {err}"
+
+[binding_compile_commands_missing]
+zh = "构建目录缺少 compile_commands.json（{path}）"
+en = "Build directory is missing compile_commands.json ({path})"
+
+[binding_compile_commands_empty]
+zh = "compile_commands.json 不包含任何编译单元（{path}）"
+en = "compile_commands.json contains no translation units ({path})"
+
+[binding_compile_commands_hint]
+zh = "请确认 CMake 配置启用了 CMAKE_EXPORT_COMPILE_COMMANDS=ON 并重新配置"
+en = "Ensure CMAKE_EXPORT_COMPILE_COMMANDS=ON is enabled in CMake and reconfigure"
+
+[header_inference_unbound_dir]
+zh = "未绑定构建目录"
+en = "unbound build directory"
+
+[header_inference_ctx_preset_target]
+zh = "Preset={preset} / 目标={target}"
+en = "Preset={preset} / Target={target}"
+
+[header_inference_ctx_target]
+zh = "目标={target}"
+en = "Target={target}"
+
+[header_inference_ctx_current_dir]
+zh = "当前构建目录"
+en = "the active build directory"
+
+[header_inference_conflict_suffix]
+zh = "；注意：compile_commands.json 存在 {count} 个多命令冲突文件，头文件推断可能受歧义影响"
+en = "; note: compile_commands.json has {count} file(s) with conflicting compile commands, which may make header inference ambiguous"
+
+[header_inference_summary]
+zh = "头文件无独立编译条目，clangd 基于 {ctx}（{dir}/compile_commands.json）推断宏与包含路径{conflict}"
+en = "Headers have no standalone compile entry; clangd infers macros and include paths from {ctx} ({dir}/compile_commands.json){conflict}"

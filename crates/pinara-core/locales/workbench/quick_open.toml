@@ -1,0 +1,175 @@
+[placeholder]
+zh = "搜索路径，或输入 > 命令、@ 符号、# 标签、% 语言、:行号"
+en = "Search paths, or use > commands, @ symbols, # tabs, % language, :line"
+
+[files_title]
+zh = "工作区文件"
+en = "Workspace files"
+
+[tabs_title]
+zh = "已打开的文档"
+en = "Open documents"
+
+[symbols_title]
+zh = "当前文档符号"
+en = "Current document symbols"
+
+[commands_title]
+zh = "执行命令"
+en = "Run a command"
+
+[line_title]
+zh = "定位当前文档"
+en = "Navigate in current document"
+
+[mode_files]
+zh = "文件"
+en = "Files"
+
+[mode_tabs]
+zh = "# 标签"
+en = "# Tabs"
+
+[mode_symbols]
+zh = "@ 符号"
+en = "@ Symbols"
+
+[mode_commands]
+zh = "> 命令"
+en = "> Commands"
+
+[unsaved_document]
+zh = "尚未保存到文件"
+en = "Not saved to a file"
+
+[modified]
+zh = "已修改"
+en = "Modified"
+
+[read_only]
+zh = "只读"
+en = "Read-only"
+
+[open_tab]
+zh = "已打开"
+en = "Open"
+
+[current_document]
+zh = "定位到指定行与列"
+en = "Go to the requested line and column"
+
+[invalid_location]
+zh = "行号和列号需为正整数，可输入 :42:8 或 main.c:42:8。"
+en = "Line and column must be positive integers. Try :42:8 or main.c:42:8."
+
+[query_too_long]
+zh = "搜索词过长，请缩短至 512 个字符以内。"
+en = "The query is too long. Use at most 512 characters."
+
+[loading]
+zh = "正在查找…"
+en = "Searching…"
+
+[no_active_document]
+zh = "打开一个文档后即可在其中定位。"
+en = "Open a document to navigate within it."
+
+[no_tabs]
+zh = "当前没有打开的文档。"
+en = "There are no open documents."
+
+[no_workspace]
+zh = "打开目录后可搜索工作区文件，也可先打开一个文件。"
+en = "Open a folder to search workspace files, or open an individual file."
+
+[no_symbols]
+zh = "当前文档没有可列出的结构符号。"
+en = "No structural symbols are available in this document."
+
+[no_results]
+zh = "没有匹配项，请缩短搜索词或切换模式。"
+en = "No matches. Shorten the query or choose another mode."
+
+[scan_timeout]
+zh = "扫描超过时间限制，请重试或打开范围更小的目录。"
+en = "The scan timed out. Retry or open a smaller folder."
+
+[scan_limited]
+zh = "文件扫描达到数量上限，最多列出 {count} 个文件。"
+en = "The scan reached its size limit and lists at most {count} files."
+
+[scan_skipped]
+zh = "有 {count} 个目录无法读取，其余文件仍可搜索。"
+en = "Could not read {count} directories. Other files remain searchable."
+
+[scan_failed]
+zh = "无法扫描工作区文件，已打开的文档仍可选择。{error}"
+en = "Workspace files could not be scanned. Open documents are still available. {error}"
+
+[symbol_large_file]
+zh = "文档超过 2 MiB，已暂停结构符号提取。"
+en = "Structural symbol extraction is paused for documents larger than 2 MiB."
+
+[symbol_stale]
+zh = "文档已经变化，请使用刷新后的符号列表。"
+en = "The document changed. Use the refreshed symbol list."
+
+[symbol_location]
+zh = "{kind} · 第 {line} 行"
+en = "{kind} · line {line}"
+
+[symbol_failed]
+zh = "无法读取文档符号。{error}"
+en = "Could not read document symbols. {error}"
+
+[search_failed]
+zh = "搜索未完成。{error}"
+en = "Search could not complete. {error}"
+
+[results_limited]
+zh = "显示 {total} 个匹配中的前 {shown} 个"
+en = "Showing the first {shown} of {total} matches"
+
+[results_count]
+zh = "{count} 个匹配"
+en = "{count} matches"
+
+[select_hint]
+zh = "选择"
+en = "Select"
+
+[accept_hint]
+zh = "打开"
+en = "Open"
+
+[close]
+zh = "关闭快速打开"
+en = "Close quick open"
+
+[history_end]
+zh = "这个方向没有更多导航位置。"
+en = "No more navigation locations in this direction."
+
+[cancelled]
+zh = "文件扫描已取消"
+en = "File scan cancelled"
+
+[languages_title]
+zh = "设置文档语言"
+en = "Set document language"
+
+[mode_languages]
+zh = "% 语言"
+en = "% Language"
+
+[language_auto]
+zh = "恢复语言自动识别"
+en = "Restore automatic language detection"
+
+[language_current]
+zh = "当前语言"
+en = "Current language"
+
+[language_document_changed]
+zh = "活动文档已切换，请从刷新后的语言列表选择。"
+en = "The active document changed. Select from the refreshed language list."

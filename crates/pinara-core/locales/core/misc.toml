@@ -1,0 +1,103 @@
+[format_custom_name]
+zh = "自定义 ({program})"
+en = "Custom ({program})"
+
+[outline_function]
+zh = "函数"
+en = "Function"
+
+[outline_struct]
+zh = "结构体"
+en = "Struct"
+
+[outline_enum]
+zh = "枚举"
+en = "Enum"
+
+[outline_class]
+zh = "类"
+en = "Class"
+
+[outline_trait]
+zh = "特征"
+en = "Trait"
+
+[outline_impl]
+zh = "实现"
+en = "Impl"
+
+[outline_macro]
+zh = "宏"
+en = "Macro"
+
+[outline_constant]
+zh = "常量"
+en = "Constant"
+
+[outline_target]
+zh = "目标"
+en = "Target"
+
+[outline_section]
+zh = "节"
+en = "Section"
+
+[outline_heading]
+zh = "标题"
+en = "Heading"
+
+[diff_identical]
+zh = "文本内容一致（共 {lines} 行）"
+en = "Text contents are identical ({lines} lines)"
+
+[diff_diverged]
+zh = "磁盘 {disk_lines} 行 / 当前缓冲 {buffer_lines} 行，首个差异在第 {first_line} 行（共 {diff_slots} 处行位不同）"
+en = "Disk: {disk_lines} lines / Buffer: {buffer_lines} lines, first difference at line {first_line} ({diff_slots} differing lines)"
+
+[diff_preview_disk]
+zh = "- L{line} [磁盘]: {text}"
+en = "- L{line} [Disk]: {text}"
+
+[diff_preview_current]
+zh = "+ L{line} [当前]: {text}"
+en = "+ L{line} [Current]: {text}"
+
+[diff_preview_trailing_newline]
+zh = "~ 仅文件末尾换行符不同"
+en = "~ Differs only in trailing newline"
+
+[serial_baud_rate_zero]
+zh = "波特率必须大于零"
+en = "Baud rate must be greater than zero"
+
+[serial_data_bits_range]
+zh = "数据位须为 5 至 8"
+en = "Data bits must be between 5 and 8"
+
+[serial_stop_bits_invalid]
+zh = "停止位须为 1 或 2；5 数据位时只支持 1 停止位"
+en = "Stop bits must be 1 or 2; 5 data bits only supports 1 stop bit"
+
+[serial_unknown_parity]
+zh = "未知串口校验位"
+en = "Unknown serial parity"
+
+[serial_hex_invalid_char]
+zh = "HEX 输入包含非十六进制字符"
+en = "HEX input contains non-hexadecimal characters"
+
+[serial_hex_incomplete_pair]
+zh = "HEX 输入需要完整的字节对"
+en = "HEX input requires complete byte pairs"
+
+[terminal_cmd]
+zh = "命令提示符"
+en = "Command Prompt"
+
+[terminal_default]
+zh = "终端"
+en = "Terminal"
+
+[terminal_cmd_with_exe]
+zh = "命令提示符 (cmd)"
+en = "Command Prompt (cmd)"

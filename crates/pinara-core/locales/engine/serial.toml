@@ -1,0 +1,103 @@
+[cancelled]
+zh = "串口操作已取消"
+en = "Serial operation cancelled"
+
+[timeout]
+zh = "串口操作超时"
+en = "Serial operation timed out"
+
+[session_ended]
+zh = "串口会话已结束"
+en = "Serial session ended"
+
+[write_limit_exceeded]
+zh = "单次串口发送上限为 64 KiB"
+en = "Maximum single serial write payload is 64 KiB"
+
+[write_queue_full]
+zh = "串口发送队列已满"
+en = "Serial transmit queue is full"
+
+[worker_exited]
+zh = "串口线程异常退出"
+en = "Serial worker thread exited unexpectedly"
+
+[enum_worker_exited]
+zh = "串口枚举线程异常退出"
+en = "Serial enumeration thread exited unexpectedly"
+
+[action_read]
+zh = "读取串口"
+en = "Read serial port"
+
+[action_write]
+zh = "写入串口"
+en = "Write serial port"
+
+[windows_only]
+zh = "仅 Windows 支持串口"
+en = "Serial port support is only available on Windows"
+
+[action_enum_ports]
+zh = "枚举串口"
+en = "Enumerate serial ports"
+
+[enum_cancelled]
+zh = "串口枚举已取消"
+en = "Serial port enumeration cancelled"
+
+[action_enum_interface]
+zh = "枚举串口接口"
+en = "Enumerate serial interfaces"
+
+[action_query_interface_len]
+zh = "查询串口接口长度"
+en = "Query serial interface length"
+
+[invalid_interface_path_len]
+zh = "串口接口路径长度无效"
+en = "Invalid serial interface path length"
+
+[action_read_interface]
+zh = "读取串口接口"
+en = "Read serial interface"
+
+[action_read_instance_id]
+zh = "读取串口实例标识"
+en = "Read serial device instance ID"
+
+[action_read_registry]
+zh = "读取串口设备注册表"
+en = "Read serial device registry"
+
+[action_read_com_name]
+zh = "读取 COM 端口名称"
+en = "Read COM port name"
+
+[port_disconnected_or_replaced]
+zh = "所选串口 {port} 已断开或已更换"
+en = "Selected serial port {port} was disconnected or replaced"
+
+[open_cancelled]
+zh = "打开串口已取消"
+en = "Opening serial port cancelled"
+
+[action_open_exclusive]
+zh = "独占打开串口（请检查端口占用和访问权限）"
+en = "Open serial port exclusively (check if the port is in use and verify permissions)"
+
+[action_get_config]
+zh = "读取串口配置"
+en = "Read serial configuration"
+
+[action_set_config]
+zh = "设置串口配置"
+en = "Apply serial configuration"
+
+[action_set_timeouts]
+zh = "设置串口超时"
+en = "Set serial timeouts"
+
+[action_purge_tx]
+zh = "清除串口待发数据"
+en = "Purge pending serial transmit data"

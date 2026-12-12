@@ -1,0 +1,11 @@
+[title]
+zh = "大纲"
+en = "Outline"
+
+[empty_no_file]
+zh = "打开文件后在此显示大纲"
+en = "Open a file to view its outline"
+
+[empty_no_symbols]
+zh = "当前文档未检测到符号"
+en = "No symbols found in this document"

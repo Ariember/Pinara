@@ -1,0 +1,139 @@
+[err_workspace_untrusted]
+zh = "当前工作区尚未信任，已拒绝启动外部构建工具"
+en = "Workspace is untrusted; external build tool execution refused"
+
+[uv4_missing_executable]
+zh = "尚未配置或未找到 Keil UV4.exe，请在工程面板本机工具路径中选择 UV4.exe"
+en = "Keil UV4.exe is not configured or missing; select UV4.exe in the project panel local tool paths"
+
+[uv4_unchanged_output]
+zh = "Keil 未重新链接，输入文件 {path} 比 AXF 更新。请重新构建后再烧录或调试"
+en = "Keil did not relink and {path} is newer than the AXF. Rebuild before flashing or debugging."
+
+[uv4_log_start]
+zh = "[Keil #{task_id}] 启动 UV4 构建: {cmd} (工作目录: {cwd})"
+en = "[Keil #{task_id}] Starting UV4 build: {cmd} (cwd: {cwd})"
+
+[uv4_exit_succeeded_warnings]
+zh = "UV4 构建完成（退出码 1：仅含警告，固件构建成功）"
+en = "UV4 build completed (exit code 1: warnings only, firmware built successfully)"
+
+[uv4_exit_errors]
+zh = "UV4 构建失败（退出码 2：存在编译或链接错误）: {detail}"
+en = "UV4 build failed (exit code 2: compile or link errors): {detail}"
+
+[uv4_exit_fatal]
+zh = "UV4 构建失败（退出码 3：致命错误）: {detail}"
+en = "UV4 build failed (exit code 3: fatal error): {detail}"
+
+[uv4_exit_cannot_open_project]
+zh = "UV4 无法打开工程文件（退出码 11）: {path}"
+en = "UV4 could not open project file (exit code 11): {path}"
+
+[uv4_exit_device_not_found]
+zh = "UV4 未安装目标芯片器件支持包 DFP（退出码 12：器件 {device}，请核对本机 CMSIS-Pack）"
+en = "UV4 target device not installed (exit code 12: device {device}; check local CMSIS-Packs)"
+
+[uv4_exit_write_error]
+zh = "UV4 工程或临时文件写入失败（退出码 13）"
+en = "UV4 error writing project or temporary file (exit code 13)"
+
+[uv4_exit_xml_error]
+zh = "UV4 读取 .uvprojx XML 失败（退出码 15）"
+en = "UV4 failed reading .uvprojx XML (exit code 15)"
+
+[uv4_exit_toolchain_or_license]
+zh = "UV4 工具链调用或本机授权检查失败（退出码 20，请核对 Keil MDK 编译器安装状态）"
+en = "UV4 toolchain invocation or local license check failed (exit code 20; check Keil MDK compiler installation)"
+
+[uv4_exit_unknown]
+zh = "UV4 构建失败（退出码 {code}）: {detail}"
+en = "UV4 build failed (exit code {code}): {detail}"
+
+[keil_compiler_drift_warn]
+zh = "[版本核验告警] 构建日志报告的编译器 ({observed}) 与目标声明 ({expected}) 不一致"
+en = "[Version Check Warning] Compiler reported in build log ({observed}) differs from target declaration ({expected})"
+
+[keil_static_lib_verified]
+zh = "[产物校验] 静态库目标构建完成: {path} ({bytes} B；静态库不可直接烧录或源码调试)"
+en = "[Artifact Check] Static library target built: {path} ({bytes} B; static libraries cannot be flashed or debugged)"
+
+[elf_missing_after_build]
+zh = "构建进程退出成功，但未找到声明的固件产物: {path}"
+en = "Build process exited cleanly, but expected firmware artifact was not found: {path}"
+
+[elf_invalid_header]
+zh = "固件产物不是有效的 ARM ELF32 镜像 ({path}): {reason}"
+en = "Firmware output is not a valid ARM ELF32 image ({path}): {reason}"
+
+[ninja_admission_fallback]
+zh = "[派生 Ninja 准入回退] 目标 \"{target}\" 不满足纯派生 Ninja 静态准入（{reasons}），在启动前直接切换至 UV4 -b 保真构建"
+en = "[Derived Ninja Pre-flight Fallback] Target \"{target}\" failed static admission ({reasons}); routing directly to UV4 -b before execution"
+
+[ninja_admission_failed_no_uv4]
+zh = "派生 Ninja 静态准入未通过（{reasons}），且未配置可用 UV4.exe 回退路径"
+en = "Derived Ninja static admission did not pass ({reasons}), and no usable UV4.exe fallback path is configured"
+
+[ninja_log_start]
+zh = "[Keil-Ninja #{task_id}] 已生成隔离构建图 {ninja_file}，启动并发构建: {cmd}"
+en = "[Keil-Ninja #{task_id}] Generated isolated build graph {ninja_file}; starting concurrent build: {cmd}"
+
+[make_missing_executable]
+zh = "尚未配置或未找到 GNU Make (make.exe / mingw32-make.exe)，请在工程面板本机工具路径中选择"
+en = "GNU Make (make.exe / mingw32-make.exe) is not configured or missing; select it in the project panel local tool paths"
+
+[make_log_start]
+zh = "[Makefile #{task_id}] 启动 Make 构建 (已注入锁定工具链 PATH): {cmd}"
+en = "[Makefile #{task_id}] Starting Make build (locked toolchain PATH injected): {cmd}"
+
+[make_clean_start]
+zh = "[Makefile #{task_id}] 清理构建输出: {target}"
+en = "[Makefile #{task_id}] Cleaning build output: {target}"
+
+[make_missing_makefile]
+zh = "未找到 Makefile 工程文件: {path}"
+en = "Makefile project file not found: {path}"
+
+[make_ambiguous_elf]
+zh = "构建目录中存在多个 .elf 文件且 Makefile 未声明唯一 TARGET，已拒绝猜测产物: {dir}"
+en = "Multiple .elf files exist in build directory without a unique Makefile TARGET; refusing to guess artifact: {dir}"
+
+[make_failed_headline]
+zh = "Make 构建失败（退出码 {code}）: {detail}"
+en = "Make build failed (exit code {code}): {detail}"
+
+[ninja_failed_headline]
+zh = "派生 Ninja 构建失败（退出码 {code}；按规范不静默回退重跑 UV4）: {detail}"
+en = "Derived Ninja build failed (exit code {code}; will not silently re-run UV4): {detail}"
+
+[make_clean_missing_goal]
+zh = "Makefile 未声明 clean 目标，为保护工程文件已拒绝按静态推导目录删除；请在 Makefile 中添加 clean 规则或执行普通构建"
+en = "Makefile does not declare a 'clean' goal; refusing to delete statically derived directories to protect project files. Add a 'clean' rule or run a normal Build."
+
+[make_clean_failed_headline]
+zh = "Make clean 执行失败（退出码 {code}）: {detail}"
+en = "Make clean failed (exit code {code}): {detail}"
+
+[make_goal_no_elf_notice]
+zh = "[产物校验] Goal \"{goal}\" 未声明或依赖唯一 .elf 固件目标，本次构建不捕获可烧录快照"
+en = "[Artifact Check] Goal \"{goal}\" does not declare or depend on a unique .elf firmware target; skipping flashable snapshot capture"
+
+[make_unchanged_output]
+zh = "Make 强制重建后固件 {path} 的时间戳和内容均未更新，无法确认其对应当前输入。请检查构建规则或执行清理重建。"
+en = "Firmware {path} has unchanged timestamps and contents after a forced Make rebuild. Its inputs cannot be verified. Check the build rules or run a clean rebuild."
+
+[keil_target_missing_on_disk]
+zh = "磁盘上的工程文件 {path} 中未找到所选 Target \"{target}\""
+en = "Selected Target \"{target}\" was not found in on-disk project file {path}"
+
+[keil_reparse_failed_before_build]
+zh = "启动构建前重读工程文件 {path} 失败: {err}"
+en = "Failed to re-read project file {path} before starting build: {err}"
+
+[make_reparse_failed_before_build]
+zh = "启动构建前重读 Makefile {path} 失败: {err}"
+en = "Failed to re-read Makefile {path} before starting build: {err}"
+
+[make_goal_missing_on_disk]
+zh = "磁盘上的 Makefile {path} 中未找到所选 Goal \"{goal}\""
+en = "Selected Goal \"{goal}\" was not found in on-disk Makefile {path}"

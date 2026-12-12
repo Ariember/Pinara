@@ -1,0 +1,195 @@
+[cancelled_before_start]
+zh = "烧录开始前已由用户取消"
+en = "Flash cancelled by user before starting"
+
+[artifact_modified_during_build]
+zh = "该构建产物在构建期间源码曾发生修改，可能与当前代码不一致；请重新构建后再烧录"
+en = "Sources were modified during the build of this artifact and may not match the current code; rebuild before flashing"
+
+[op_flash_label]
+zh = "烧录 {target} ({profile})"
+en = "Flash {target} ({profile})"
+
+[probe_busy_flash]
+zh = "探针 {probe} 正被任务 #{task_id}（{operation}）占用，请等待其结束或先停止对应会话"
+en = "Probe {probe} is busy with task #{task_id} ({operation}); wait for it to finish or stop that session first"
+
+[probe_check_cancelled]
+zh = "探针检测已取消"
+en = "Probe check cancelled"
+
+[op_probe_check_label]
+zh = "探针只读连接检测 ({profile})"
+en = "Read-only probe connection check ({profile})"
+
+[probe_busy_check]
+zh = "探针 {probe} 正被任务 #{task_id}（{operation}）占用"
+en = "Probe {probe} is busy with task #{task_id} ({operation})"
+
+[probe_exit_zero_no_target_id]
+zh = "OpenOCD 退出码为 0，但未观测到目标芯片 DPIDR 或 Device ID"
+en = "OpenOCD exited 0, but no target DPIDR or Device ID was observed"
+
+[probe_check_timeout]
+zh = "探针连接检测超时（{secs}s）"
+en = "Probe connection check timed out ({secs}s)"
+
+[openocd_spawn_failed]
+zh = "无法启动 OpenOCD: {err}"
+en = "Failed to start OpenOCD: {err}"
+
+[openocd_terminated]
+zh = "OpenOCD 进程被外部信号异常终止"
+en = "OpenOCD process was terminated by an external signal"
+
+[openocd_exit_code]
+zh = "{kind}（OpenOCD 退出码 {code}）"
+en = "{kind} (OpenOCD exit code {code})"
+
+[snapshot_elf_unreadable]
+zh = "产物快照 ELF 不可读（{path}）: {err}；请先重新构建生成新产物"
+en = "Artifact snapshot ELF is unreadable ({path}): {err}; rebuild to generate a new artifact"
+
+[snapshot_image_unreadable]
+zh = "绑定的烧录镜像快照不可读（{path}）: {err}；请先重新构建生成新产物"
+en = "Bound programming image snapshot is unreadable ({path}): {err}; rebuild to generate a new artifact"
+
+[snapshot_size_mismatch]
+zh = "产物快照大小不匹配（预期 {expected} 字节，实际 {actual} 字节），已中止烧录"
+en = "Artifact snapshot size mismatch (expected {expected} bytes, got {actual} bytes); flash aborted"
+
+[snapshot_sha256_mismatch]
+zh = "产物快照 SHA-256 校验不匹配（预期 {expected}，实际 {actual}），已中止烧录"
+en = "Artifact snapshot SHA-256 mismatch (expected {expected}, got {actual}); flash aborted"
+
+[snapshot_invalid_elf]
+zh = "产物快照不是有效的 ELF 可执行文件（{path}），已中止烧录"
+en = "Artifact snapshot is not a valid ELF executable ({path}); flash aborted"
+
+[snapshot_not_arm32]
+zh = "产物快照并非 32 位 ARM 架构 ELF（machine={machine} / {name}），已中止烧录"
+en = "Artifact snapshot is not a 32-bit ARM ELF (machine={machine} / {name}); flash aborted"
+
+[snapshot_verify_task_failed]
+zh = "后台核验产物快照失败: {err}"
+en = "Background artifact snapshot verification failed: {err}"
+
+[flash_cancelled_terminated]
+zh = "烧录已由用户取消，OpenOCD 进程组已终止"
+en = "Flash cancelled by user; OpenOCD process group terminated"
+
+[flash_timeout_terminated]
+zh = "OpenOCD 烧录超时（{secs}s），进程组已终止"
+en = "OpenOCD flash timed out ({secs}s); process group terminated"
+
+[openocd_exec_spawn_failed]
+zh = "无法启动 OpenOCD 可执行文件: {err}"
+en = "Failed to launch OpenOCD executable: {err}"
+
+[flash_missing_program_finished]
+zh = "OpenOCD 退出码为 0，但未输出 Programming Finished 确认标记，拒绝标记为烧录成功"
+en = "OpenOCD exited 0 without outputting Programming Finished confirmation; refusing to mark flash as succeeded"
+
+[flash_missing_verified_ok]
+zh = "OpenOCD 退出码为 0，但未输出 Verified OK 校验确认标记，拒绝标记为校验通过"
+en = "OpenOCD exited 0 without outputting Verified OK confirmation; refusing to mark verification as passed"
+
+[flash_missing_reset_marker]
+zh = "OpenOCD 退出码为 0，但未观测到目标复位确认标记"
+en = "OpenOCD exited 0 without observing a target reset confirmation marker"
+
+[save_flash_record_failed]
+zh = "保存烧录记录失败: {err}"
+en = "Failed to save flash record: {err}"
+
+[save_flash_record_task_failed]
+zh = "保存烧录记录后台任务异常: {err}"
+en = "Background task failed while saving flash record: {err}"
+
+[usb_enumeration_timeout]
+zh = "读取 USB 探针列表超时"
+en = "Timed out reading USB probe descriptors"
+
+[backend_exec_spawn_failed]
+zh = "无法启动 {backend} 可执行文件: {err}"
+en = "Failed to launch {backend} executable: {err}"
+
+[backend_terminated]
+zh = "{backend} 进程被外部信号异常终止"
+en = "{backend} process was terminated by an external signal"
+
+[backend_timeout_terminated]
+zh = "{backend} 执行超时（{secs}s），进程组已终止"
+en = "{backend} timed out ({secs}s); process group terminated"
+
+[backend_cancelled_terminated]
+zh = "操作已由用户取消，{backend} 进程组已终止"
+en = "Operation cancelled by user; {backend} process group terminated"
+
+[backend_exit_code_no_retry]
+zh = "{backend} 失败：{kind}（退出码 {code}，已中止且不会静默切换其他后端重试）"
+en = "{backend} failed: {kind} (exit code {code}; aborted without silently retrying another backend)"
+
+[cube_missing_download_confirmed]
+zh = "STM32CubeProgrammer 退出码为 0，但未输出 File download complete 写入确认标记"
+en = "STM32CubeProgrammer exited 0 without outputting File download complete confirmation"
+
+[cube_missing_verify_confirmed]
+zh = "STM32CubeProgrammer 退出码为 0，但未输出 Download verified successfully 校验确认标记"
+en = "STM32CubeProgrammer exited 0 without outputting Download verified successfully confirmation"
+
+[cube_missing_reset_confirmed]
+zh = "STM32CubeProgrammer 退出码为 0，但未输出目标复位确认标记，拒绝将复位标记为成功"
+en = "STM32CubeProgrammer exited 0 without outputting target reset confirmation; refusing to mark reset as succeeded"
+
+[cube_maint_missing_target_evidence]
+zh = "STM32CubeProgrammer 退出码为 0，但未读取到目标芯片 Device ID 证据"
+en = "STM32CubeProgrammer exited 0 without reporting target MCU Device ID evidence"
+
+[openocd_missing_scripts_dir]
+zh = "所选 OpenOCD 未绑定有效的 scripts 脚本目录（{path}），拒绝回退至系统默认搜索路径"
+en = "Selected OpenOCD installation has no valid bound scripts directory ({path}); refusing fallback to ambient search paths"
+
+[pyocd_readback_verify_failed]
+zh = "pyOCD 回读校验失败：{detail}"
+en = "pyOCD readback verification failed: {detail}"
+
+[pyocd_reset_failed]
+zh = "pyOCD 目标复位失败：{detail}"
+en = "pyOCD target reset failed: {detail}"
+
+[pyocd_missing_program_confirmed]
+zh = "pyOCD 退出码为 0，但未观测到烧录完成确认输出"
+en = "pyOCD exited 0 without outputting programming completion confirmation"
+
+[snapshot_program_image_unreadable]
+zh = "绑定烧录镜像快照不可读（{path}）: {err}；请重新构建"
+en = "Bound program image snapshot is unreadable ({path}): {err}; please rebuild"
+
+[snapshot_program_image_size_mismatch]
+zh = "绑定烧录镜像大小不匹配（预期 {expected} 字节，实际 {actual} 字节），已中止"
+en = "Bound program image size mismatch (expected {expected} bytes, got {actual} bytes); aborted"
+
+[snapshot_program_image_sha256_mismatch]
+zh = "绑定烧录镜像 SHA-256 不匹配（预期 {expected}，实际 {actual}），已中止"
+en = "Bound program image SHA-256 mismatch (expected {expected}, got {actual}); aborted"
+
+[snapshot_invalid_ihex]
+zh = "绑定烧录镜像不是合法的 Intel HEX 文件（{path}）"
+en = "Bound program image is not a valid Intel HEX file ({path})"
+
+[op_maint_label]
+zh = "ST-LINK 维护：{action}"
+en = "ST-LINK maintenance: {action}"
+
+[maint_cancelled]
+zh = "ST-LINK 维护操作已取消"
+en = "ST-LINK maintenance operation cancelled"
+
+[maint_succeeded]
+zh = "{action} 执行完成（耗时 {ms} ms）"
+en = "{action} completed ({ms} ms)"
+
+[maint_failed]
+zh = "{action} 失败：{detail}"
+en = "{action} failed: {detail}"

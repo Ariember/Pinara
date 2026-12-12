@@ -1,0 +1,323 @@
+[search_placeholder]
+zh = "按说明或提交号筛选（回车）"
+en = "Filter by message or hash (Enter)"
+
+[branch_search_placeholder]
+zh = "分支或标签"
+en = "Branch or tag"
+
+[not_git_repo_title]
+zh = "当前目录不是 Git 仓库"
+en = "Not a Git Repository"
+
+[not_git_repo_desc]
+zh = "打开包含 .git 的工作区目录后，可在此查看完整提交日志与分支图"
+en = "Open a workspace containing .git to view the full commit log and branch graph"
+
+[redetect]
+zh = "重新检测"
+en = "Re-detect"
+
+[hide_branches]
+zh = "隐藏分支栏"
+en = "Hide Branches"
+
+[show_branches]
+zh = "显示分支栏"
+en = "Show Branches"
+
+[n_branches]
+zh = "{count} 个分支"
+en = "Branches ({count})"
+
+[pill_branch]
+zh = "分支"
+en = "Branch"
+
+[scope_all]
+zh = "全部分支"
+en = "All Branches"
+
+[scope_local]
+zh = "本地分支"
+en = "Local Branches"
+
+[scope_remote]
+zh = "远程分支"
+en = "Remote Branches"
+
+[all]
+zh = "全部"
+en = "All"
+
+[pill_author]
+zh = "作者"
+en = "Author"
+
+[all_authors]
+zh = "全部作者"
+en = "All Authors"
+
+[pill_date]
+zh = "日期"
+en = "Date"
+
+[pill_path]
+zh = "路径"
+en = "Path"
+
+[loading]
+zh = "正在读取…"
+en = "Loading…"
+
+[commit_count_more]
+zh = "{count}+ 个提交"
+en = "{count}+ commits"
+
+[commit_count]
+zh = "{count} 个提交"
+en = "Commits ({count})"
+
+[columns_settings]
+zh = "显示列设置"
+en = "Column Settings"
+
+[visible_columns]
+zh = "显示列"
+en = "Columns"
+
+[col_author]
+zh = "作者"
+en = "Author"
+
+[col_date]
+zh = "日期"
+en = "Date"
+
+[col_hash]
+zh = "提交号"
+en = "Hash"
+
+[hide_details]
+zh = "隐藏提交详情"
+en = "Hide Commit Details"
+
+[show_details]
+zh = "显示提交详情"
+en = "Show Commit Details"
+
+[dock_to_bottom]
+zh = "将日志移到底部 Git 面板"
+en = "Move Log to Bottom Panel"
+
+[clear_filters]
+zh = "清除筛选"
+en = "Clear"
+
+[refresh_log]
+zh = "刷新日志"
+en = "Refresh Log"
+
+[close_log_view]
+zh = "关闭 Git 日志视图"
+en = "Close Git Log View"
+
+[commit_details]
+zh = "提交详情"
+en = "Commit Details"
+
+[group_local]
+zh = "本地"
+en = "Local"
+
+[group_remote]
+zh = "远程"
+en = "Remote"
+
+[group_tags]
+zh = "标签"
+en = "Tags"
+
+[checkout_branch]
+zh = "签出「{branch}」"
+en = "Checkout \"{branch}\""
+
+[new_branch_from_branch]
+zh = "基于此分支新建分支…"
+en = "New Branch from Here…"
+
+[copy_branch_name]
+zh = "复制分支名"
+en = "Copy Branch Name"
+
+[copied_branch_name]
+zh = "已复制分支名「{branch}」"
+en = "Copied branch name \"{branch}\""
+
+[load_failed]
+zh = "无法读取提交"
+en = "Failed to Load Commits"
+
+[loading_commits]
+zh = "正在读取提交…"
+en = "Loading commits…"
+
+[no_matching_commits_title]
+zh = "无符合筛选条件的提交"
+en = "No Matching Commits"
+
+[no_matching_commits_desc]
+zh = "请尝试更换分支、作者或关键词"
+en = "Try changing the branch, author, or search query"
+
+[no_commits_title]
+zh = "暂无提交"
+en = "No Commits Yet"
+
+[no_commits_desc]
+zh = "提交后将显示在此处"
+en = "Commits will appear here once created"
+
+[uncommitted_changes]
+zh = "未提交的更改"
+en = "Uncommitted Changes"
+
+[uncommitted_file_count]
+zh = "{count} 个文件"
+en = "{count} file(s)"
+
+[loading_more]
+zh = "正在加载更多历史…"
+en = "Loading more history…"
+
+[load_more]
+zh = "加载更多提交…"
+en = "Load more commits…"
+
+[copy_hash]
+zh = "复制提交号"
+en = "Copy Commit Hash"
+
+[copied_hash]
+zh = "已复制提交号 {hash}"
+en = "Copied commit hash {hash}"
+
+[copy_short_hash]
+zh = "复制短提交号"
+en = "Copy Short Hash"
+
+[copied_short_hash]
+zh = "已复制短提交号 {hash}"
+en = "Copied short hash {hash}"
+
+[copy_message]
+zh = "复制提交说明"
+en = "Copy Commit Message"
+
+[copied_message]
+zh = "已复制提交说明"
+en = "Copied commit message"
+
+[cherry_pick]
+zh = "拣选到当前分支"
+en = "Cherry-Pick to Current Branch"
+
+[checkout_detached]
+zh = "签出提交（分离 HEAD）"
+en = "Checkout Commit (Detached HEAD)"
+
+[reset_branch_to_here]
+zh = "将「{branch}」重置到此提交"
+en = "Reset \"{branch}\" to This Commit"
+
+[reset_soft]
+zh = "软重置（保留暂存与工作区）"
+en = "Soft Reset (Keep Staged & Working Tree)"
+
+[reset_mixed]
+zh = "混合重置（保留工作区）"
+en = "Mixed Reset (Keep Working Tree)"
+
+[reset_hard_ellipsis]
+zh = "硬重置…"
+en = "Hard Reset…"
+
+[revert_commit]
+zh = "还原提交"
+en = "Revert Commit"
+
+[new_branch_from_commit]
+zh = "基于此提交新建分支…"
+en = "New Branch from Commit…"
+
+[new_tag_ellipsis]
+zh = "新建标签…"
+en = "New Tag…"
+
+[select_commit_title]
+zh = "选择一个提交"
+en = "Select a Commit"
+
+[select_commit_desc]
+zh = "在左侧选择提交以查看提交说明和更改的文件"
+en = "Select a commit on the left to inspect its message and changed files"
+
+[details_footer_hint]
+zh = "单击 查看提交 · 点击文件 打开差异"
+en = "Click commit to inspect · Click file for diff"
+
+[nav_back]
+zh = "← 后退"
+en = "← Back"
+
+[collapse]
+zh = "收起"
+en = "Collapse"
+
+[expand_remaining_lines]
+zh = "展开其余 {count} 行"
+en = "Show {count} more line(s)"
+
+[copied_ref]
+zh = "已复制「{name}」"
+en = "Copied \"{name}\""
+
+[label_commit]
+zh = "提交"
+en = "Commit"
+
+[label_parents]
+zh = "父提交"
+en = "Parents"
+
+[more_branches_suffix]
+zh = " 等另外 {count} 个"
+en = " and {count} more"
+
+[label_branches]
+zh = "所在分支"
+en = "Branches"
+
+[loading_changed_files]
+zh = "正在读取更改的文件…"
+en = "Loading changed files…"
+
+[changed_files_count]
+zh = "更改了 {count} 个文件"
+en = "{count} changed file(s)"
+
+[binary]
+zh = "二进制"
+en = "Binary"
+
+[diff_empty_parent]
+zh = "空"
+en = "empty"
+
+[opened_commit_diff]
+zh = "已打开提交对比（{label}）"
+en = "Opened commit diff ({label})"
+
+[read_commit_diff_failed]
+zh = "读取提交差异失败: {err}"
+en = "Failed to load commit diff: {err}"

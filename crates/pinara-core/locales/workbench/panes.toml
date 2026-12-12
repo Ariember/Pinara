@@ -1,0 +1,167 @@
+[split_right]
+zh = "将文档分到右侧编辑组"
+en = "Move document into a right-hand editor group"
+
+[split_down]
+zh = "将文档分到下方编辑组"
+en = "Move document into an editor group below"
+
+[merge_all]
+zh = "合并编辑组"
+en = "Combine editor groups"
+
+[next_pane]
+zh = "聚焦后一编辑组"
+en = "Focus the next editor group"
+
+[previous_pane]
+zh = "聚焦前一编辑组"
+en = "Focus the previous editor group"
+
+[expand_pane]
+zh = "展开或还原当前编辑组"
+en = "Expand or restore the current editor group"
+
+[close_pane]
+zh = "关闭当前编辑组的文档"
+en = "Close documents in this editor group"
+
+[next_tab]
+zh = "切换到本组后一标签"
+en = "Select the next tab in this group"
+
+[previous_tab]
+zh = "切换到本组前一标签"
+en = "Select the previous tab in this group"
+
+[close_tab]
+zh = "关闭当前标签"
+en = "Close the current tab"
+
+[close_others]
+zh = "关闭本组其他未固定标签"
+en = "Close other unpinned tabs in this group"
+
+[close_left]
+zh = "关闭左侧未固定标签"
+en = "Close unpinned tabs to the left"
+
+[close_right]
+zh = "关闭右侧未固定标签"
+en = "Close unpinned tabs to the right"
+
+[close_saved]
+zh = "关闭本组已保存且未固定的标签"
+en = "Close saved, unpinned tabs in this group"
+
+[close_all]
+zh = "关闭全部未固定标签"
+en = "Close all unpinned tabs"
+
+[toggle_pin]
+zh = "固定或取消固定当前标签"
+en = "Pin or unpin the current tab"
+
+[pin_tab]
+zh = "固定此标签"
+en = "Pin this tab"
+
+[unpin_tab]
+zh = "取消固定此标签"
+en = "Unpin this tab"
+
+[reopen_closed]
+zh = "恢复最近关闭的文件标签"
+en = "Restore the last closed file tab"
+
+[no_closed_file]
+zh = "暂无可恢复的文件标签。"
+en = "There are no closed file tabs to restore."
+
+[finish_composition]
+zh = "请先完成当前输入，再调整编辑组。"
+en = "Finish the current text composition before changing editor groups."
+
+[group_title]
+zh = "编辑组 {index} / {total}"
+en = "Editor group {index} of {total}"
+
+[group_menu]
+zh = "编辑组操作"
+en = "Editor group actions"
+
+[tab_1]
+zh = "选择本组标签 1"
+en = "Select tab 1 in this group"
+
+[tab_2]
+zh = "选择本组标签 2"
+en = "Select tab 2 in this group"
+
+[tab_3]
+zh = "选择本组标签 3"
+en = "Select tab 3 in this group"
+
+[tab_4]
+zh = "选择本组标签 4"
+en = "Select tab 4 in this group"
+
+[tab_5]
+zh = "选择本组标签 5"
+en = "Select tab 5 in this group"
+
+[tab_6]
+zh = "选择本组标签 6"
+en = "Select tab 6 in this group"
+
+[tab_7]
+zh = "选择本组标签 7"
+en = "Select tab 7 in this group"
+
+[tab_8]
+zh = "选择本组标签 8"
+en = "Select tab 8 in this group"
+
+[tab_9]
+zh = "选择本组标签 9"
+en = "Select tab 9 in this group"
+
+[recent_next]
+zh = "按访问顺序切到较早标签"
+en = "Select an earlier visited tab"
+
+[recent_previous]
+zh = "按访问顺序切到较新标签"
+en = "Select a more recently visited tab"
+
+[keep_preview]
+zh = "保留此预览为普通标签"
+en = "Keep this preview as a regular tab"
+
+[copy_file_name]
+zh = "将文件名复制到剪贴板"
+en = "Put the file name on the clipboard"
+
+[copy_absolute_path]
+zh = "将完整文件路径复制到剪贴板"
+en = "Put the full file path on the clipboard"
+
+[copy_relative_path]
+zh = "复制从工作区根目录起的文件路径"
+en = "Copy the file path from the workspace root"
+
+[reveal_in_tree]
+zh = "在工作区文件树中选中此文件"
+en = "Select this file in the workspace tree"
+
+[path_copied]
+zh = "文件路径信息已放入剪贴板。"
+en = "The file path text is on the clipboard."
+
+[wait_for_save]
+zh = "此文件正在保存，完成后可关闭标签。"
+en = "This file is being saved. Its tab can be closed when saving finishes."
+
+[path_unavailable]
+zh = "此标签没有可复制的路径，或路径无法无损转换为文本。相对路径要求文件位于当前工作区内。"
+en = "This tab has no usable path, or its path cannot be represented as text without loss. Relative paths require a file inside the current workspace."

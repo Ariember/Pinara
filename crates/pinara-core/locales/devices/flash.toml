@@ -1,0 +1,303 @@
+[live_log_omitted]
+zh = "\n…部分实时日志已省略…\n"
+en = "\n…some live log output omitted…\n"
+
+[load_latest_failed]
+zh = "读取最近烧录记录失败：{err}"
+en = "Failed to load latest flash record: {err}"
+
+[err_open_cmake_project]
+zh = "先打开 CMake 工程"
+en = "Open a CMake project first"
+
+[err_trust_workspace]
+zh = "先在工作区中信任此工程"
+en = "Trust this project in the workspace first"
+
+[err_wait_configure_or_build]
+zh = "等待工程配置或构建完成"
+en = "Wait for project configure or build to finish"
+
+[err_select_profile]
+zh = "请选择板卡配置"
+en = "Select a board profile"
+
+[err_detect_openocd]
+zh = "请在工具链设置中检测 OpenOCD"
+en = "Detect OpenOCD in Toolchain Settings"
+
+[err_openocd_missing_scripts]
+zh = "OpenOCD 缺少匹配的 scripts 脚本目录，请在工具链设置中定位完整 OpenOCD 安装"
+en = "OpenOCD is missing a bound scripts directory; configure a complete OpenOCD installation in Toolchain Settings"
+
+[err_segment_overflow_preflight]
+zh = "固件加载段超出当前目标芯片声明的内置 Flash 容量范围"
+en = "Firmware load segments exceed the target chip's declared internal Flash capacity"
+
+[err_build_current_target]
+zh = "请先构建当前 Preset 和目标，生成 ELF 快照"
+en = "Build the current preset and target first to produce an ELF snapshot"
+
+[err_source_modified_during_build]
+zh = "源文件在构建期间发生变化，请重新构建"
+en = "Source files changed during the build; please rebuild"
+
+[err_static_library_target]
+zh = "当前目标为静态库 (.lib)，不可直接烧录或源码调试；请切换至可执行固件目标"
+en = "Active target is a static library (.lib) and cannot be flashed or debugged; select an executable firmware target"
+
+[err_non_executable_target]
+zh = "当前目标不产出可执行固件（静态库或无 .elf 的辅助规则），不可烧录或源码调试"
+en = "Active target does not produce executable firmware (static library or non-.elf utility goal) and cannot be flashed or debugged"
+
+[err_select_build_entry]
+zh = "工作区同时存在多个构建入口，请先在工程面板显式选择构建系统"
+en = "Multiple build entries coexist in this workspace; select a build entry in the Project panel first"
+
+[task_exited_abnormally]
+zh = "烧录任务异常退出：{err}"
+en = "Flash task exited abnormally: {err}"
+
+[select_board]
+zh = "选择板卡"
+en = "Select Board"
+
+[action_flash_and_verify]
+zh = "烧录并校验"
+en = "Flash & Verify"
+
+[action_flash]
+zh = "烧录"
+en = "Flash"
+
+[action_cancelling]
+zh = "正在取消…"
+en = "Cancelling…"
+
+[action_cancel_flash]
+zh = "取消烧录"
+en = "Cancel Flash"
+
+[reset_after_flash_suffix]
+zh = " · 写入后复位"
+en = " · Reset & Run"
+
+[status_verified_success]
+zh = "烧录并校验成功"
+en = "Flashed & Verified"
+
+[status_written_unverified]
+zh = "已写入，未校验"
+en = "Written (Unverified)"
+
+[status_failed]
+zh = "烧录失败"
+en = "Flash Failed"
+
+[status_cancelled]
+zh = "烧录已取消"
+en = "Flash Cancelled"
+
+[status_timed_out]
+zh = "烧录超时"
+en = "Flash Timed Out"
+
+[latest_record_summary]
+zh = "最近记录 · {status} · {profile} · {duration_ms} ms"
+en = "Latest · {status} · {profile} · {duration_ms} ms"
+
+[latest_record_artifact]
+zh = "产物 {artifact_id} · SHA-256 {sha256}"
+en = "Artifact {artifact_id} · SHA-256 {sha256}"
+
+[bound_image_suffix]
+zh = " · 写入镜像 {format} ({size})"
+en = " · Write Image {format} ({size})"
+
+[latest_record_bound_image]
+zh = "实际写入镜像 [{format}] · SHA-256 {sha256}"
+en = "Programmed Image [{format}] · SHA-256 {sha256}"
+
+[esp_action]
+zh = "构建并烧录已保存的工程"
+en = "Build and flash saved project"
+
+[esp_debug]
+zh = "ESP 源码调试请使用 ESP-IDF 的 OpenOCD 和 GDB。"
+en = "Use ESP-IDF OpenOCD and GDB for ESP source debugging."
+
+[esp_disconnect]
+zh = "烧录前请断开串口监视器。"
+en = "Disconnect the serial monitor before flashing."
+
+[esp_port_changed]
+zh = "串口设备已更换或断开。请刷新并重新选择设备。"
+en = "The serial device changed or disconnected. Refresh and select the device again."
+
+[esp_done]
+zh = "ESP-IDF 烧录完成"
+en = "ESP-IDF flash completed"
+
+[refresh_probes]
+zh = "刷新探针"
+en = "Refresh probes"
+
+[choose_probe]
+zh = "请选择探针序列号"
+en = "Select a probe serial number"
+
+[no_probe]
+zh = "未找到匹配的 USB 探针"
+en = "No matching USB probe found"
+
+[duplicate_serial]
+zh = "多个探针使用相同的序列号，请只连接要使用的探针"
+en = "Several probes share this serial. Connect only the intended probe."
+
+[reading_probes]
+zh = "正在读取 USB 探针列表"
+en = "Reading USB probes"
+
+[refresh_required]
+zh = "请刷新 USB 探针列表"
+en = "Refresh the USB probe list"
+
+[select_chip]
+zh = "选择目标芯片"
+en = "Select Target Chip"
+
+[err_select_chip]
+zh = "请选择目标芯片型号"
+en = "Select a target chip"
+
+[err_detect_cube_programmer]
+zh = "未检测到 STM32CubeProgrammer CLI（STM32_Programmer_CLI.exe）"
+en = "STM32CubeProgrammer CLI (STM32_Programmer_CLI.exe) was not detected"
+
+[err_detect_pyocd]
+zh = "未检测到 pyOCD 可执行文件，无法使用 CMSIS-Pack (.FLM) 扩展后端"
+en = "pyOCD executable was not detected; cannot use CMSIS-Pack (.FLM) backend"
+
+[action_probe_check]
+zh = "连接并检测目标芯片"
+en = "Detect Target MCU"
+
+[action_probe_checking]
+zh = "正在检测目标…"
+en = "Detecting target…"
+
+[probe_check_ok]
+zh = "目标连接正常（{duration_ms} ms）· DPIDR {dpidr} · Device ID {device_id} · Flash {flash_kib} KiB · {voltage}"
+en = "Target connected ({duration_ms} ms) · DPIDR {dpidr} · Device ID {device_id} · Flash {flash_kib} KiB · {voltage}"
+
+[probe_check_failed]
+zh = "目标连接检测失败：{reason}"
+en = "Target connection check failed: {reason}"
+
+[routed_backend_badge]
+zh = "后端：{backend}"
+en = "Backend: {backend}"
+
+[scripts_bound_badge]
+zh = "脚本已绑定"
+en = "Scripts bound"
+
+[scripts_default_badge]
+zh = "默认脚本搜索"
+en = "Default scripts"
+
+[separate_image_badge]
+zh = "镜像：{image}（符号：{symbols}）"
+en = "Image: {image} (Symbols: {symbols})"
+
+[multi_segment_summary]
+zh = "{count} 个加载段（共 {bytes} B）"
+en = "{count} load segments ({bytes} B total)"
+
+[probe_modal_title]
+zh = "选择本机调试探针"
+en = "Select Local Debug Probe"
+
+[probe_modal_desc]
+zh = "检测到多支已连接的 USB 调试探针。请选择本工程在本机绑定的探针（将记录至 .pinara/local.toml，不修改共享工程配置）："
+en = "Multiple USB debug probes are connected. Choose the probe to bind for this workspace on this machine (saved in .pinara/local.toml without modifying shared project config):"
+
+[probe_modal_confirm_continue]
+zh = "绑定并继续"
+en = "Bind & Continue"
+
+[probe_modal_cancel]
+zh = "取消"
+en = "Cancel"
+
+[probe_composite_ports_suffix]
+zh = " · 复合串口 {ports}"
+en = " · VCP {ports}"
+
+[action_stlink_maintenance]
+zh = "ST-LINK 维护…"
+en = "ST-LINK Maintenance…"
+
+[maint_modal_title]
+zh = "ST-LINK 芯片维护工具箱（STM32CubeProgrammer CLI）"
+en = "ST-LINK Chip Maintenance (STM32CubeProgrammer CLI)"
+
+[maint_modal_subtitle]
+zh = "所有操作仅调用官方 STM32_Programmer_CLI，绝不混入常规烧录自动恢复，也不尝试读取或提取受保护 Flash 数据。"
+en = "All operations invoke official STM32_Programmer_CLI only, are strictly isolated from normal flash recovery, and never attempt to dump protected Flash data."
+
+[maint_action_read_info]
+zh = "读取设备信息与选项字节"
+en = "Read Device Info & Option Bytes"
+
+[maint_action_mass_erase]
+zh = "整片擦除 (Mass Erase)…"
+en = "Mass Erase…"
+
+[maint_action_unlock_rdp]
+zh = "解除读保护至 Level 0 (-rdu)…"
+en = "Unlock Read Protection to Level 0 (-rdu)…"
+
+[maint_confirm_warning_erase]
+zh = "高危操作确认：即将对当前 ST-LINK 连接的目标芯片执行整片擦除（-e all），芯片内置 Flash 中的现有固件将被全部清空且不可恢复。"
+en = "Destructive Action Warning: Full chip Mass Erase (-e all) will permanently erase all firmware in target internal Flash on the selected ST-LINK."
+
+[maint_confirm_warning_rdp]
+zh = "高危操作确认：即将执行官方读保护退回 Level 0（-rdu）。硬件将自动触发整片 Flash 清空擦除；此工具严禁设置不可逆 Level 2 锁死。"
+en = "Destructive Action Warning: Official RDP regression to Level 0 (-rdu) triggers a mandatory hardware full-chip Flash erase. Irreversible Level 2 locking is strictly prohibited."
+
+[maint_confirm_checkbox]
+zh = "我已确认连接的是目标开发板，并知晓 Flash 数据将被清空"
+en = "I confirm the target board is connected and understand Flash contents will be erased"
+
+[maint_confirm_execute]
+zh = "确认执行维护操作"
+en = "Confirm & Execute"
+
+[maint_running]
+zh = "正在执行维护命令…"
+en = "Running maintenance command…"
+
+[maint_close]
+zh = "关闭"
+en = "Close"
+
+[maint_inspecting_target]
+zh = "正在独占连接并读取实际目标芯片身份…"
+en = "Holding probe lease and reading actual connected MCU identity…"
+
+[maint_observed_target_summary]
+zh = "实测连接目标：{device_name} · Device ID {device_id} · Flash {flash} · {rdp}"
+en = "Connected MCU: {device_name} · Device ID {device_id} · Flash {flash} · {rdp}"
+
+[maint_configured_target_label]
+zh = "工程配置：{chip}"
+en = "Project target: {chip}"
+
+[maint_erase_scope_label]
+zh = "确认绑定范围：{scope}（ST-LINK SN: {serial}，Device ID: {device_id}）"
+en = "Bound erase scope: {scope} (ST-LINK SN: {serial}, Device ID: {device_id})"
+
+[maint_read_target_first_hint]
+zh = "请先读取并核对实际连接的目标芯片（同一设备租约下复核通过后方可解锁擦除/RDP 操作）。"
+en = "Read and verify the actual connected target MCU first (destructive actions unlock only under an active verified target lease)."

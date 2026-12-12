@@ -1,0 +1,231 @@
+[exc_hard_fault]
+zh = "HardFault（硬件错误异常）"
+en = "HardFault"
+
+[exc_mem_manage]
+zh = "MemManage（存储器管理异常）"
+en = "MemManage Fault"
+
+[exc_bus_fault]
+zh = "BusFault（总线错误异常）"
+en = "BusFault"
+
+[exc_usage_fault]
+zh = "UsageFault（用法错误异常）"
+en = "UsageFault"
+
+[exc_secure_fault]
+zh = "SecureFault（安全域异常）"
+en = "SecureFault"
+
+[exc_other]
+zh = "Cortex-M 异常 #{number}"
+en = "Cortex-M Exception #{number}"
+
+[stack_msp]
+zh = "MSP（主栈指针）"
+en = "MSP (Main Stack)"
+
+[stack_psp]
+zh = "PSP（进程栈指针）"
+en = "PSP (Process Stack)"
+
+[precision_exact]
+zh = "精确触发位置（压栈 PC 指向触发异常指令）"
+en = "Exact faulting instruction (stacked PC points to fault trigger)"
+
+[precision_imprecise]
+zh = "异步非精确总线错误（写缓冲延迟触发，压栈 PC 可能已越过存储指令）"
+en = "Imprecise asynchronous fault (stacked PC may have advanced past the store)"
+
+[precision_stacking]
+zh = "异常入栈/出栈或栈指针异常（压栈帧可能不完整或已损坏）"
+en = "Stacking/unstacking fault or invalid SP (stacked frame may be corrupted)"
+
+[warn_stacking_error]
+zh = "检测到入栈故障标志（STKERR/MSTKERR/STKOF），硬件压栈帧内容可能不可靠"
+en = "Stacking error flag set (STKERR/MSTKERR/STKOF); stacked registers may be unreliable"
+
+[warn_unaligned_sp]
+zh = "异常栈指针 0x{sp:08X} 未按 4 字节对齐，栈可能已损坏"
+en = "Exception stack pointer 0x{sp:08X} is not 4-byte aligned; stack may be corrupted"
+
+[err_missing_stack_pointer]
+zh = "无法确定异常栈指针（缺少 LR/MSP/PSP）"
+en = "Cannot determine exception stack pointer (missing LR/MSP/PSP)"
+
+[err_no_exception_frame]
+zh = "当前停点未处于已确认的异常压栈上下文（无有效 EXC_RETURN 或活动异常向量），仅展示 SCB 状态寄存器"
+en = "Current stop is not in a confirmed exception frame (no active exception or valid EXC_RETURN); showing SCB status registers only"
+
+[err_missing_psp]
+zh = "EXC_RETURN 指示异常帧位于 PSP，但当前无法读取 PSP 寄存器（已拒绝回退至 MSP）"
+en = "EXC_RETURN indicates the exception frame is on PSP, but PSP is unavailable (refusing to fall back to MSP)"
+
+[flag_hfsr_vecttbl_summary]
+zh = "向量表读取总线错误 (HFSR.VECTTBL)"
+en = "Vector table read BusFault (HFSR.VECTTBL)"
+
+[flag_hfsr_vecttbl_detail]
+zh = "异常处理读取中断向量表时发生总线错误，请检查 VTOR 向量表地址映射。"
+en = "A BusFault occurred while reading the vector table during exception entry; check VTOR alignment and mapping."
+
+[flag_hfsr_forced_summary]
+zh = "可配置异常升级为 HardFault (HFSR.FORCED)"
+en = "Escalated configurable fault (HFSR.FORCED)"
+
+[flag_hfsr_forced_detail]
+zh = "MemManage、BusFault 或 UsageFault 未单独使能或优先级受限，已上升级为 HardFault，详见下方 CFSR 子标志。"
+en = "A configurable fault (MemManage, BusFault, or UsageFault) escalated to HardFault; inspect CFSR flags below."
+
+[flag_hfsr_debugevt_summary]
+zh = "调试事件触发 HardFault (HFSR.DEBUGEVT)"
+en = "Debug event HardFault (HFSR.DEBUGEVT)"
+
+[flag_hfsr_debugevt_detail]
+zh = "在未使能调试监视器的情况下命中断点或观察点事件。"
+en = "Breakpoint or watchpoint debug event occurred while DebugMonitor was disabled."
+
+[flag_mmfsr_iaccviol_summary]
+zh = "指令访问违例 (MMFSR.IACCVIOL)"
+en = "Instruction access violation (MMFSR.IACCVIOL)"
+
+[flag_mmfsr_iaccviol_detail]
+zh = "尝试从不可执行（XN）或 MPU 禁止访问的区域取指（如跳转到空指针或已释放函数指针）。"
+en = "Attempted instruction fetch from an XN or MPU-protected region (e.g. null/corrupted function pointer)."
+
+[flag_mmfsr_daccviol_summary]
+zh = "数据访问违例 (MMFSR.DACCVIOL)"
+en = "Data access violation (MMFSR.DACCVIOL)"
+
+[flag_mmfsr_daccviol_detail]
+zh = "加载或存储访问违反了 MPU 权限配置；若 MMARVALID 置位，MMFAR 为精确违例地址。"
+en = "Load or store violated MPU permissions; if MMARVALID is set, MMFAR holds the exact faulting address."
+
+[flag_mmfsr_munstkerr_summary]
+zh = "异常出栈存储器违例 (MMFSR.MUNSTKERR)"
+en = "MemManage fault on exception unstacking (MMFSR.MUNSTKERR)"
+
+[flag_mmfsr_munstkerr_detail]
+zh = "异常返回恢复上下文时访问栈区失败。"
+en = "Context restore during exception return violated memory protection."
+
+[flag_mmfsr_mstkerr_summary]
+zh = "异常入栈存储器违例 (MMFSR.MSTKERR)"
+en = "MemManage fault on exception stacking (MMFSR.MSTKERR)"
+
+[flag_mmfsr_mstkerr_detail]
+zh = "异常进入压栈时越界（常见于栈溢出触碰 MPU 保护边界）。"
+en = "Context push on exception entry failed (commonly caused by stack overflow hitting an MPU guard)."
+
+[flag_mmfsr_mlsperr_summary]
+zh = "浮点延迟压栈存储器违例 (MMFSR.MLSPERR)"
+en = "MemManage fault during FP lazy state preservation (MMFSR.MLSPERR)"
+
+[flag_mmfsr_mlsperr_detail]
+zh = "FPU 延迟状态保存期间发生 MPU 访问违例。"
+en = "MPU violation occurred during floating-point lazy state preservation."
+
+[flag_bfsr_ibuserr_summary]
+zh = "指令取指总线错误 (BFSR.IBUSERR)"
+en = "Instruction bus error (BFSR.IBUSERR)"
+
+[flag_bfsr_ibuserr_detail]
+zh = "CPU 从无效或未映射物理地址预取并执行指令。"
+en = "Instruction prefetch error was issued when attempting to execute from an invalid physical address."
+
+[flag_bfsr_preciserr_summary]
+zh = "精确数据总线错误 (BFSR.PRECISERR)"
+en = "Precise data bus error (BFSR.PRECISERR)"
+
+[flag_bfsr_preciserr_detail]
+zh = "压栈 PC 指向访问非法地址的读写指令；若 BFARVALID 置位，BFAR 为触发故障的精确目标地址。"
+en = "Stacked PC points directly to the faulting load/store; if BFARVALID is set, BFAR holds the exact target address."
+
+[flag_bfsr_impreciserr_summary]
+zh = "非精确数据总线错误 (BFSR.IMPRECISERR)"
+en = "Imprecise data bus error (BFSR.IMPRECISERR)"
+
+[flag_bfsr_impreciserr_detail]
+zh = "异步写缓冲向非法地址写入失败，压栈 PC 可能比实际存储指令滞后数条指令（可置 DISDEFWBUF 辅助复现精确位置）。"
+en = "Asynchronous write buffer store failed; stacked PC may be a few instructions past the offending store."
+
+[flag_bfsr_unstkerr_summary]
+zh = "异常出栈总线错误 (BFSR.UNSTKERR)"
+en = "BusFault on exception unstacking (BFSR.UNSTKERR)"
+
+[flag_bfsr_unstkerr_detail]
+zh = "异常返回弹栈时栈指针落在未映射内存区。"
+en = "Stack pop during exception return accessed unmapped memory."
+
+[flag_bfsr_stkerr_summary]
+zh = "异常入栈总线错误 (BFSR.STKERR)"
+en = "BusFault on exception stacking (BFSR.STKERR)"
+
+[flag_bfsr_stkerr_detail]
+zh = "异常进入压栈时栈指针越出有效 SRAM（典型栈下溢/栈溢出）。"
+en = "Stack push on exception entry accessed unmapped memory (typical stack overflow below SRAM base)."
+
+[flag_bfsr_lsperr_summary]
+zh = "浮点延迟压栈总线错误 (BFSR.LSPERR)"
+en = "BusFault during FP lazy state preservation (BFSR.LSPERR)"
+
+[flag_bfsr_lsperr_detail]
+zh = "FPU 延迟状态保存期间访问了无效栈地址。"
+en = "Bus error occurred during floating-point lazy state preservation."
+
+[flag_ufsr_undefinstr_summary]
+zh = "未定义指令 (UFSR.UNDEFINSTR)"
+en = "Undefined instruction (UFSR.UNDEFINSTR)"
+
+[flag_ufsr_undefinstr_detail]
+zh = "压栈 PC 处编码不是当前 Cortex-M 支持的合法指令（如跳入数据区或未擦除 Flash）。"
+en = "Instruction at stacked PC is undefined (e.g. jumped into data, corrupted code, or unprogrammed Flash)."
+
+[flag_ufsr_invstate_summary]
+zh = "无效执行状态 / Thumb 位未置位 (UFSR.INVSTATE)"
+en = "Invalid EPSR Thumb state (UFSR.INVSTATE)"
+
+[flag_ufsr_invstate_detail]
+zh = "Cortex-M 仅支持 Thumb 状态，常见原因为通过最低位为 0 的函数指针跳转（未加 +1 Thumb 标志）或空函数指针调用。"
+en = "Cortex-M requires EPSR.T=1; commonly caused by calling a function pointer with bit 0 cleared or NULL."
+
+[flag_ufsr_invpc_summary]
+zh = "异常返回 EXC_RETURN 无效 (UFSR.INVPC)"
+en = "Invalid PC / EXC_RETURN load (UFSR.INVPC)"
+
+[flag_ufsr_invpc_detail]
+zh = "异常返回时加载了非法的 EXC_RETURN 值或栈上保存的 LR 被破坏。"
+en = "Invalid EXC_RETURN value loaded on exception return (often corrupted stacked LR)."
+
+[flag_ufsr_nocp_summary]
+zh = "协处理器/FPU 未使能 (UFSR.NOCP)"
+en = "No coprocessor / FPU disabled (UFSR.NOCP)"
+
+[flag_ufsr_nocp_detail]
+zh = "执行了浮点或协处理器指令，但 CPACR 未开启 CP10/CP11 访问权限或芯片无 FPU。"
+en = "Executed an FPU/coprocessor instruction while CPACR CP10/CP11 is disabled or absent."
+
+[flag_ufsr_stkof_summary]
+zh = "硬件栈边界溢出 (UFSR.STKOF)"
+en = "Hardware stack limit overflow (UFSR.STKOF)"
+
+[flag_ufsr_stkof_detail]
+zh = "ARMv8-M 栈指针越过了 MSPLIM / PSPLIM 设定的栈下限。"
+en = "ARMv8-M stack pointer crossed the configured MSPLIM/PSPLIM limit."
+
+[flag_ufsr_unaligned_summary]
+zh = "非对齐内存访问 (UFSR.UNALIGNED)"
+en = "Unaligned memory access (UFSR.UNALIGNED)"
+
+[flag_ufsr_unaligned_detail]
+zh = "LDM/STM/LDRD/STRD 指令访问了未按字对齐的地址，或开启了 CCR.UNALIGN_TRP 后执行非对齐读写。"
+en = "LDM/STM/LDRD/STRD used an unaligned address, or an unaligned access trapped with CCR.UNALIGN_TRP enabled."
+
+[flag_ufsr_divbyzero_summary]
+zh = "整数除以零 (UFSR.DIVBYZERO)"
+en = "Divide by zero (UFSR.DIVBYZERO)"
+
+[flag_ufsr_divbyzero_detail]
+zh = "在开启 CCR.DIV_0_TRP 时执行了除数为 0 的 SDIV / UDIV 指令，压栈 PC 即触发除法位置。"
+en = "Executed SDIV/UDIV with a zero divisor while CCR.DIV_0_TRP is enabled; stacked PC points to the divide."

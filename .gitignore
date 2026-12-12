@@ -1,0 +1,8 @@
+/target/
+/build/
+/fixtures/projects/
+**/*.rs.bk
+*.pdb
+.pinara/local.toml
+.DS_Store
+Thumbs.db

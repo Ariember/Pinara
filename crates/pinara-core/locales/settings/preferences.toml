@@ -1,0 +1,119 @@
+system = { zh = "跟随系统", en = "System" }
+vim_clipboard = { zh = "Vim 系统剪贴板", en = "Vim system clipboard" }
+vim_clipboard_help = { zh = "选择哪些操作可访问系统剪贴板。始终同步时，删除的文本也会写入剪贴板。", en = "Choose when Vim can access the system clipboard. Always also copies deleted text." }
+vim_clip_explicit = { zh = "仅指定系统寄存器时", en = "Explicit registers only" }
+vim_clip_yank = { zh = "复制时写入", en = "Write on yank" }
+vim_clip_always = { zh = "始终同步", en = "Always" }
+relative_numbers = { zh = "相对行号", en = "Relative line numbers" }
+relative_numbers_help = { zh = "打开行号后，当前行显示实际行号，其他行显示到光标的行数。", en = "With line numbers on, show the current line number and the distance to other lines." }
+offer_exit_drafts = { zh = "退出时询问是否保留草稿", en = "Offer to keep drafts on exit" }
+offer_exit_drafts_help = { zh = "关闭整个窗口时，可选择把未保存的文字以明文保留在本机。恢复时只创建未命名副本，敏感文件请勿使用。", en = "When closing a window, you can keep unsaved text locally in plain text. Recovery creates untitled copies. Avoid this for sensitive files." }
+align_delimited = { zh = "对齐预览 CSV 和 TSV", en = "Align CSV and TSV in a side preview" }
+align_delimited_help = { zh = "在原文旁显示只读表格。点击数据行可定位源码，不改变分隔符、空白或换行。", en = "Show a read-only table next to the source. Select a row to jump to its original line without modifying delimiters or spacing." }
+drag_edit = { zh = "拖动选区编辑文本", en = "Drag selected text to edit" }
+drag_edit_help = { zh = "拖动已选文字进行移动，拖动时按住 Ctrl 可以复制。", en = "Drag a selection to move it. Hold Ctrl while dragging to copy it." }
+diff = { zh = "文本比较", en = "Text comparison" }
+diff_inline = { zh = "合并到单栏查看", en = "Show changes inline" }
+diff_collapse_unchanged = { zh = "折叠未改动的行", en = "Collapse unchanged lines" }
+input_mode = { zh = "输入模式", en = "Input mode" }
+restore_editor_tabs = { zh = "恢复编辑器标签与光标", en = "Restore tabs and cursors" }
+remember_recent_files = { zh = "记录最近打开的文件", en = "Remember recent files" }
+remember_recent_folders = { zh = "记录最近打开的文件夹", en = "Remember recent folders" }
+vim_mode = { zh = "启用 Vim 基础按键", en = "Use basic Vim bindings" }
+tree_indent_guides = { zh = "显示目录缩进线", en = "Show tree indent guides" }
+tree_full_name_on_hover = { zh = "悬停显示完整文件名", en = "Show full names on hover" }
+show_file_details = { zh = "显示文件详情", en = "Show file details" }
+tree_exclude_patterns = { zh = "在文件树中排除路径", en = "Exclude paths from the tree" }
+copy_path_separator = { zh = "复制绝对路径时的分隔符", en = "Separator for absolute paths" }
+copy_relative_path_separator = { zh = "复制相对路径时的分隔符", en = "Separator for relative paths" }
+restore_editor_tabs_help = { zh = "再次打开上次工程时恢复已命名文件和光标位置。不会保存未写入磁盘的内容。", en = "Reopen named files at their last cursor positions in the previous workspace. Unsaved text is excluded." }
+remember_recent_files_help = { zh = "在本机保存最近访问的文件路径。关闭后清空文件历史。", en = "Keep recent file paths on this computer. Turning this off clears the file list." }
+remember_recent_folders_help = { zh = "在本机保留文件夹列表。上次工程的自动打开由启动设置单独控制。", en = "Keep a local folder list. The startup option for reopening the last workspace is independent." }
+vim_mode_help = { zh = "仅在代码区生效。按 i 插入，按 Esc 回到普通模式。", en = "In the editor, press i to insert and Esc to return to Normal mode." }
+detect_paste = { zh = "粘贴时识别语言", en = "Detect language on paste" }
+detect_paste_help = { zh = "仅自动识别空白新文件里首次粘贴的代码，手动选择的语言保持不变。", en = "Identify code pasted into an empty untitled file. A manual language choice is always preserved." }
+bracket_guides = { zh = "括号层级引导线", en = "Bracket pair guides" }
+current_scope = { zh = "当前作用域", en = "Current scope" }
+all_bracket_guides = { zh = "显示所有层级的括号引导线", en = "Show bracket guides at all levels" }
+horizontal_bracket_guides = { zh = "横向括号引导线", en = "Horizontal bracket guides" }
+horizontal_bracket_guides_desc = { zh = "启用层级引导线后，用横线标出作用域的起止位置。", en = "Mark the ends of each scope when bracket guides are enabled." }
+highlight_brackets = { zh = "突出匹配括号", en = "Highlight matching brackets" }
+sticky_scroll = { zh = "滚动时固定当前作用域", en = "Sticky scroll" }
+color_preview = { zh = "颜色值预览", en = "Inline color previews" }
+inline_diagnostics = { zh = "在代码行末显示诊断", en = "Inline diagnostics" }
+preview_tabs = { zh = "单击文件时先预览", en = "Preview files on single click" }
+show_dirty_indicator = { zh = "标记未保存的标签", en = "Mark unsaved tabs" }
+preview_tabs_desc = { zh = "开始编辑或双击后保留标签。", en = "Double-click or edit the file to keep the tab open." }
+reading = { zh = "阅读辅助", en = "Reading aids" }
+background_image = { zh = "编辑区背景图片", en = "Editor background image" }
+background_opacity = { zh = "图片不透明度", en = "Image opacity" }
+background_fit = { zh = "图片布局", en = "Image fit" }
+background = { zh = "编辑区背景", en = "Editor background" }
+custom_theme = { zh = "本地配色", en = "Local color themes" }
+startup_view = { zh = "启动时显示", en = "Startup view" }
+startup_view_desc = { zh = "没有指定文件时选择起始视图。", en = "Choose what to open when no file was specified." }
+restore_workspace = { zh = "恢复上次打开的工程", en = "Reopen previous workspace" }
+light_scheme = { zh = "浅色配色", en = "Light palette" }
+dark_scheme = { zh = "深色配色", en = "Dark palette" }
+ui_zoom = { zh = "界面缩放", en = "Zoom" }
+ui_zoom_desc = { zh = "同步缩放界面文字、代码与终端。", en = "Scale interface text, code and the terminal together." }
+animations = { zh = "界面动效", en = "Interface animations" }
+animations_desc = { zh = "关闭后直接切换面板。开启时遵循系统的减少动态效果设置。", en = "Skip panel transitions when off. When on, respect the system motion preference." }
+remember_window_position = { zh = "记住窗口位置和大小", en = "Remember window position and size" }
+remember_window_position_desc = { zh = "下次启动时恢复窗口布局。原显示器不可用时回到当前屏幕。", en = "Restore the window on startup. Use the current screen if the previous display is unavailable." }
+editor_font_family = { zh = "代码字体", en = "Editor font" }
+editor_font_weight = { zh = "代码字重", en = "Editor weight" }
+editor_line_height = { zh = "代码行高", en = "Line height" }
+editor_line_height_desc = { zh = "相对于字号的百分比。", en = "A percentage of the font size." }
+editor_font_ligatures = { zh = "编程连字", en = "Font ligatures" }
+editor_font_ligatures_desc = { zh = "需要所选字体支持，例如将 != 显示为一个字形。", en = "Combine sequences such as != in fonts that support ligatures." }
+editor_italic_comments = { zh = "注释使用斜体", en = "Italicize comments" }
+wheel_zoom = { zh = "Ctrl + 滚轮调整字号", en = "Ctrl + wheel to resize code" }
+wheel_zoom_desc = { zh = "仅改变编辑器字号。", en = "Changes editor text size only." }
+smooth_scroll = { zh = "平滑滚动", en = "Smooth scrolling" }
+smooth_scroll_desc = { zh = "为滚轮的逐行滚动添加过渡，触控板的像素滚动保持原样。", en = "Ease line-based wheel steps. Pixel scrolling stays native." }
+smart_indent = { zh = "智能缩进", en = "Smart indentation" }
+smart_indent_desc = { zh = "按 Enter 时根据代码结构调整缩进。", en = "Indent new lines according to the surrounding code." }
+pair_brackets = { zh = "自动补全括号", en = "Close brackets automatically" }
+pair_quotes = { zh = "自动补全引号", en = "Close quotes automatically" }
+pair_cjk = { zh = "中文成对符号", en = "Pair Chinese punctuation" }
+pair_cjk_desc = { zh = "在 Markdown 中自动补全中文引号、括号和书名号。", en = "Pair Chinese quotes and brackets in Markdown." }
+minimap = { zh = "代码缩略图", en = "Code minimap" }
+editor_rulers = { zh = "列参考线", en = "Column rulers" }
+editor_rulers_desc = { zh = "输入用逗号分隔的列号，按 Enter 应用。留空关闭。", en = "Enter comma-separated columns. Press Enter to apply or clear the field to hide." }
+render_line_endings = { zh = "显示换行符", en = "Show line endings" }
+editor_cursor_style = { zh = "光标形状", en = "Cursor shape" }
+cursor_motion = { zh = "光标移动效果", en = "Cursor motion" }
+cursor_motion_desc = { zh = "平滑过渡单光标的短距离移动。关闭界面动效时直接定位。", en = "Ease short moves with one cursor. Disabling interface animations also disables this effect." }
+motion_quick = { zh = "快速过渡", en = "Quick" }
+motion_glide = { zh = "缓动", en = "Glide" }
+full_tab_names = { zh = "显示完整文件名", en = "Show full tab names" }
+close_tab_on_double_click = { zh = "双击标签关闭", en = "Double-click a tab to close it" }
+new_file_on_double_click = { zh = "双击空白处新建文件", en = "Double-click the tab strip to create a file" }
+max_tabs = { zh = "打开标签上限", en = "Tab limit" }
+max_tabs_desc = { zh = "优先关闭较久未使用的标签，保留已固定或未保存的文件。", en = "Keep pinned and unsaved files when closing older tabs." }
+terminal_font_family = { zh = "终端字体", en = "Terminal font" }
+terminal_font_weight = { zh = "终端字重", en = "Terminal weight" }
+terminal_font_ligatures = { zh = "终端连字", en = "Terminal ligatures" }
+tabs = { zh = "标签页", en = "Tabs" }
+pairs = { zh = "输入配对", en = "Paired characters" }
+indent = { zh = "缩进", en = "Indentation" }
+off = { zh = "不显示", en = "Off" }
+all = { zh = "全部空白", en = "All whitespace" }
+leading = { zh = "仅行首", en = "Leading only" }
+trailing = { zh = "仅行尾", en = "Trailing only" }
+selection = { zh = "仅选区", en = "Selected text" }
+boundary = { zh = "边界与连续空格", en = "Boundary and repeated spaces" }
+invalid_rulers = { zh = "请输入 1 到 1000 的整数列号。", en = "Use whole column numbers from 1 to 1000." }
+welcome = { zh = "欢迎页", en = "Welcome" }
+new_file = { zh = "空白文件", en = "Empty file" }
+terminal = { zh = "终端", en = "Terminal" }
+unlimited = { zh = "无限制", en = "Unlimited" }
+fjord = { zh = "海湾", en = "Fjord" }
+jade = { zh = "青玉", en = "Jade" }
+amber = { zh = "琥珀", en = "Amber" }
+iris = { zh = "鸢尾", en = "Iris" }
+rose = { zh = "蔷薇", en = "Rose" }
+graphite = { zh = "石墨", en = "Graphite" }
+contrast = { zh = "高对比度", en = "High contrast" }
+delay = { zh = "停止输入 1 秒后", en = "After 1 second of inactivity" }

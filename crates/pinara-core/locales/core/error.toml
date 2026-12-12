@@ -1,0 +1,99 @@
+[file_io]
+zh = "文件 I/O 失败 ({path}): {source}"
+en = "File I/O failed ({path}): {source}"
+
+[invalid_utf8]
+zh = "文件不是有效的 UTF-8 编码 ({path}): {message}"
+en = "File is not valid UTF-8 ({path}): {message}"
+
+[decode_failed]
+zh = "无法按 {encoding} 编码解码文件 ({path}): {message}"
+en = "Failed to decode file as {encoding} ({path}): {message}"
+
+[lossy_encoding]
+zh = "当前文本包含无法无损编码为 {encoding} 的字符 '{offending_char}'（第 {line} 行第 {column} 列），请先转换编码或另存为"
+en = "Text contains character '{offending_char}' at line {line}, column {column} that cannot be losslessly encoded as {encoding}; convert the encoding or use Save As first"
+
+[mixed_line_endings_requires_choice]
+zh = "文件包含混合换行符（CRLF 与 LF），保存前需先选择规范化方式"
+en = "File contains mixed line endings (CRLF and LF); choose how to normalize them before saving"
+
+[external_file_modified]
+zh = "磁盘文件已被外部程序修改 ({path})，请先确认重新加载或强制覆盖"
+en = "File on disk was modified externally ({path}); reload or confirm overwriting it"
+
+[path_already_open_in_another_tab]
+zh = "目标路径已在另一个标签中打开 ({path})，请先关闭该标签或选择其他路径"
+en = "Target path is already open in another tab ({path}); close that tab or choose another path"
+
+[unsupported_schema_version]
+zh = "不支持的{kind}格式版本 v{found}（当前支持 v{supported}）"
+en = "Unsupported {kind} schema version v{found} (supported: v{supported})"
+
+[config_corrupted]
+zh = "配置文件损坏或无法解析 ({path}): {message}"
+en = "Configuration file is corrupted or unreadable ({path}): {message}"
+
+[cmake_preset]
+zh = "CMake Preset 解析或生成失败 ({path}): {message}"
+en = "Failed to parse or generate CMake Presets ({path}): {message}"
+
+[cmake_file_api]
+zh = "CMake File API 解析失败 ({path}): {message}"
+en = "Failed to parse CMake File API ({path}): {message}"
+
+[build_dir_busy]
+zh = "构建目录已被任务 #{active_task_id}（{active_operation}）占用 ({build_dir})，同一构建目录同时仅允许一个 configure/build"
+en = "Build directory is busy with task #{active_task_id} ({active_operation}) ({build_dir}); only one configure/build may run per build directory at a time"
+
+[build_dir_incompatible]
+zh = "构建目录与当前配置不兼容 ({build_dir}): {reason}（Pinara 不会自动删除旧构建目录）"
+en = "Build directory is incompatible with the current configuration ({build_dir}): {reason} (Pinara will not delete existing build directories automatically)"
+
+[build_failed]
+zh = "构建在 {stage} 阶段失败: {message}"
+en = "Build failed during {stage}: {message}"
+
+[device_busy]
+zh = "调试探针已被任务 #{active_task_id}（{active_operation}）占用 ({probe_label})，同一探针同时仅允许一个烧录或调试会话"
+en = "Debug probe is busy with task #{active_task_id} ({active_operation}) ({probe_label}); only one flash or debug session may use a probe at a time"
+
+[flash_failed]
+zh = "烧录失败 ({kind}): {message}"
+en = "Flash failed ({kind}): {message}"
+
+[file_watch]
+zh = "文件监听服务异常: {message}"
+en = "File watcher error: {message}"
+
+[process_spawn]
+zh = "启动外部进程失败 ({executable}): {message}"
+en = "Failed to start external process ({executable}): {message}"
+
+[process_job_object]
+zh = "Windows 进程组（Job Object）操作失败: {message}"
+en = "Windows Job Object operation failed: {message}"
+
+[lsp]
+zh = "LSP 协议错误: {error}"
+en = "LSP protocol error: {error}"
+
+[format_failed]
+zh = "格式化失败: {message}"
+en = "Formatting failed: {message}"
+
+[git_failed]
+zh = "Git 操作失败: {message}"
+en = "Git operation failed: {message}"
+
+[cancelled]
+zh = "任务已取消: {message}"
+en = "Task cancelled: {message}"
+
+[timed_out]
+zh = "任务已超时: {message}"
+en = "Task timed out: {message}"
+
+[invalid_state]
+zh = "无效操作状态: {message}"
+en = "Invalid operation state: {message}"

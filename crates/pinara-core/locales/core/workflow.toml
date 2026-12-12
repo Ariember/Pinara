@@ -1,0 +1,111 @@
+[intent_build]
+zh = "构建"
+en = "Build"
+
+[intent_flash_run]
+zh = "烧录运行"
+en = "Flash & Run"
+
+[intent_debug_main]
+zh = "调试"
+en = "Debug"
+
+[provider_cmake]
+zh = "CMake"
+en = "CMake"
+
+[provider_esp_idf]
+zh = "ESP-IDF"
+en = "ESP-IDF"
+
+[provider_makefile]
+zh = "Makefile"
+en = "Makefile"
+
+[provider_keil]
+zh = "Keil µVision (.uvprojx)"
+en = "Keil µVision (.uvprojx)"
+
+[stage_saving_documents]
+zh = "保存工程文档"
+en = "Saving workspace files"
+
+[stage_configuring_and_building]
+zh = "按需配置与构建"
+en = "Configuring & building"
+
+[stage_verifying_artifact]
+zh = "核验本次产物快照"
+en = "Verifying fresh snapshot"
+
+[stage_refreshing_probes]
+zh = "枚举调试探针"
+en = "Detecting debug probes"
+
+[stage_suspending_serial]
+zh = "暂挂同设备串口"
+en = "Suspending same-device serial"
+
+[stage_flashing]
+zh = "下载校验并运行"
+en = "Flashing & running"
+
+[stage_launching_debug]
+zh = "下载并启动源码调试"
+en = "Launching source debug"
+
+[abort_workspace_closed]
+zh = "工作区已关闭或切换，已中止过期流水线"
+en = "Workspace closed or switched; aborted stale workflow"
+
+[abort_untrusted_workspace]
+zh = "工程尚未获信任，已拦截自动构建与设备操作"
+en = "Workspace is untrusted; blocked automatic build and device execution"
+
+[abort_target_changed]
+zh = "活跃目标或配置在执行期间已变更，已中止后续设备操作"
+en = "Active target or configuration changed mid-run; aborted device step"
+
+[abort_save_blocked]
+zh = "保存工程脏文档受阻，已中止流水线：{detail}"
+en = "Saving modified workspace files failed or requires confirmation; workflow aborted: {detail}"
+
+[abort_build_failed]
+zh = "构建未通过，已熔断后续烧录/调试：{detail}"
+en = "Build failed; fused before touching device: {detail}"
+
+[abort_build_cancelled]
+zh = "构建已取消，流水线已停止"
+en = "Build cancelled; workflow stopped"
+
+[abort_build_timed_out]
+zh = "构建超时，流水线已停止"
+en = "Build timed out; workflow stopped"
+
+[abort_stale_artifact]
+zh = "拒绝使用过期或不匹配的旧固件产物：{detail}"
+en = "Refused stale or mismatched firmware artifact: {detail}"
+
+[abort_source_modified_during_build]
+zh = "构建期间源码发生外部或并发变更，已拒绝烧录可能不一致的镜像"
+en = "Sources changed while the build was running; refused potentially inconsistent image"
+
+[abort_missing_debug_info]
+zh = "当前固件缺少内嵌 DWARF 源码行表，无法启动源码调试（请使用 Debug 配置重新构建）"
+en = "Firmware lacks embedded DWARF debug info required for source debugging (rebuild with Debug symbols)"
+
+[abort_device_preflight]
+zh = "设备与工具预检未通过：{detail}"
+en = "Device preflight failed: {detail}"
+
+[abort_flash_failed]
+zh = "烧录未通过：{detail}"
+en = "Flash failed: {detail}"
+
+[abort_debug_failed]
+zh = "调试会话启动失败：{detail}"
+en = "Debug session failed to start: {detail}"
+
+[abort_cancelled_by_user]
+zh = "用户已取消工作流"
+en = "Workflow cancelled by user"

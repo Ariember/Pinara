@@ -1,0 +1,52 @@
+# cargo-deny configuration for Pinara
+#
+# The application is GPL-3.0-only. Review each exception for its actual
+# distribution model. Cargo metadata does not cover nested libraries such
+# as the vendored LGPL libusb or graphical assets.
+#
+# Run locally after installing cargo-deny (`cargo install --locked cargo-deny`):
+#   cargo deny check licenses sources
+
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+all-features = false
+no-default-features = false
+
+[licenses]
+confidence-threshold = 0.8
+
+# Permissive licenses audited and allowed for third-party dependencies.
+# Any license not listed here (including GPL-*, AGPL-*, LGPL-*, and unreviewed
+# weak copyleft crates) is denied by default.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "Zlib",
+    "BSL-1.0",
+    "Unicode-3.0",
+    "CC0-1.0",
+]
+
+# Explicitly reviewed weak-copyleft exceptions.
+exceptions = [
+    # Preserve the MPL notice and supply the matching option-ext sources.
+    { allow = ["MPL-2.0"], crate = "option-ext@0.2.0" },
+]
+
+[licenses.private]
+# Non-published workspace packages retain their individual manifest licenses.
+ignore = true
+
+[bans]
+# GPUI / Windows ecosystem intentionally carries parallel crate versions (e.g. windows-sys).
+multiple-versions = "allow"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

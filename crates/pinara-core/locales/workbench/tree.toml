@@ -1,0 +1,31 @@
+[root_truncated]
+zh = "… 目录条目过多，已截断显示"
+en = "… Too many entries, list truncated"
+
+[scanning_workspace]
+zh = "正在扫描工作区目录..."
+en = "Scanning workspace directory..."
+
+[empty_dir]
+zh = "(空目录)"
+en = "(empty folder)"
+
+[root_read_failed]
+zh = "目录读取失败: {msg}"
+en = "Failed to read directory: {msg}"
+
+[expand_to_load]
+zh = "展开以加载..."
+en = "Expand to load..."
+
+[loading]
+zh = "正在加载..."
+en = "Loading..."
+
+[dir_read_failed]
+zh = "读取失败: {err}"
+en = "Read failed: {err}"
+
+[dir_truncated]
+zh = "… 条目过多，已截断"
+en = "… Too many entries, truncated"

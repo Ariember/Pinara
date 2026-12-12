@@ -1,0 +1,185 @@
+# Keyboard shortcuts table and shortcuts page (`apps/pinara/src/panels/settings.rs`)
+
+[group_files_tabs]
+zh = "文件与标签"
+en = "Files & Tabs"
+
+[group_edit_format]
+zh = "编辑与格式化"
+en = "Editing & Formatting"
+
+[group_git_workspace]
+zh = "Git 与工作区"
+en = "Git & Workspace"
+
+[group_project_build]
+zh = "工程与构建"
+en = "Project & Build"
+
+[group_lsp]
+zh = "语言服务 (clangd)"
+en = "Language Server (clangd)"
+
+[group_workbench_ui]
+zh = "工作台与界面"
+en = "Workbench & UI"
+
+[group_terminal]
+zh = "内置终端"
+en = "Integrated Terminal"
+
+[open_folder]
+zh = "打开目录"
+en = "Open folder"
+
+[open_file]
+zh = "打开文件"
+en = "Open file"
+
+[save_current_file]
+zh = "保存当前文件"
+en = "Save current file"
+
+[save_as]
+zh = "另存为…"
+en = "Save As…"
+
+[save_all_files]
+zh = "保存全部文件"
+en = "Save all files"
+
+[reload_file]
+zh = "重新加载文件"
+en = "Reload file"
+
+[close_current_tab]
+zh = "关闭当前标签页"
+en = "Close current tab"
+
+[next_tab]
+zh = "下一个标签页"
+en = "Next tab"
+
+[previous_tab]
+zh = "上一个标签页"
+en = "Previous tab"
+
+[find_in_file]
+zh = "在当前文件中查找"
+en = "Find in current file"
+
+[replace_in_file]
+zh = "在当前文件中替换"
+en = "Replace in current file"
+
+[go_to_line]
+zh = "跳转到指定行"
+en = "Go to line"
+
+[format_document]
+zh = "格式化当前文档"
+en = "Format current document"
+
+[toggle_tab_read_only]
+zh = "切换当前标签只读锁"
+en = "Toggle read-only lock for current tab"
+
+[open_git_sidebar]
+zh = "打开侧栏 Git 视图"
+en = "Open Git sidebar view"
+
+[toggle_cmake_sidebar]
+zh = "切换侧栏 CMake 构建视图"
+en = "Toggle CMake build sidebar view"
+
+[build_current_target]
+zh = "构建当前目标"
+en = "Build current target"
+
+[open_diagnostics_panel]
+zh = "打开问题与诊断面板"
+en = "Open Problems & Diagnostics panel"
+
+[next_diagnostic]
+zh = "跳转到下一个诊断"
+en = "Go to next diagnostic"
+
+[previous_diagnostic]
+zh = "跳转到上一个诊断"
+en = "Go to previous diagnostic"
+
+[trigger_completion]
+zh = "触发代码补全"
+en = "Trigger code completion"
+
+[trigger_completion_alt]
+zh = "触发代码补全（备用）"
+en = "Trigger code completion (alternate)"
+
+[show_hover_docs]
+zh = "显示悬停类型/文档"
+en = "Show hover type / documentation"
+
+[go_to_definition]
+zh = "跳转到定义"
+en = "Go to definition"
+
+[open_lsp_status]
+zh = "打开语言服务状态"
+en = "Open language server status"
+
+[toggle_settings]
+zh = "打开 / 关闭设置"
+en = "Open / close Settings"
+
+[toggle_sidebar]
+zh = "显示 / 隐藏左侧栏"
+en = "Show / hide left sidebar"
+
+[toggle_bottom_terminal]
+zh = "显示 / 隐藏终端"
+en = "Show / hide terminal"
+
+[toggle_integrated_terminal]
+zh = "显示 / 隐藏内置终端"
+en = "Show / hide integrated terminal"
+
+[new_terminal_tab]
+zh = "新建默认终端标签页"
+en = "New default terminal tab"
+
+[clear_terminal_output]
+zh = "清空当前终端输出"
+en = "Clear current terminal output"
+
+[terminal_tab_completion]
+zh = "终端命令与路径补全"
+en = "Shell Tab Completion"
+
+[terminal_copy_or_interrupt]
+zh = "复制选区或发送中断"
+en = "Copy Selection or Send Interrupt"
+
+[terminal_paste]
+zh = "粘贴剪贴板文本"
+en = "Paste Clipboard Text"
+
+[terminal_select_all]
+zh = "全选终端输出"
+en = "Select All Terminal Output"
+
+[terminal_find]
+zh = "在终端中查找"
+en = "Find in Terminal"
+
+[terminal_open_link]
+zh = "打开终端中的文件路径或链接"
+en = "Open File Path or URL in Terminal"
+
+[search_placeholder]
+zh = "搜索快捷键"
+en = "Search shortcuts"
+
+[no_matching_shortcuts]
+zh = "未找到匹配的快捷键"
+en = "No matching shortcuts found"

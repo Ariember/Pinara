@@ -1,0 +1,27 @@
+[theme_light]
+zh = "浅色"
+en = "Light"
+
+[theme_dark]
+zh = "深色"
+en = "Dark"
+
+[auto_save_off]
+zh = "关闭"
+en = "Off"
+
+[auto_save_on_tab_switch]
+zh = "切换标签时"
+en = "On tab switch"
+
+[tree_sort_name_asc]
+zh = "名称升序 (A→Z)"
+en = "Name ascending (A→Z)"
+
+[tree_sort_name_desc]
+zh = "名称降序 (Z→A)"
+en = "Name descending (Z→A)"
+
+[schema_app_settings]
+zh = "应用设置文件"
+en = "application settings file"

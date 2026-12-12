@@ -1,0 +1,23 @@
+[placeholder]
+zh = "搜索工作区内容（回车）"
+en = "Search workspace (Enter)"
+
+[searching]
+zh = "搜索中..."
+en = "Searching..."
+
+[no_matches]
+zh = "未找到 \"{query}\"（已扫描 {files} 个文件）"
+en = "No results for \"{query}\" ({files} files scanned)"
+
+[results_summary]
+zh = "{matches} 个结果，{files} 个文件"
+en = "{matches} results in {files} files"
+
+[results_summary_truncated]
+zh = "{matches} 个结果，{files} 个文件（已截断）"
+en = "{matches} results in {files} files (truncated)"
+
+[open_folder_hint]
+zh = "打开目录后可搜索"
+en = "Open a folder to search"

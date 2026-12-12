@@ -1,0 +1,51 @@
+[title_first_open]
+zh = "是否信任此文件夹？"
+en = "Do you trust this folder?"
+
+[title_manage]
+zh = "工作区信任管理"
+en = "Manage Workspace Trust"
+
+[action_switch_restricted]
+zh = "切换为受限模式"
+en = "Switch to Restricted Mode"
+
+[action_open_restricted]
+zh = "以受限模式打开"
+en = "Open in Restricted Mode"
+
+[action_keep_trusted]
+zh = "保持信任"
+en = "Keep Trusted"
+
+[action_trust_workspace]
+zh = "信任此工作区"
+en = "Trust This Workspace"
+
+[tag_trusted]
+zh = "当前：已信任"
+en = "Current: Trusted"
+
+[tag_restricted]
+zh = "当前：受限模式"
+en = "Current: Restricted"
+
+[desc_intro]
+zh = "初次打开新文件夹时，Pinara 仅执行只读目录扫描，不会自动运行构建脚本或语言服务。"
+en = "When opening a new folder for the first time, Pinara only performs a read-only directory scan and will not run build scripts or language servers automatically."
+
+[desc_trusted]
+zh = "• 信任此工作区：允许执行 Git 命令、CMake 配置与构建，并启动 clangd；后续打开自动信任，不再询问。"
+en = "• Trust This Workspace: Enables Git commands, CMake configuration and builds, and the clangd language server. Remembered for future opens without prompting."
+
+[desc_restricted]
+zh = "• 受限模式：仅浏览与编辑代码，阻止执行 Git、CMake 与 clangd；后续打开保持受限，不再弹窗。"
+en = "• Restricted Mode: Browse and edit code only, blocking Git, CMake and clangd. Remembered as restricted for future opens."
+
+[checkbox_auto_trust]
+zh = "以后自动信任所有新打开的文件夹（可在设置 › 通用中关闭）"
+en = "Automatically trust all newly opened folders (can be disabled in Settings › General)"
+
+[btn_trust_settings]
+zh = "信任设置..."
+en = "Trust Settings..."

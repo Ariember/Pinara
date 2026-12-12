@@ -1,0 +1,42 @@
+# 参与贡献（Contributing）
+
+感谢你关注并参与 **Pinara** 的开发。提交 Issue 或 Pull Request 前，请先阅读本指南及 [AGENTS.md](AGENTS.md)。
+
+## 1. 开发原则与工程边界
+
+- **先读文档**：动工前请阅读 [开发待办](docs/README.md)、[原始开发方案](docs/archive/Pinara_Development_Plan_v0.1.md) 与 [基线文档](docs/baseline.md)，每次 PR 聚焦一个明确任务。
+- **模块边界**：
+  - `crates/pinara-core`：纯领域模型、编解码与协议解析，不得依赖 GPUI、进程启动或 USB/串口库。
+  - `crates/pinara-engine`：后台 I/O、进程树管理、CMake / LSP / Git 与设备后端。
+  - `apps/pinara`：GPUI 界面层，UI 线程不得执行阻塞 I/O 或直接启动外部进程。
+- **真实数据原则**：禁止在正式 UI 中使用模拟串口日志、假变量树或伪烧录状态；测试替身仅允许放在 `tests/` 与 `fixtures/`。
+
+## 2. 本地检查与提交说明
+
+界面文案维护在 `crates/pinara-core/locales/`。按功能模块放置 TOML 文件，每个语义键同时填写 `zh` 和 `en`。例如 `workbench/language.toml` 中的 `[changed]` 可通过 `pinara_core::tr!("workbench.language.changed")` 读取。动态消息用 Rust 格式占位符，在调用处显式传入命名参数，以便两种语言调整词序。控件 ID、配置值和协议字段使用稳定标识符。
+
+提交 PR 前，请在本地运行以下检查并在 PR 描述中如实列出结果（未运行的项不得标记为通过；无真实硬件时须标注“硬件链路未验证”）：
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+```
+
+提交信息建议使用 Conventional Commits 风格（例如 `feat(ui): ...`、`fix(engine): ...`、`docs(license): ...`）。
+
+## 3. 第三方依赖许可要求
+
+Pinara 按 [GPL-3.0-only](LICENSE) 分发。引入依赖、素材或现有实现时，按[代码来源与发布许可规范](docs/licensing.md)说明用途、上游版本、改动和适用条款，并核对构建脚本嵌入的组件。
+
+优先选用宽松许可。新增 GPL、AGPL、LGPL、MPL 等依赖须先说明链接、修改、分发方式及源码交付要求，取得维护者确认后再更新许可策略。
+
+## 4. 贡献者许可协议（CLA）
+
+请在 PR 中明确确认以下条款，列出不属于你授权范围的第三方内容及其许可。维护者应保存确认记录和对应的提交范围。历史贡献按当时的授权处理，本指南不追溯变更权利。
+
+1. **版权归属与合法授权**：你保留对自己原创贡献的版权，并声明你拥有合法权利提交该贡献（若贡献属于职务作品或受雇佣协议约束，你已获得雇主或权利方的书面许可），且该贡献不侵犯任何第三方的知识产权。
+2. **双许可授权**：你授予项目版权方 **[Ariember](https://github.com/Ariember)** 永久的、全球范围的、不可撤销的、免版税的、非排他性的版权与专利许可，允许其使用、复制、修改、公开展示、分发及再许可（sublicense）你的贡献，包括但不限于在 **GPL-3.0-only** 开源协议下以及独立的**商业许可协议**下分发包含你贡献的版本。
+3. **免责声明**：除非另有书面约定，你的贡献均按“现状（AS IS）”提供，不附带任何明示或暗示的担保。
+
+如有疑问或需商业合作，请联系 [zzzfraternity@gmail.com](mailto:zzzfraternity@gmail.com)。

@@ -1,0 +1,107 @@
+[trust_untrusted_label]
+zh = "受限模式（仅只读扫描）"
+en = "Restricted Mode (read-only scan)"
+
+[trust_trusted_label]
+zh = "已信任（允许 CMake 与语言服务）"
+en = "Trusted (CMake & language services enabled)"
+
+[trust_untrusted_short]
+zh = "受限模式"
+en = "Restricted"
+
+[trust_trusted_short]
+zh = "已信任"
+en = "Trusted"
+
+[schema_project_config]
+zh = "项目配置 (.pinara/project.toml)"
+en = "project config (.pinara/project.toml)"
+
+[schema_local_project_config]
+zh = "本机工作区配置 (.pinara/local.toml)"
+en = "local workspace config (.pinara/local.toml)"
+
+[err_build_provider_empty]
+zh = "项目配置中的 [build].provider 不能为空"
+en = "[build].provider in project config cannot be empty"
+
+[err_build_provider_unsupported]
+zh = "未知的构建工具 \"{provider}\"。可选 cmake、esp-idf、keil-uvprojx 或 makefile。"
+en = "Unknown build provider \"{provider}\". Choose cmake, esp-idf, keil-uvprojx, or makefile."
+
+[err_flash_image_path_empty]
+zh = "项目配置中的 [flash].image_path 不能为空白字符串"
+en = "[flash].image_path in project config cannot be empty"
+
+[err_flash_image_format_unknown]
+zh = "无法从 [flash].image_path \"{path}\" 推断镜像格式，请显式指定 image_format（elf / intel_hex / raw_bin）"
+en = "Cannot infer image format from [flash].image_path \"{path}\"; specify image_format (elf / intel_hex / raw_bin)"
+
+[err_flash_bin_requires_base_address]
+zh = "项目配置 [flash] 绑定 .bin 镜像时必须同时配置 image_base_address（例如 0x08000000）"
+en = "[flash] binding a .bin image in project config requires image_base_address (e.g. 0x08000000)"
+
+[preset_cond_available]
+zh = "可用"
+en = "Available"
+
+[preset_cond_satisfied]
+zh = "条件满足"
+en = "Condition met"
+
+[preset_cond_unsatisfied]
+zh = "条件不满足"
+en = "Condition not met"
+
+[preset_cond_indeterminate]
+zh = "条件待 CMake 判定"
+en = "Pending CMake check"
+
+[target_executable]
+zh = "可执行目标"
+en = "Executable"
+
+[target_static_lib]
+zh = "静态库"
+en = "Static library"
+
+[target_shared_lib]
+zh = "动态库"
+en = "Shared library"
+
+[target_module_lib]
+zh = "模块库"
+en = "Module library"
+
+[target_object_lib]
+zh = "对象库"
+en = "Object library"
+
+[target_utility]
+zh = "工具目标"
+en = "Utility target"
+
+[target_interface_lib]
+zh = "接口库"
+en = "Interface library"
+
+[toolchain_no_cmake_compiler]
+zh = "CMake File API toolchains-v1 未报告 C/C++ 编译器路径"
+en = "CMake File API toolchains-v1 did not report a C/C++ compiler path"
+
+[toolchain_mismatch_detail]
+zh = "CMake 实际解析的 {language} 编译器 ({cmake_compiler}) 与工具链设置中的 Arm GCC ({selected}) 不一致；Pinara 不会静默修改 PATH 切换，请核对 toolchainFile 或本机工具链设置"
+en = "The {language} compiler resolved by CMake ({cmake_compiler}) differs from the Arm GCC configured in Toolchain Settings ({selected}); Pinara will not silently alter PATH—please check your toolchainFile or local toolchain settings"
+
+[err_project_toolchain_contains_path]
+zh = "共享项目配置 .pinara/project.toml 不允许写入本机文件系统路径 ({field} = \"{value}\")；请将路径与本机套件覆盖保存在 .pinara/local.toml 或用户 tools.toml 中"
+en = "Shared project config .pinara/project.toml must not contain local filesystem paths ({field} = \"{value}\"); store local paths and profile overrides in .pinara/local.toml or user tools.toml"
+
+[make_program_mismatch_detail]
+zh = "CMake 缓存中的 CMAKE_MAKE_PROGRAM ({actual}) 与选定的 Ninja ({expected}) 不一致"
+en = "CMAKE_MAKE_PROGRAM in CMake cache ({actual}) differs from the selected Ninja ({expected})"
+
+[make_program_missing_detail]
+zh = "CMake File API 缓存摘要未报告 CMAKE_MAKE_PROGRAM（期望 {expected}）"
+en = "CMake File API cache summary did not report CMAKE_MAKE_PROGRAM (expected {expected})"

@@ -1,0 +1,167 @@
+[change_modified]
+zh = "已修改"
+en = "Modified"
+
+[change_added]
+zh = "已新增"
+en = "Added"
+
+[change_deleted]
+zh = "已删除"
+en = "Deleted"
+
+[change_renamed]
+zh = "已重命名"
+en = "Renamed"
+
+[change_copied]
+zh = "已复制"
+en = "Copied"
+
+[change_untracked]
+zh = "未跟踪"
+en = "Untracked"
+
+[change_conflicted]
+zh = "冲突"
+en = "Conflicted"
+
+[op_merge]
+zh = "合并"
+en = "Merge"
+
+[op_rebase]
+zh = "变基"
+en = "Rebase"
+
+[op_rebase_progress]
+zh = "变基 {current}/{total}"
+en = "Rebase {current}/{total}"
+
+[op_cherry_pick]
+zh = "拣选"
+en = "Cherry-pick"
+
+[op_revert]
+zh = "还原"
+en = "Revert"
+
+[op_continue_merge]
+zh = "完成合并"
+en = "Complete Merge"
+
+[op_continue_rebase]
+zh = "继续变基"
+en = "Continue Rebase"
+
+[op_continue_cherry_pick]
+zh = "完成拣选"
+en = "Complete Cherry-pick"
+
+[op_continue_revert]
+zh = "完成还原"
+en = "Complete Revert"
+
+[op_banner_conflicts]
+zh = "正在{op} · {count} 个文件有冲突"
+en = "{op} in progress · {count} conflicted file(s)"
+
+[op_banner_resolved]
+zh = "正在{op} · 冲突已解决"
+en = "{op} in progress · conflicts resolved"
+
+[op_banner_active]
+zh = "正在{op}"
+en = "{op} in progress"
+
+[log_scope_all]
+zh = "全部"
+en = "All"
+
+[log_scope_local]
+zh = "本地"
+en = "Local"
+
+[log_scope_remote]
+zh = "远程"
+en = "Remote"
+
+[log_date_all]
+zh = "全部"
+en = "All time"
+
+[log_date_24h]
+zh = "最近 24 小时"
+en = "Last 24 hours"
+
+[log_date_7d]
+zh = "最近 7 天"
+en = "Last 7 days"
+
+[log_date_30d]
+zh = "最近 30 天"
+en = "Last 30 days"
+
+[log_date_year]
+zh = "最近一年"
+en = "Last year"
+
+[detached_head]
+zh = "(分离 HEAD)"
+en = "(Detached HEAD)"
+
+[main_worktree]
+zh = "主工作树"
+en = "Main worktree"
+
+[group_conflicts]
+zh = "冲突"
+en = "Conflicts"
+
+[group_staged]
+zh = "暂存的更改"
+en = "Staged Changes"
+
+[group_changes]
+zh = "更改"
+en = "Changes"
+
+[group_untracked]
+zh = "未跟踪的文件"
+en = "Untracked Files"
+
+[sort_path]
+zh = "按路径排序"
+en = "Sort by Path"
+
+[sort_name]
+zh = "按名称排序"
+en = "Sort by Name"
+
+[sort_status]
+zh = "按状态排序"
+en = "Sort by Status"
+
+[commit_hint_first_line_len]
+zh = "首行 {cols}/72"
+en = "Subject {cols}/72"
+
+[commit_hint_blank_line]
+zh = "首行后应空一行"
+en = "Add a blank line after subject"
+
+[blame_uncommitted_short]
+zh = "未提交"
+en = "Uncommitted"
+
+[blame_uncommitted_author]
+zh = "未提交更改"
+en = "Uncommitted changes"
+
+[blame_unknown_author]
+zh = "未知作者"
+en = "Unknown author"
+
+[blame_uncommitted_summary]
+zh = "工作区本地修改"
+en = "Local workspace changes"

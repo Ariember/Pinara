@@ -1,0 +1,37 @@
+[package]
+name = "pinara"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pinara-core.workspace = true
+pinara-engine.workspace = true
+pinara-markdown.workspace = true
+gpui-kit.workspace = true
+globset.workspace = true
+# Decode bounded local background images into GPUI frames.
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "webp", "bmp"] }
+lsp-types.workspace = true
+regex.workspace = true
+# JSON editing and user-supplied color themes.
+serde_json.workspace = true
+# Bounded line diffs for read-only comparisons with an editor buffer.
+similar = "=2.7.0"
+# OS display-language preference order (already locked by GPUI).
+sys-locale = "=0.3.2"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[build-dependencies]
+# Embeds the app icon into pinara.exe; already in the tree via GPUI.
+embed-resource = "3.0.12"
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

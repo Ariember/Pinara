@@ -1,0 +1,31 @@
+[editor_default_font]
+zh = "默认代码字体"
+en = "Default code font"
+
+[terminal_default_font]
+zh = "使用编辑器字体"
+en = "Use editor font"
+
+[missing_font]
+zh = "本机未找到 {name}，预览和正文将使用后备字体。"
+en = "{name} is unavailable on this computer. Preview and text will use a fallback font."
+
+[terminal_font_hint]
+zh = "终端按固定字符网格排版，建议选择等宽字体。"
+en = "The terminal uses a fixed character grid. A monospace font is recommended."
+
+[preview_title]
+zh = "实时字体预览"
+en = "Live font preview"
+
+[preview_interface]
+zh = "Pinara 字体预览\nAa Bb Cc 0123456789  中文 🚀"
+en = "Pinara font preview\nAa Bb Cc 0123456789  中文 🚀"
+
+[preview_comment]
+zh = "// 采样记录 · 中文与 Unicode 🚀"
+en = "// Sample record · Unicode text 🚀"
+
+[preview_terminal]
+zh = "Aa Bb 0123456789  -> != <= >=\n文件 main.c  中文 🚀"
+en = "Aa Bb 0123456789  -> != <= >=\nFile main.c  Unicode 🚀"

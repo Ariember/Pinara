@@ -1,0 +1,83 @@
+[inline]
+zh = "按变更顺序排列"
+en = "Arrange changes in one column"
+
+[side]
+zh = "分列查看新旧文本"
+en = "Compare text in two columns"
+
+[collapse]
+zh = "收起连续相同行"
+en = "Hide long unchanged sections"
+
+[expand]
+zh = "展开全部对比行"
+en = "Show every comparison line"
+
+[previous]
+zh = "定位前一段差异"
+en = "Go to previous changed section"
+
+[next]
+zh = "定位后一段差异"
+en = "Go to next changed section"
+
+[restore]
+zh = "用快照恢复选中段"
+en = "Restore selected section from snapshot"
+
+[snapshot]
+zh = "只读比较快照"
+en = "Read-only comparison snapshot"
+
+[buffer]
+zh = "当前缓冲区"
+en = "Current buffer"
+
+[edit_below]
+zh = "在下方继续编辑原文档。点击差异行可定位，还原后需手动保存。"
+en = "Continue editing the document below. Click a change to locate it. Save restored text manually."
+
+[computing]
+zh = "正在计算行差异…"
+en = "Calculating line differences…"
+
+[equal]
+zh = "两份文本内容相同"
+en = "Both texts have the same content"
+
+[position]
+zh = "已选 {current} / {total} 段差异"
+en = "Selected section {current} of {total}"
+
+[hidden]
+zh = "已收起 {count} 行相同内容"
+en = "{count} unchanged lines hidden"
+
+[limit]
+zh = "已停止比较。每侧最多 1 MiB、20,000 行，单行最多 16 KiB。原文档仍可编辑。"
+en = "Comparison stopped. Each side is limited to 1 MiB and 20,000 lines, with 16 KiB per line. The document remains editable."
+
+[timeout]
+zh = "差异计算超过时限。未使用近似结果，原文档仍可编辑。"
+en = "Comparison exceeded its time limit. Approximate results were discarded. The document remains editable."
+
+[failed]
+zh = "未能完成差异计算，原文档未被修改。"
+en = "Could not finish the comparison. The document was left unchanged."
+
+[readonly]
+zh = "当前文档为只读，无法恢复差异。"
+en = "This document is read-only. Changes cannot be restored."
+
+[composing]
+zh = "请先完成输入法组词，再恢复差异。"
+en = "Finish the current input composition before restoring a change."
+
+[stale]
+zh = "文本已变化，请等待新的比较结果。"
+en = "The text has changed. Wait for updated comparison results."
+
+[select]
+zh = "请先选中要恢复的差异段。"
+en = "Select a changed section to restore first."

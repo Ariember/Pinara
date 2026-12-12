@@ -1,0 +1,12 @@
+record = { zh = "录制", en = "Record" }
+reset = { zh = "恢复", en = "Reset" }
+clear = { zh = "移除绑定", en = "Remove shortcut" }
+cancel = { zh = "取消", en = "Cancel" }
+confirm = { zh = "应用", en = "Apply" }
+press = { zh = "按下组合键，可连续输入两组。按 Esc 取消。", en = "Press a shortcut or a two-step chord. Press Esc to cancel." }
+invalid = { zh = "请使用 Ctrl、Alt 或功能键，避免占用普通输入。", en = "Use Ctrl, Alt or a function key so typing stays available." }
+conflict = { zh = "与「{name}」冲突", en = "Already assigned to {name}" }
+reserved = { zh = "这个组合键已由输入控件或系统使用。", en = "This key is reserved by the system or text input." }
+unbound = { zh = "未绑定", en = "Unassigned" }
+ignored = { zh = "配置中有无法使用的按键，已保留原快捷键。", en = "Some bindings are invalid. Their defaults remain active." }
+restore_all = { zh = "恢复全部默认按键", en = "Reset all shortcuts" }

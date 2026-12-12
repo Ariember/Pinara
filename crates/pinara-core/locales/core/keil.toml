@@ -1,0 +1,23 @@
+[err_empty_uvprojx]
+zh = ".uvprojx 文件内容为空"
+en = ".uvprojx file is empty"
+
+[err_xml_syntax]
+zh = ".uvprojx XML 解析失败: {detail}"
+en = "Failed to parse .uvprojx XML: {detail}"
+
+[err_xml_depth_exceeded]
+zh = ".uvprojx XML 嵌套层级超过安全上限 ({max})"
+en = ".uvprojx XML nesting depth exceeded safety limit ({max})"
+
+[err_missing_project_root]
+zh = "未找到 <Project> 根节点，不是有效的 Keil .uvprojx 文件"
+en = "Missing <Project> root element; not a valid Keil .uvprojx file"
+
+[err_no_targets]
+zh = ".uvprojx 中未定义任何 <Target>"
+en = "No <Target> defined in .uvprojx"
+
+[err_empty_makefile]
+zh = "Makefile 内容为空"
+en = "Makefile is empty"

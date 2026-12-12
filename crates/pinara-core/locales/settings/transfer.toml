@@ -1,0 +1,259 @@
+[title]
+zh = "外观与编辑偏好文件"
+en = "Appearance and editor preference files"
+
+[description]
+zh = "仅转移内置配色、字体、缩进和编辑视觉。命令、自动保存、关闭行为、信任、私人路径和本地配色库均保持不变。"
+en = "Transfer built-in colors, fonts, indentation and editor visuals. Commands, automatic saving, closing behavior, trust, private paths and local color libraries stay unchanged."
+
+[import]
+zh = "从文件预览偏好"
+en = "Review preferences from file"
+
+[export]
+zh = "保存偏好副本"
+en = "Save preference copy"
+
+[preview]
+zh = "核对将要替换的设置"
+en = "Review settings to be replaced"
+
+[confirm]
+zh = "确认应用这些更改"
+en = "Apply these changes"
+
+[cancel]
+zh = "取消本次操作"
+en = "Cancel this operation"
+
+[busy]
+zh = "正在处理偏好文件…"
+en = "Processing preference file…"
+
+[no_changes]
+zh = "文件中的受支持设置与当前值相同。"
+en = "Supported settings in this file match the current values."
+
+[skipped]
+zh = "已跳过 {count} 个未支持或私人字段，其内容不会应用。"
+en = "Skipped {count} unsupported or private fields. Their contents will not be applied."
+
+[changed]
+zh = "预览期间设置已改变，请核对更新后的差异，再次确认。"
+en = "Settings changed during review. Review the updated differences and confirm again."
+
+[applied]
+zh = "偏好已应用，保存状态请查看设置页。"
+en = "Preferences applied. Check the settings page for save status."
+
+[exported]
+zh = "偏好副本已保存。"
+en = "Preference copy saved."
+
+[invalid]
+zh = "偏好文件包含无效 TOML、字段类型或取值，未应用任何更改。"
+en = "The preference file contains invalid TOML, field types or values. No changes were applied."
+
+[version]
+zh = "此偏好文件的版本不受支持。"
+en = "This preference file version is not supported."
+
+[empty]
+zh = "文件中没有可转移的外观或编辑设置。"
+en = "The file has no transferable appearance or editor settings."
+
+[too_large]
+zh = "偏好文件超过 64 KiB 上限。"
+en = "The preference file exceeds the 64 KiB limit."
+
+[path]
+zh = "请选择本地磁盘上的 TOML 普通文件。"
+en = "Choose a regular TOML file on a local disk."
+
+[io_failed]
+zh = "无法读取或保存偏好文件，请检查文件及其访问权限。"
+en = "Unable to read or save the preference file. Check the file and its access permissions."
+
+[timeout]
+zh = "偏好文件操作超过 5 秒，已停止等待。"
+en = "The preference file operation exceeded five seconds and stopped waiting."
+
+[cancelled]
+zh = "本次偏好文件操作已取消。"
+en = "The preference file operation was cancelled."
+
+[unavailable]
+zh = "设置尚未成功加载，请先处理设置页上的加载错误。"
+en = "Settings have not loaded successfully. Resolve the loading error on the settings page first."
+
+[local_value]
+zh = "本机值（未展示）"
+en = "Local value (hidden)"
+
+[from_to]
+zh = "{before} → {after}"
+en = "{before} → {after}"
+
+[field_theme]
+zh = "明暗模式"
+en = "Appearance mode"
+
+[field_light_scheme]
+zh = "亮色配色"
+en = "Light color scheme"
+
+[field_dark_scheme]
+zh = "暗色配色"
+en = "Dark color scheme"
+
+[field_ui_zoom_percent]
+zh = "界面缩放"
+en = "Interface zoom"
+
+[field_animations]
+zh = "界面动效"
+en = "Interface animations"
+
+[field_ui_font_family]
+zh = "界面字体"
+en = "Interface font"
+
+[field_ui_font_size]
+zh = "界面字号"
+en = "Interface font size"
+
+[field_ui_font_weight]
+zh = "界面字重"
+en = "Interface font weight"
+
+[field_show_status_bar]
+zh = "状态栏"
+en = "Status bar"
+
+[field_editor_font_family]
+zh = "编辑器字体"
+en = "Editor font"
+
+[field_editor_font_size]
+zh = "编辑器字号"
+en = "Editor font size"
+
+[field_editor_font_weight]
+zh = "编辑器字重"
+en = "Editor font weight"
+
+[field_editor_font_ligatures]
+zh = "编辑器连字"
+en = "Editor ligatures"
+
+[field_editor_italic_comments]
+zh = "注释斜体"
+en = "Italic comments"
+
+[field_editor_line_height_percent]
+zh = "编辑器行高"
+en = "Editor line height"
+
+[field_wheel_zoom]
+zh = "滚轮调整字号"
+en = "Wheel font zoom"
+
+[field_tab_width]
+zh = "缩进宽度"
+en = "Indent width"
+
+[field_insert_spaces]
+zh = "使用空格缩进"
+en = "Indent with spaces"
+
+[field_smart_indent]
+zh = "智能缩进"
+en = "Smart indentation"
+
+[field_pair_brackets]
+zh = "补全成对括号"
+en = "Bracket pairing"
+
+[field_pair_quotes]
+zh = "补全成对引号"
+en = "Quote pairing"
+
+[field_pair_cjk]
+zh = "中文符号配对"
+en = "CJK punctuation pairing"
+
+[field_line_numbers]
+zh = "显示行号"
+en = "Line numbers"
+
+[field_indent_guides]
+zh = "缩进参考线"
+en = "Indent guides"
+
+[field_code_folding]
+zh = "代码折叠"
+en = "Code folding"
+
+[field_word_wrap]
+zh = "自动折行"
+en = "Line wrapping"
+
+[field_render_whitespace]
+zh = "显示空白"
+en = "Visible whitespace"
+
+[field_whitespace_mode]
+zh = "空白显示范围"
+en = "Whitespace visibility"
+
+[field_render_line_endings]
+zh = "显示行结束符"
+en = "Visible line endings"
+
+[field_editor_rulers]
+zh = "列参考线"
+en = "Column rulers"
+
+[field_minimap]
+zh = "代码缩略图"
+en = "Minimap"
+
+[field_bracket_guides]
+zh = "括号参考线"
+en = "Bracket guides"
+
+[field_highlight_brackets]
+zh = "括号高亮"
+en = "Bracket highlighting"
+
+[field_sticky_scroll]
+zh = "固定作用域行"
+en = "Sticky scope lines"
+
+[field_color_preview]
+zh = "颜色预览"
+en = "Color preview"
+
+[field_inline_diagnostics]
+zh = "行内诊断"
+en = "Inline diagnostics"
+
+[field_show_dirty_indicator]
+zh = "未保存标记"
+en = "Unsaved indicator"
+
+[field_scroll_beyond_last_line]
+zh = "末行后滚动"
+en = "Scroll past last line"
+
+[field_cursor_blinking]
+zh = "光标闪烁"
+en = "Cursor blinking"
+
+[field_editor_cursor_style]
+zh = "编辑光标形状"
+en = "Editor cursor shape"
+
+[field_full_tab_names]
+zh = "完整标签名称"
+en = "Full tab names"

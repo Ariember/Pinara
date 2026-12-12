@@ -1,0 +1,215 @@
+[btn_build]
+zh = "构建"
+en = "Build"
+
+[btn_flash_run]
+zh = "烧录运行"
+en = "Flash & Run"
+
+[btn_debug_main]
+zh = "调试"
+en = "Debug"
+
+[btn_stop_workflow]
+zh = "停止"
+en = "Stop"
+
+[tooltip_build]
+zh = "保存修改、按需配置并构建当前目标 (Ctrl+Shift+B)"
+en = "Save modified files, configure on demand, and build active target (Ctrl+Shift+B)"
+
+[tooltip_flash_run]
+zh = "一键保存、按需配置、构建校验并下载复位运行（任一步失败立即熔断，绝不烧录旧固件）"
+en = "Save, configure on demand, build, verify fresh snapshot, and flash & run (aborts on any failure; never flashes stale firmware)"
+
+[tooltip_debug_main]
+zh = "一键保存、按需配置、构建校验、下载固件并停在入口开始源码调试"
+en = "Save, configure on demand, build, verify fresh snapshot, download firmware, and halt at entry for source debugging"
+
+[tooltip_stop_workflow]
+zh = "取消当前工作流并清理后台进程树"
+en = "Cancel active workflow and clean up background process tree"
+
+[menu_open_flash_panel]
+zh = "打开烧录面板"
+en = "Open Flash Panel"
+
+[menu_open_debug_panel]
+zh = "打开调试面板"
+en = "Open Debug Panel"
+
+[btn_open_cubemx]
+zh = "用 CubeMX 打开 .ioc"
+en = "Open .ioc in CubeMX"
+
+[btn_open_cubemx_short]
+zh = "CubeMX"
+en = "CubeMX"
+
+[btn_locate_cubemx]
+zh = "定位 CubeMX…"
+en = "Locate CubeMX…"
+
+[tooltip_open_cubemx_ready]
+zh = "使用 STM32CubeMX 打开 {ioc}"
+en = "Open {ioc} in STM32CubeMX"
+
+[tooltip_open_cubemx_missing]
+zh = "未检测到本机 STM32CubeMX.exe，点击前往工具链设置定位"
+en = "STM32CubeMX.exe not detected; click to locate it in Toolchain Settings"
+
+[cubemx_card_title]
+zh = "STM32CubeMX 协同"
+en = "STM32CubeMX Integration"
+
+[cubemx_ioc_label]
+zh = "配置"
+en = ".ioc"
+
+[cubemx_select_ioc]
+zh = "选择 .ioc 文件"
+en = "Select .ioc File"
+
+[cubemx_settings_title]
+zh = "STM32CubeMX 路径"
+en = "STM32CubeMX Path"
+
+[cubemx_settings_placeholder]
+zh = "自动探测 STM32CubeMX.exe 或输入可执行文件绝对路径"
+en = "Auto-detect STM32CubeMX.exe or enter absolute executable path"
+
+[cubemx_settings_browse]
+zh = "浏览…"
+en = "Browse…"
+
+[cubemx_settings_auto]
+zh = "自动探测"
+en = "Auto"
+
+[cubemx_settings_detected]
+zh = "已就绪：{path}"
+en = "Ready: {path}"
+
+[cubemx_settings_not_detected]
+zh = "未在默认路径检测到 STM32CubeMX.exe；若已安装到自定义位置，可点击「浏览…」定位"
+en = "STM32CubeMX.exe not found in default paths; click Browse… if installed in a custom directory"
+
+[cubemx_prompt_exe]
+zh = "选择本机 STM32CubeMX.exe"
+en = "Select local STM32CubeMX.exe"
+
+[status_cubemx_locate_in_settings]
+zh = "未检测到 STM32CubeMX.exe，请在工具链设置中定位可执行文件"
+en = "STM32CubeMX.exe not detected; locate the executable in Toolchain Settings"
+
+[status_cubemx_launching]
+zh = "正在用 STM32CubeMX 打开 {ioc}…"
+en = "Opening {ioc} in STM32CubeMX…"
+
+[status_cubemx_launched]
+zh = "已启动 STM32CubeMX 打开 {ioc}"
+en = "Launched STM32CubeMX for {ioc}"
+
+[status_cubemx_launch_failed]
+zh = "打开 .ioc 失败：{err}"
+en = "Failed to open .ioc: {err}"
+
+[status_cubemx_no_ioc]
+zh = "当前工作区未检测到 .ioc 文件"
+en = "No .ioc file detected in the active workspace"
+
+[status_cubemx_regen_deferred]
+zh = "检测到 CubeMX 代码重新生成（{count} 项变更），将在当前任务结束后自动同步"
+en = "CubeMX code regeneration detected ({count} change(s)); sync queued until active task finishes"
+
+[status_cubemx_regen_readonly]
+zh = "检测到 CubeMX 代码更新（未信任工作区：仅执行只读重扫）"
+en = "CubeMX changes detected (untrusted workspace: read-only rescan only)"
+
+[status_cubemx_regen_reconfiguring]
+zh = "检测到 CubeMX 重新生成（{count} 项变更），正在自动重配置 CMake 并刷新 clangd…"
+en = "CubeMX regeneration detected ({count} change(s)); reconfiguring CMake and reloading clangd…"
+
+[status_cubemx_regen_derived_sync]
+zh = "检测到 CubeMX 重新生成（{count} 项变更），正在按 {provider} 刷新构建事实与 clangd…"
+en = "CubeMX regeneration detected ({count} change(s)); refreshing {provider} build facts and clangd…"
+
+[status_cubemx_regen_synced]
+zh = "CubeMX 重新生成同步完成，已刷新构建事实与 clangd 编译数据库"
+en = "CubeMX regeneration sync complete; build facts and clangd compile database reloaded"
+
+[log_cubemx_event]
+zh = "[CubeMX] {msg}"
+en = "[CubeMX] {msg}"
+
+[status_workflow_busy]
+zh = "当前已有构建或设备任务正在执行，请等待完成或先点击停止"
+en = "A build or device task is already running; wait for completion or click Stop first"
+
+[status_workflow_debug_already_active]
+zh = "当前已有活跃的调试会话，请先结束调试后再启动新一轮一键调试"
+en = "A debug session is already active; stop it before starting a new debug workflow"
+
+[status_workflow_stage]
+zh = "[{intent}] {stage}…"
+en = "[{intent}] {stage}…"
+
+[status_workflow_flash_started]
+zh = "本次构建快照核验通过（{artifact}），正在下载并复位运行…"
+en = "Fresh build snapshot verified ({artifact}); flashing and resetting target…"
+
+[status_workflow_flash_done]
+zh = "一键构建烧录运行完成（{artifact}）"
+en = "Build, flash & run completed ({artifact})"
+
+[status_workflow_debug_started]
+zh = "本次构建快照核验通过（{artifact}），正在下载固件并进入源码调试…"
+en = "Fresh build snapshot verified ({artifact}); downloading firmware and starting source debug…"
+
+[log_workflow_event]
+zh = "[工作流] {msg}"
+en = "[Workflow] {msg}"
+
+[serial_marker_suspended]
+zh = "--- 烧录会话暂挂 ({port}) ---"
+en = "--- Flash session suspended ({port}) ---"
+
+[serial_marker_resumed]
+zh = "--- 烧录会话已重连 ({port}) ---"
+en = "--- Flash session reconnected ({port}) ---"
+
+[serial_status_suspended_for_flash]
+zh = "因同设备烧录已暂挂 {port}，烧录结束后将按设备身份自动重连"
+en = "Suspended {port} for same-device flashing; will reconnect by device identity afterward"
+
+[serial_status_resuming_after_flash]
+zh = "烧录已结束，正在按设备身份恢复连接 {device_id}…"
+en = "Flash finished; reconnecting to device {device_id}…"
+
+[err_save_phase_timed_out]
+zh = "等待工作区文档保存或格式化超时（{seconds} 秒），已中止流水线"
+en = "Timed out waiting for workspace file save or formatting ({seconds}s); workflow aborted"
+
+[err_save_channel_closed]
+zh = "后台保存任务异常中断（结果通道已关闭）"
+en = "Background save task terminated unexpectedly (result channel closed)"
+
+[err_serial_release_timeout]
+zh = "等待同设备串口释放超时，已拒绝启动设备后端"
+en = "Timed out waiting for same-device serial port handle to close; refused to launch device backend"
+
+[err_debug_entry_unavailable]
+zh = "无法在请求入口符号“{symbol}”处设置或命中断点：{detail}"
+en = "Requested entry breakpoint '{symbol}' is unavailable: {detail}"
+
+[err_esp_flash_manifest_invalid]
+zh = "无法读取或核验 ESP-IDF 烧录清单：{detail}"
+en = "Failed to load or verify ESP-IDF flash manifest: {detail}"
+
+[err_esp_flash_manifest_modified]
+zh = "ESP-IDF 烧录文件清单在构建核验后发生变更（{detail}），已熔断本次烧录"
+en = "ESP-IDF flash manifest or image changed after build verification ({detail}); fused before flashing"
+
+[err_esp_debug_command_failed]
+zh = "ESP-IDF 调试命令未能命中断点并已退出：{detail}"
+en = "ESP-IDF debug command exited before reaching target stop point: {detail}"

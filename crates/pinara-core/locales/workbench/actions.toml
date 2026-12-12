@@ -1,0 +1,287 @@
+[process_running]
+zh = "运行中 · {label}"
+en = "Running · {label}"
+
+[indent_spaces]
+zh = "空格"
+en = "Spaces"
+
+[indent_tabs]
+zh = "制表符"
+en = "Tabs"
+
+[tab_indent_updated]
+zh = "当前标签缩进已设为 {mode}: {width}"
+en = "Tab indentation set to {mode}: {width}"
+
+[syntax_highlight_updated]
+zh = "语法高亮已切换为 {display}"
+en = "Syntax highlighting set to {display}"
+
+[syntax_highlight_auto_updated]
+zh = "语法高亮已设为自动 ({display})"
+en = "Syntax highlighting set to Auto ({display})"
+
+[disk_file_readonly]
+zh = "磁盘文件本身为只读，无法在此解锁"
+en = "Disk file is read-only and cannot be unlocked here"
+
+[tab_locked_readonly]
+zh = "当前标签已锁定为只读"
+en = "Current tab locked as read-only"
+
+[tab_unlocked_readonly]
+zh = "当前标签已解锁只读"
+en = "Current tab unlocked for editing"
+
+[reveal_in_explorer_failed]
+zh = "打开资源管理器失败: {err}"
+en = "Failed to reveal in Explorer: {err}"
+
+[delete_workspace_switched]
+zh = "工作区已切换，请重新选择要删除的文件"
+en = "Workspace changed; select the file to delete again"
+
+[deleted_keep_buffers]
+zh = "已删除 {path}，打开的缓冲区已保留，可另存为"
+en = "Deleted {path}; open buffers preserved so you can Save As"
+
+[delete_failed]
+zh = "删除失败: {err}"
+en = "Delete failed: {err}"
+
+[format_no_open_doc]
+zh = "当前没有已打开的文档可格式化"
+en = "No open document to format"
+
+[format_ime_composing]
+zh = "请先提交或取消输入法预编辑内容后再格式化"
+en = "Commit or cancel IME composition before formatting"
+
+[format_readonly]
+zh = "当前文档为只读，无法格式化"
+en = "Current document is read-only and cannot be formatted"
+
+[format_doc_running]
+zh = "正在后台格式化当前文档…"
+en = "Formatting document in background…"
+
+[format_doc_stale]
+zh = "格式化结果已过期（文档在后台运行期间已被编辑）"
+en = "Formatting result discarded because the document was edited while running"
+
+[format_doc_done]
+zh = "已使用 {formatter} 格式化"
+en = "Formatted with {formatter}"
+
+[format_doc_unchanged]
+zh = "{formatter}：格式已规范，无需改动"
+en = "{formatter}: already formatted, no changes needed"
+
+[log_format_error]
+zh = "[格式化] {err}"
+en = "[Format] {err}"
+
+[git_switching_branch]
+zh = "正在切换分支 {branch}…"
+en = "Switching to branch {branch}…"
+
+[git_switched_branch]
+zh = "已切换到分支 {branch}"
+en = "Switched to branch {branch}"
+
+[git_staging]
+zh = "正在暂存…"
+en = "Staging…"
+
+[git_staged_file]
+zh = "已暂存 {path}"
+en = "Staged {path}"
+
+[git_unstaging]
+zh = "正在取消暂存…"
+en = "Unstaging…"
+
+[git_unstaged_file]
+zh = "已取消暂存 {path}"
+en = "Unstaged {path}"
+
+[git_staging_all]
+zh = "正在暂存全部…"
+en = "Staging all changes…"
+
+[git_staged_all]
+zh = "已暂存全部更改"
+en = "Staged all changes"
+
+[git_unstaging_all]
+zh = "正在取消全部暂存…"
+en = "Unstaging all changes…"
+
+[git_unstaged_all]
+zh = "已取消全部暂存"
+en = "Unstaged all changes"
+
+[git_pulling]
+zh = "正在 Pull…"
+en = "Pulling…"
+
+[git_pulled]
+zh = "Pull 完成"
+en = "Pull complete"
+
+[git_mutation_detail]
+zh = "{notice}：{detail}"
+en = "{notice}: {detail}"
+
+[git_staged_label]
+zh = "Git 暂存区"
+en = "Git Staged"
+
+[git_diff_opened]
+zh = "已打开并排对比（{label} ↔ 工作区）"
+en = "Opened side-by-side diff ({label} ↔ Workspace)"
+
+[git_file_not_in_head]
+zh = "该文件在 Git HEAD 中尚不存在（新增或未跟踪文件）"
+en = "File does not exist in Git HEAD yet (added or untracked)"
+
+[git_read_revision_failed]
+zh = "读取 Git 历史版本失败: {err}"
+en = "Failed to read Git revision: {err}"
+
+[refs_no_open_doc]
+zh = "当前没有已打开的文档可查找引用"
+en = "No open document to find references"
+
+[refs_unsupported_detail]
+zh = "语言服务未激活或当前服务器不支持查找引用（textDocument/references）。"
+en = "Language server is inactive or does not support Find References (textDocument/references)."
+
+[refs_unavailable_notice]
+zh = "当前文档暂无可用的 LSP 引用服务"
+en = "LSP references are not available for the current document"
+
+[refs_searching]
+zh = "正在查找符号引用…"
+en = "Finding symbol references…"
+
+[refs_none_found]
+zh = "未找到符号引用"
+en = "No symbol references found"
+
+[refs_found_count]
+zh = "找到 {count} 处符号引用"
+en = "Found {count} symbol reference(s)"
+
+[refs_stale]
+zh = "查找引用结果已过期（文档已修改）"
+en = "Reference search results are stale because the document changed"
+
+[refs_lsp_unavailable]
+zh = "语言服务当前不可用，无法查找引用"
+en = "Language server is unavailable; cannot find references"
+
+[refs_failed]
+zh = "查找引用失败：{err}"
+en = "Find references failed: {err}"
+
+[bookmark_added]
+zh = "已添加书签：{path}:{line}"
+en = "Bookmark added: {path}:{line}"
+
+[bookmark_exists]
+zh = "当前行已有书签：{path}:{line}"
+en = "Bookmark already exists on this line: {path}:{line}"
+
+[bookmark_removed_line]
+zh = "已移除第 {line} 行书签"
+en = "Removed bookmark on line {line}"
+
+[bookmark_removed]
+zh = "已移除书签：{path}:{line}"
+en = "Bookmark removed: {path}:{line}"
+
+[bookmarks_cleared]
+zh = "已清空全部书签"
+en = "Cleared all bookmarks"
+
+[bookmark_jumped]
+zh = "已跳转到书签第 {line} 行"
+en = "Jumped to bookmark on line {line}"
+
+[bookmark_file_missing]
+zh = "书签文件不存在：{path}"
+en = "Bookmarked file does not exist: {path}"
+
+[format_sel_empty]
+zh = "请先选中要格式化的代码范围"
+en = "Select code to format first"
+
+[format_sel_running]
+zh = "正在后台格式化所选内容…"
+en = "Formatting selection in background…"
+
+[format_sel_stale]
+zh = "选区格式化结果已过期（文档在后台运行期间已被编辑）"
+en = "Selection formatting result discarded because the document was edited while running"
+
+[format_sel_unchanged]
+zh = "{formatter}：所选内容格式已规范，无需改动"
+en = "{formatter}: selection is already formatted, no changes needed"
+
+[format_sel_done]
+zh = "已使用 {formatter} 格式化所选内容"
+en = "Formatted selection with {formatter}"
+
+[format_sel_changed_skipped]
+zh = "选区已变化，已跳过应用选区格式化结果"
+en = "Selection changed; skipped applying selection formatting result"
+
+[log_format_sel_error]
+zh = "[选区格式化] {err}"
+en = "[Format Selection] {err}"
+
+[paste_readonly]
+zh = "当前文档为只读，无法粘贴"
+en = "Current document is read-only and cannot be pasted into"
+
+[copied_code_ref]
+zh = "已复制代码引用：{reference}"
+en = "Copied code reference: {reference}"
+
+[git_history_untitled]
+zh = "未保存的临时文件无法查看 Git 代码历史"
+en = "Cannot view Git code history for an unsaved untitled file"
+
+[git_history_not_repo]
+zh = "当前工作区不是 Git 仓库，无法查看代码历史"
+en = "Current workspace is not a Git repository; cannot view code history"
+
+[git_file_outside_repo]
+zh = "当前文件不在 Git 仓库目录内"
+en = "Current file is outside the Git repository"
+
+[git_blame_untitled]
+zh = "未保存的临时文件无法执行逐行追溯"
+en = "Cannot run Git Blame on an unsaved untitled file"
+
+[git_blame_not_repo]
+zh = "当前工作区不是 Git 仓库，无法执行逐行追溯"
+en = "Current workspace is not a Git repository; cannot run Git Blame"
+
+[git_blame_running]
+zh = "正在后台执行逐行追溯 (git blame)…"
+en = "Running Git Blame in background…"
+
+[git_blame_enabled]
+zh = "逐行追溯已开启（共 {count} 行）"
+en = "Git blame enabled (lines: {count})"
+
+[log_git_blame_error]
+zh = "[逐行追溯] {err}"
+en = "[Git Blame] {err}"
+
+[git_blame_disabled]
+zh = "已关闭逐行追溯"
+en = "Git Blame disabled"

@@ -1,0 +1,23 @@
+[response_channel_closed]
+zh = "LSP 响应通道已关闭"
+en = "LSP response channel closed"
+
+[process_exited]
+zh = "LSP 进程已退出"
+en = "LSP process has exited"
+
+[stdin_channel_closed]
+zh = "LSP stdin 写入通道已关闭"
+en = "LSP stdin writer channel closed"
+
+[process_abnormal_exit]
+zh = "LSP 进程异常退出 ({detail})"
+en = "LSP process exited abnormally ({detail})"
+
+[server_unexpected_exit]
+zh = "语言服务进程意外退出（{status}）"
+en = "Language server process exited unexpectedly ({status})"
+
+[cleanup_warning_suffix]
+zh = "；清理警告: {err}"
+en = "; cleanup warning: {err}"

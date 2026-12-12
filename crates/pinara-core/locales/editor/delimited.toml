@@ -1,0 +1,27 @@
+[hint]
+zh = "采样数据预览 · 点击记录定位原文，横向滚动查看各列。长字段省略显示，↵ 表示字段内换行。"
+en = "Sample data preview · Click a record to locate its text. Scroll horizontally for more columns. Long cells are clipped and ↵ marks a line break."
+
+[loading]
+zh = "正在整理当前编辑内容…"
+en = "Preparing the current editor content…"
+
+[composing]
+zh = "输入法提交后更新预览"
+en = "Preview updates after text composition is committed"
+
+[limit]
+zh = "预览在源文件第 {line} 行停止，已达到大小、行数、列数或字段长度上限。原文完整保留。"
+en = "Preview stopped at source line {line} because an input, record, column or field limit was reached. The source text is unchanged."
+
+[invalid]
+zh = "源文件第 {line} 行起的记录含有不完整或不合法的引号或换行，预览仅保留此前完整记录。"
+en = "The record starting at source line {line} has incomplete or invalid quoting or line endings. Only earlier complete records are shown."
+
+[timeout]
+zh = "整理预览耗时过长，已在源文件第 {line} 行停止。可继续编辑原文。"
+en = "Preview processing reached its time limit at source line {line}. Source editing remains available."
+
+[empty]
+zh = "暂无完整记录可预览"
+en = "No complete records to preview"

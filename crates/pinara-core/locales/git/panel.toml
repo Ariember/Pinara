@@ -1,0 +1,827 @@
+[commit_msg_placeholder]
+zh = "提交信息（Ctrl+Enter 提交）"
+en = "Commit message (Ctrl+Enter to commit)"
+
+[amend_msg_placeholder]
+zh = "修改后的提交信息"
+en = "Amended commit message"
+
+[blocker_conflicts]
+zh = "仍有未解决的冲突文件，请先解决冲突"
+en = "Resolve conflicted files before committing"
+
+[no_changes]
+zh = "暂无待提交的更改"
+en = "No changes to commit"
+
+[blocker_no_checked]
+zh = "请先勾选要提交的文件"
+en = "Select files to commit first"
+
+[blocker_no_message]
+zh = "请先填写提交信息"
+en = "Enter a commit message first"
+
+[busy_init_repo]
+zh = "正在初始化仓库…"
+en = "Initializing repository…"
+
+[done_init_repo]
+zh = "已初始化 Git 仓库"
+en = "Initialized Git repository"
+
+[busy_stage]
+zh = "正在暂存…"
+en = "Staging…"
+
+[done_stage_files]
+zh = "已暂存 {count} 个文件"
+en = "Staged {count} file(s)"
+
+[busy_unstage]
+zh = "正在取消暂存…"
+en = "Unstaging…"
+
+[done_unstage_files]
+zh = "已取消暂存 {count} 个文件"
+en = "Unstaged {count} file(s)"
+
+[busy_commit_sync]
+zh = "正在提交并同步…"
+en = "Committing and syncing…"
+
+[busy_commit_push]
+zh = "正在提交并推送…"
+en = "Committing and pushing…"
+
+[busy_amend]
+zh = "正在修改提交…"
+en = "Amending commit…"
+
+[busy_commit]
+zh = "正在提交…"
+en = "Committing…"
+
+[done_commit_sync]
+zh = "提交并同步完成"
+en = "Committed and synced"
+
+[done_commit_push]
+zh = "提交并推送完成"
+en = "Committed and pushed"
+
+[done_amend]
+zh = "已修改上次提交"
+en = "Amended last commit"
+
+[done_commit]
+zh = "提交成功"
+en = "Committed successfully"
+
+[busy_fetch]
+zh = "正在获取…"
+en = "Fetching…"
+
+[done_fetch]
+zh = "已获取远程更新"
+en = "Fetched remote updates"
+
+[busy_pull]
+zh = "正在拉取…"
+en = "Pulling…"
+
+[done_pull]
+zh = "拉取完成"
+en = "Pull completed"
+
+[busy_publish_branch]
+zh = "正在发布分支…"
+en = "Publishing branch…"
+
+[done_publish_branch]
+zh = "已发布分支「{branch}」"
+en = "Published branch \"{branch}\""
+
+[busy_push]
+zh = "正在推送…"
+en = "Pushing…"
+
+[done_push]
+zh = "推送完成"
+en = "Push completed"
+
+[busy_sync]
+zh = "正在同步…"
+en = "Syncing…"
+
+[done_sync]
+zh = "已与上游同步"
+en = "Synced with upstream"
+
+[busy_create_branch]
+zh = "正在创建分支 {branch}…"
+en = "Creating branch {branch}…"
+
+[done_create_branch]
+zh = "已创建并切换到分支「{branch}」"
+en = "Created and switched to branch \"{branch}\""
+
+[busy_merge]
+zh = "正在合并「{branch}」…"
+en = "Merging \"{branch}\"…"
+
+[done_merge]
+zh = "已合并「{branch}」"
+en = "Merged \"{branch}\""
+
+[busy_rebase]
+zh = "正在变基到「{target}」…"
+en = "Rebasing onto \"{target}\"…"
+
+[done_rebase]
+zh = "已变基到「{target}」"
+en = "Rebased onto \"{target}\""
+
+[busy_continue_op]
+zh = "正在继续{op}…"
+en = "Continuing {op}…"
+
+[done_continue_op]
+zh = "已继续{op}"
+en = "Continued {op}"
+
+[busy_skip_commit]
+zh = "正在跳过提交…"
+en = "Skipping commit…"
+
+[done_skip_commit]
+zh = "已跳过提交"
+en = "Skipped commit"
+
+[busy_stash_pop]
+zh = "正在应用并删除储藏…"
+en = "Applying and dropping stash…"
+
+[busy_stash_apply]
+zh = "正在应用储藏…"
+en = "Applying stash…"
+
+[done_stash_pop]
+zh = "已应用并删除储藏"
+en = "Applied and dropped stash"
+
+[done_stash_apply]
+zh = "已应用储藏"
+en = "Applied stash"
+
+[busy_delete_tag]
+zh = "正在删除标签「{tag}」…"
+en = "Deleting tag \"{tag}\"…"
+
+[done_delete_tag]
+zh = "已删除标签「{tag}」"
+en = "Deleted tag \"{tag}\""
+
+[busy_remove_worktree]
+zh = "正在移除工作树…"
+en = "Removing worktree…"
+
+[done_remove_worktree]
+zh = "已移除工作树"
+en = "Removed worktree"
+
+[busy_prune_worktrees]
+zh = "正在清理失效的工作树…"
+en = "Pruning stale worktrees…"
+
+[done_prune_worktrees]
+zh = "已清理失效的工作树"
+en = "Pruned stale worktrees"
+
+[busy_remove_remote]
+zh = "正在移除远程仓库「{name}」…"
+en = "Removing remote \"{name}\"…"
+
+[done_remove_remote]
+zh = "已移除远程仓库「{name}」"
+en = "Removed remote \"{name}\""
+
+[busy_ignore]
+zh = "正在写入忽略规则…"
+en = "Updating ignore rules…"
+
+[done_ignore]
+zh = "已忽略「{pattern}」"
+en = "Ignored \"{pattern}\""
+
+[busy_cherry_pick]
+zh = "正在拣选 {short}…"
+en = "Cherry-picking {short}…"
+
+[done_cherry_pick]
+zh = "已拣选 {short}"
+en = "Cherry-picked {short}"
+
+[busy_revert]
+zh = "正在还原 {short}…"
+en = "Reverting {short}…"
+
+[done_revert]
+zh = "已还原 {short}"
+en = "Reverted {short}"
+
+[busy_reset_soft]
+zh = "正在软重置…"
+en = "Soft resetting…"
+
+[done_reset_soft]
+zh = "已软重置到 {short}"
+en = "Soft reset to {short}"
+
+[busy_reset_mixed]
+zh = "正在混合重置…"
+en = "Mixed resetting…"
+
+[done_reset_mixed]
+zh = "已混合重置到 {short}"
+en = "Mixed reset to {short}"
+
+[busy_reset_hard]
+zh = "正在硬重置…"
+en = "Hard resetting…"
+
+[done_reset_hard]
+zh = "已硬重置到 {short}"
+en = "Hard reset to {short}"
+
+[busy_rename_branch]
+zh = "正在重命名分支为「{branch}」…"
+en = "Renaming branch to \"{branch}\"…"
+
+[done_rename_branch]
+zh = "已重命名为「{branch}」"
+en = "Renamed branch to \"{branch}\""
+
+[busy_new_worktree]
+zh = "正在新建工作树…"
+en = "Creating worktree…"
+
+[done_new_worktree]
+zh = "已新建工作树「{path}」"
+en = "Created worktree \"{path}\""
+
+[busy_new_tag]
+zh = "正在新建标签「{tag}」…"
+en = "Creating tag \"{tag}\"…"
+
+[done_new_tag]
+zh = "已新建标签「{tag}」"
+en = "Created tag \"{tag}\""
+
+[busy_clone_repo]
+zh = "正在克隆仓库…"
+en = "Cloning repository…"
+
+[done_clone_repo]
+zh = "已克隆到 {path}"
+en = "Cloned to {path}"
+
+[busy_stash_push]
+zh = "正在储藏更改…"
+en = "Stashing changes…"
+
+[done_stash_push]
+zh = "已储藏更改"
+en = "Stashed changes"
+
+[busy_add_remote]
+zh = "正在添加远程仓库「{name}」…"
+en = "Adding remote \"{name}\"…"
+
+[done_add_remote]
+zh = "已添加远程仓库「{name}」"
+en = "Added remote \"{name}\""
+
+[busy_delete_branch]
+zh = "正在删除分支「{branch}」…"
+en = "Deleting branch \"{branch}\"…"
+
+[done_delete_branch]
+zh = "已删除分支「{branch}」"
+en = "Deleted branch \"{branch}\""
+
+[busy_abort_op]
+zh = "正在中止{op}…"
+en = "Aborting {op}…"
+
+[done_abort_op]
+zh = "已中止{op}"
+en = "Aborted {op}"
+
+[busy_discard]
+zh = "正在回滚更改…"
+en = "Rolling back changes…"
+
+[done_discard_files]
+zh = "已回滚 {count} 个文件"
+en = "Rolled back {count} file(s)"
+
+[busy_delete_untracked]
+zh = "正在删除未跟踪文件…"
+en = "Deleting untracked files…"
+
+[done_delete_untracked_files]
+zh = "已删除 {count} 个未跟踪文件"
+en = "Deleted {count} untracked file(s)"
+
+[file_count]
+zh = "{count} 个文件"
+en = "{count} file(s)"
+
+[busy_drop_stash]
+zh = "正在删除储藏…"
+en = "Dropping stash…"
+
+[done_drop_stash]
+zh = "已删除储藏"
+en = "Dropped stash"
+
+[busy_drop_all_stashes]
+zh = "正在删除所有储藏…"
+en = "Dropping all stashes…"
+
+[done_drop_all_stashes]
+zh = "已删除所有储藏"
+en = "Dropped all stashes"
+
+[busy_undo_commit]
+zh = "正在撤销提交…"
+en = "Undoing commit…"
+
+[log_undo_commit_done]
+zh = "[Git] git reset --soft HEAD~1 · 已撤销上次提交，更改保留在暂存区"
+en = "[Git] git reset --soft HEAD~1 · Undid last commit; changes kept staged"
+
+[done_undo_commit]
+zh = "已撤销上次提交，提交信息已放回输入框"
+en = "Undid last commit; message restored to input"
+
+[log_error_line]
+zh = "[错误] {cmd} · {msg}"
+en = "[Error] {cmd} · {msg}"
+
+[notice_with_detail]
+zh = "{notice}：{detail}"
+en = "{notice}: {detail}"
+
+[disabled_title]
+zh = "Git 模块已关闭"
+en = "Git Module Disabled"
+
+[disabled_desc]
+zh = "可在设置 → 模块中重新启用 Git 支持"
+en = "Re-enable Git support in Settings → Modules"
+
+[open_modules_settings]
+zh = "打开模块设置"
+en = "Open Module Settings"
+
+[no_folder_opened]
+zh = "未打开目录"
+en = "No Folder Opened"
+
+[more_git_actions]
+zh = "更多 Git 操作"
+en = "More Git Actions"
+
+[skip_commit]
+zh = "跳过提交"
+en = "Skip Commit"
+
+[abort_op]
+zh = "中止{op}"
+en = "Abort {op}"
+
+[pull]
+zh = "拉取"
+en = "Pull"
+
+[pull_rebase]
+zh = "拉取并变基"
+en = "Pull (Rebase)"
+
+[push]
+zh = "推送"
+en = "Push"
+
+[fetch]
+zh = "获取"
+en = "Fetch"
+
+[stash_changes_ellipsis]
+zh = "储藏更改…"
+en = "Stash Changes…"
+
+[remotes]
+zh = "远程仓库"
+en = "Remotes"
+
+[add_remote_ellipsis]
+zh = "添加远程仓库…"
+en = "Add Remote…"
+
+[remove_remote_item]
+zh = "移除 {name} ({url})"
+en = "Remove {name} ({url})"
+
+[commit]
+zh = "提交"
+en = "Commit"
+
+[commit_and_push_ellipsis]
+zh = "提交并推送…"
+en = "Commit & Push…"
+
+[commit_and_sync_ellipsis]
+zh = "提交并同步…"
+en = "Commit & Sync…"
+
+[amend_last_commit]
+zh = "修改上次提交"
+en = "Amend Last Commit"
+
+[undo_last_commit_ellipsis]
+zh = "撤销上次提交…"
+en = "Undo Last Commit…"
+
+[changes]
+zh = "更改"
+en = "Changes"
+
+[stage_all]
+zh = "全部暂存"
+en = "Stage All"
+
+[unstage_all]
+zh = "全部取消暂存"
+en = "Unstage All"
+
+[check_all]
+zh = "全部勾选"
+en = "Select All"
+
+[uncheck_all]
+zh = "全部取消勾选"
+en = "Deselect All"
+
+[discard_all_ellipsis]
+zh = "放弃所有更改…"
+en = "Discard All Changes…"
+
+[delete_all_untracked_ellipsis]
+zh = "删除所有未跟踪文件…"
+en = "Delete All Untracked Files…"
+
+[branches_tags_worktrees]
+zh = "分支 / 标签 / 工作树"
+en = "Branches / Tags / Worktrees"
+
+[new_branch_ellipsis]
+zh = "新建分支…"
+en = "New Branch…"
+
+[new_tag_ellipsis]
+zh = "新建标签…"
+en = "New Tag…"
+
+[new_worktree_ellipsis]
+zh = "新建工作树…"
+en = "New Worktree…"
+
+[prune_worktrees]
+zh = "清理失效的工作树"
+en = "Prune Stale Worktrees"
+
+[clone_repo_ellipsis]
+zh = "克隆仓库…"
+en = "Clone Repository…"
+
+[view_and_sort]
+zh = "显示与排序"
+en = "View & Sort"
+
+[mode_changelist]
+zh = "变更列表（勾选式）"
+en = "Changelist (Checkboxes)"
+
+[mode_staging_area]
+zh = "暂存区布局"
+en = "Staging Area"
+
+[show_line_counts]
+zh = "显示文本增删行数 (+N −M)"
+en = "Show Line Counts (+N −M)"
+
+[expand_all]
+zh = "全部展开"
+en = "Expand All"
+
+[collapse_all]
+zh = "全部折叠"
+en = "Collapse All"
+
+[show_git_log]
+zh = "显示 Git 日志"
+en = "Show Git Log"
+
+[show_output]
+zh = "查看输出"
+en = "Show Output"
+
+[init_repo]
+zh = "初始化仓库"
+en = "Initialize Repository"
+
+[refresh_git_status]
+zh = "刷新 Git 状态"
+en = "Refresh Git Status"
+
+[publish_branch]
+zh = "发布分支"
+en = "Publish"
+
+[sync]
+zh = "同步"
+en = "Sync"
+
+[tooltip_publish_branch]
+zh = "发布分支：推送到远程仓库并设置上游"
+en = "Publish branch: push to remote and set upstream"
+
+[tooltip_push_commits]
+zh = "推送 {count} 个提交到上游"
+en = "Push {count} commit(s) to upstream"
+
+[tooltip_pull_commits]
+zh = "从上游拉取 {count} 个提交"
+en = "Pull {count} commit(s) from upstream"
+
+[tooltip_sync_commits]
+zh = "与上游同步：拉取 {behind} 个提交，推送 {ahead} 个提交"
+en = "Sync with upstream: pull {behind}, push {ahead} commit(s)"
+
+[tooltip_fetch_in_sync]
+zh = "获取远程更新（已与 {upstream} 同步）"
+en = "Fetch remote updates (in sync with {upstream})"
+
+[tooltip_fetch]
+zh = "获取远程更新"
+en = "Fetch remote updates"
+
+[abort]
+zh = "中止"
+en = "Abort"
+
+[loading_repo_status]
+zh = "正在读取仓库状态…"
+en = "Loading repository status…"
+
+[error_retry_hint]
+zh = "{err}，请点击刷新按钮重试"
+en = "{err}. Click Refresh to retry"
+
+[not_git_repo_title]
+zh = "当前目录不是 Git 仓库"
+en = "Not a Git Repository"
+
+[not_git_repo_desc]
+zh = "初始化后可以在这里查看更改、提交和同步"
+en = "Initialize a repository to view changes, commit, and sync here"
+
+[ahead_of_upstream]
+zh = "比上游分支领先 {count} 个提交"
+en = "{count} commit(s) ahead of upstream"
+
+[behind_upstream]
+zh = "比上游分支落后 {count} 个提交"
+en = "{count} commit(s) behind upstream"
+
+[diverged_upstream]
+zh = "比上游分支领先 {ahead} 个、落后 {behind} 个提交"
+en = "{ahead} commit(s) ahead and {behind} behind upstream"
+
+[branch_unpublished]
+zh = "此分支尚未发布到远程"
+en = "This branch has not been published to a remote"
+
+[branch_in_sync]
+zh = "已与上游分支同步"
+en = "Up to date with upstream"
+
+[tooltip_rollback_group]
+zh = "回滚「{group}」中的全部更改"
+en = "Rollback all changes in \"{group}\""
+
+[confirm_rollback_group]
+zh = "要回滚「{group}」中的 {count} 个文件吗？"
+en = "Rollback {count} file(s) in \"{group}\"?"
+
+[tooltip_delete_all_untracked]
+zh = "删除所有未跟踪文件"
+en = "Delete All Untracked Files"
+
+[confirm_delete_all_untracked]
+zh = "要删除所有未跟踪文件（{count} 个）吗？"
+en = "Delete all {count} untracked file(s)?"
+
+[tooltip_unstage_all_changes]
+zh = "取消暂存全部更改"
+en = "Unstage All Changes"
+
+[tooltip_stage_all_changes]
+zh = "暂存全部更改"
+en = "Stage All Changes"
+
+[show_diff]
+zh = "显示差异"
+en = "Show Diff"
+
+[open_file]
+zh = "打开文件"
+en = "Open File"
+
+[rollback]
+zh = "回滚"
+en = "Rollback"
+
+[delete_untracked_ellipsis]
+zh = "删除未跟踪文件…"
+en = "Delete Untracked File…"
+
+[confirm_rollback_file]
+zh = "要回滚「{file}」的更改吗？"
+en = "Rollback changes in \"{file}\"?"
+
+[confirm_delete_untracked_file]
+zh = "要删除未跟踪文件「{file}」吗？"
+en = "Delete untracked file \"{file}\"?"
+
+[add_to_gitignore]
+zh = "加入 .gitignore"
+en = "Add to .gitignore"
+
+[add_to_git_exclude]
+zh = "加入 .git/info/exclude"
+en = "Add to .git/info/exclude"
+
+[ignore_this_file]
+zh = "此文件"
+en = "This File"
+
+[ignore_all_ext]
+zh = "全部 {ext} 文件"
+en = "All {ext} Files"
+
+[ignore_parent_dir]
+zh = "所在目录"
+en = "Parent Directory"
+
+[copy_rel_path]
+zh = "复制相对路径"
+en = "Copy Relative Path"
+
+[copied_rel_path]
+zh = "已复制相对路径"
+en = "Copied relative path"
+
+[copy_abs_path]
+zh = "复制路径"
+en = "Copy Path"
+
+[copied_abs_path]
+zh = "已复制绝对路径"
+en = "Copied path"
+
+[copy_file_name]
+zh = "复制文件名"
+en = "Copy File Name"
+
+[copied_file_name]
+zh = "已复制文件名"
+en = "Copied file name"
+
+[tooltip_delete_untracked]
+zh = "删除未跟踪文件"
+en = "Delete Untracked File"
+
+[tooltip_rollback_changes]
+zh = "回滚更改"
+en = "Rollback Changes"
+
+[tooltip_unstage_file]
+zh = "取消暂存"
+en = "Unstage"
+
+[tooltip_stage_file]
+zh = "暂存此文件"
+en = "Stage File"
+
+[worktrees]
+zh = "工作树"
+en = "Worktrees"
+
+[new_worktree]
+zh = "新建工作树"
+en = "New Worktree"
+
+[main_worktree]
+zh = "主工作树"
+en = "Main Worktree"
+
+[current_badge]
+zh = "当前"
+en = "Current"
+
+[dir_missing]
+zh = "目录已不存在"
+en = "Directory missing"
+
+[open_in_this_window]
+zh = "在此窗口中打开"
+en = "Open in This Window"
+
+[remove_worktree]
+zh = "移除工作树"
+en = "Remove Worktree"
+
+[stashes]
+zh = "储藏"
+en = "Stashes"
+
+[drop_all_stashes]
+zh = "删除所有储藏"
+en = "Drop All Stashes"
+
+[loading_stash_files]
+zh = "正在读取储藏文件…"
+en = "Loading stashed files…"
+
+[apply]
+zh = "应用"
+en = "Apply"
+
+[apply_and_drop]
+zh = "应用并删除"
+en = "Apply & Drop"
+
+[delete]
+zh = "删除"
+en = "Delete"
+
+[amend_commit]
+zh = "修改提交"
+en = "Amend"
+
+[commit_n_files]
+zh = "提交 {count} 个文件"
+en = "Commit files ({count})"
+
+[commit_all]
+zh = "提交全部"
+en = "Commit All"
+
+[commit_options]
+zh = "提交选项"
+en = "Commit Options"
+
+[sign_off]
+zh = "签署 (Signed-off-by)"
+en = "Sign off (Signed-off-by)"
+
+[no_verify]
+zh = "本次提交跳过钩子 (--no-verify)"
+en = "Bypass hooks (--no-verify)"
+
+[recent_commit_messages]
+zh = "最近的提交信息"
+en = "Recent Commit Messages"
+
+[undo]
+zh = "撤销"
+en = "Undo"
+
+[undo_commit_ellipsis]
+zh = "撤销提交…"
+en = "Undo Commit…"
+
+[copy_commit_hash]
+zh = "复制提交号"
+en = "Copy Commit Hash"
+
+[copied_commit_hash]
+zh = "已复制提交号 {hash}"
+en = "Copied commit hash {hash}"
+
+[requires_trust]
+zh = "信任此工作区后即可使用 Git。"
+en = "Trust this workspace to use Git."

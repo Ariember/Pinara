@@ -1,0 +1,103 @@
+[image]
+zh = "编辑区背景图"
+en = "Editor backdrop"
+
+[image_description]
+zh = "选择本地 PNG、JPEG、WebP 或 BMP，文件上限 16 MiB，像素上限 1600 万。动画只显示一帧。"
+en = "Choose a local PNG, JPEG, WebP or BMP up to 16 MiB and 16 million pixels. Animation uses a single frame."
+
+[opacity]
+zh = "背景可见度"
+en = "Backdrop visibility"
+
+[opacity_description]
+zh = "0% 隐藏图片，100% 使用图片原有透明度。"
+en = "0% hides the image. 100% preserves its original alpha."
+
+[fit]
+zh = "背景图布局"
+en = "Backdrop layout"
+
+[fit_description]
+zh = "布局仅影响活动编辑区，不改变图片文件。"
+en = "Layout affects only the active editor and leaves the image file unchanged."
+
+[cover]
+zh = "铺满并裁边"
+en = "Cover and crop"
+
+[contain]
+zh = "完整显示"
+en = "Show entire image"
+
+[stretch]
+zh = "随编辑区缩放"
+en = "Stretch to editor"
+
+[tile]
+zh = "按原尺寸重复"
+en = "Repeat at original size"
+
+[choose]
+zh = "从本机选图…"
+en = "Browse local images…"
+
+[clear]
+zh = "移除背景"
+en = "Remove backdrop"
+
+[loading]
+zh = "正在读取并检查图片…"
+en = "Reading and checking the image…"
+
+[applied]
+zh = "已应用所选背景图。"
+en = "The selected backdrop is now applied."
+
+[removed]
+zh = "已移除编辑区背景图。"
+en = "The editor backdrop has been removed."
+
+[load_failed]
+zh = "背景未应用。{reason}"
+en = "Backdrop was not applied. {reason}"
+
+[invalid_path]
+zh = "请使用本机磁盘上的普通文件。网络路径、设备路径、目录和重解析链接不受支持。"
+en = "Use a regular file on a local disk. Network paths, device paths, directories and reparse links are unsupported."
+
+[picker_failed]
+zh = "系统图片选择窗口未能完成操作，请重试。"
+en = "The system file picker could not complete the operation. Try again."
+
+[unsupported]
+zh = "文件内容不是支持的 PNG、JPEG、WebP 或 BMP 图片。"
+en = "The file contents are not a supported PNG, JPEG, WebP or BMP image."
+
+[decode_failed]
+zh = "图片损坏或解码所需资源超出限制。"
+en = "The image is damaged or exceeds the decoding resource limits."
+
+[too_large]
+zh = "图片超过 16 MiB、单边 8192 像素或总计 1600 万像素的限制。"
+en = "The image exceeds 16 MiB, 8192 pixels per side or 16 million pixels in total."
+
+[permission_denied]
+zh = "当前用户没有读取此图片的权限。"
+en = "The current user does not have permission to read this image."
+
+[not_found]
+zh = "图片文件不存在，请重新选择。"
+en = "The image file no longer exists. Choose it again."
+
+[read_failed]
+zh = "无法读取图片，请检查文件是否被占用或磁盘是否可用。"
+en = "The image could not be read. Check file access and disk availability."
+
+[timeout]
+zh = "读取图片超过 8 秒，操作已停止。"
+en = "Image loading exceeded 8 seconds and was stopped."
+
+[cancelled]
+zh = "图片加载已取消。"
+en = "Image loading was cancelled."

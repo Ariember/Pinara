@@ -1,0 +1,953 @@
+# Settings modal, navigation, search, and pages (`apps/pinara/src/panels/settings.rs`)
+
+# Navigation page titles
+[page_general]
+zh = "通用"
+en = "General"
+
+[page_appearance]
+zh = "外观"
+en = "Appearance"
+
+[page_editor]
+zh = "编辑器"
+en = "Editor"
+
+[page_files]
+zh = "文件"
+en = "Files"
+
+[page_format]
+zh = "格式化"
+en = "Formatting"
+
+[page_language_services]
+zh = "语言服务器"
+en = "Language Server"
+
+[page_git]
+zh = "Git"
+en = "Git"
+
+[page_terminal]
+zh = "终端"
+en = "Terminal"
+
+[page_toolchain]
+zh = "工具链"
+en = "Toolchain"
+
+[page_build]
+zh = "构建"
+en = "Build"
+
+[page_modules]
+zh = "模块"
+en = "Modules"
+
+[page_shortcuts]
+zh = "快捷键"
+en = "Shortcuts"
+
+[page_about]
+zh = "关于"
+en = "About"
+
+# Group titles
+[group_language]
+zh = "语言"
+en = "Language"
+
+[group_save_and_exit]
+zh = "保存与退出"
+en = "Save & Exit"
+
+[group_workbench_startup]
+zh = "工作台启动"
+en = "Workbench Startup"
+
+[group_workspace_trust]
+zh = "工作区信任"
+en = "Workspace Trust"
+
+[group_settings_file]
+zh = "设置文件"
+en = "Settings File"
+
+[group_theme]
+zh = "主题"
+en = "Theme"
+
+[group_font]
+zh = "字体"
+en = "Font"
+
+[group_interface]
+zh = "界面"
+en = "Interface"
+
+[group_font_and_indent]
+zh = "字体与缩进"
+en = "Font & Indentation"
+
+[group_display]
+zh = "显示"
+en = "Display"
+
+[group_text]
+zh = "文本"
+en = "Text"
+
+[group_cursor]
+zh = "光标"
+en = "Cursor"
+
+[group_new_file]
+zh = "新建文件"
+en = "New File"
+
+[group_sidebar_and_tree]
+zh = "侧栏与文件树"
+en = "Sidebar & File Tree"
+
+[group_on_save]
+zh = "保存时"
+en = "On Save"
+
+[group_git_env]
+zh = "Git 环境"
+en = "Git Environment"
+
+[group_git_workflow]
+zh = "工作流与展示"
+en = "Workflow & Display"
+
+[group_shell]
+zh = "Shell"
+en = "Shell"
+
+[group_display_and_interaction]
+zh = "显示与交互"
+en = "Display & Interaction"
+
+[group_optional_modules]
+zh = "可选模块"
+en = "Optional Modules"
+
+[group_optional_modules_detail]
+zh = "可选模块（关闭后隐藏对应侧栏、状态栏与设置入口）"
+en = "Optional Modules (disabling hides related sidebar, status bar, and settings entries)"
+
+[group_build_behavior]
+zh = "构建行为"
+en = "Build Behavior"
+
+[group_build_output]
+zh = "构建输出"
+en = "Build Output"
+
+[group_cmake_project]
+zh = "CMake 工程"
+en = "CMake Project"
+
+[group_clangd_lsp]
+zh = "clangd 语言服务器"
+en = "clangd Language Server"
+
+[group_terminal_default]
+zh = "默认终端"
+en = "Default Terminal"
+
+[group_terminal_custom_cmd]
+zh = "自定义启动命令"
+en = "Custom Launch Command"
+
+# Setting labels
+[item_language_label]
+zh = "界面语言"
+en = "Interface language"
+
+[item_language_desc]
+zh = "切换 Pinara 界面显示语言（支持跟随系统、简体中文与 English）"
+en = "Choose a display language or use your system preference."
+
+[language_system]
+zh = "跟随系统"
+en = "Follow system"
+
+[language_chinese]
+zh = "简体中文"
+en = "简体中文"
+
+[language_english]
+zh = "English"
+en = "English"
+
+[item_auto_save_label]
+zh = "自动保存"
+en = "Auto save"
+
+[item_auto_save_desc]
+zh = "切换标签页时自动保存已修改的文件"
+en = "Automatically save modified files when switching tabs"
+
+[item_confirm_close_dirty_label]
+zh = "关闭前确认未保存修改"
+en = "Confirm closing unsaved changes"
+
+[item_confirm_close_dirty_desc]
+zh = "关闭含未保存修改的标签页或窗口前提示确认"
+en = "Prompt for confirmation before closing tabs or windows with unsaved changes"
+
+[item_trim_trailing_ws_label]
+zh = "保存时删除行尾空白"
+en = "Trim trailing whitespace on save"
+
+[item_trim_trailing_ws_desc]
+zh = "保存文件时自动移除每行末尾多余的空格与制表符"
+en = "Automatically remove trailing spaces and tabs from every line when saving"
+
+[item_insert_final_newline_label]
+zh = "保存时末尾补换行"
+en = "Insert final newline on save"
+
+[item_insert_final_newline_desc]
+zh = "保存非空文件时确保末尾带有换行符"
+en = "Ensure non-empty files end with a trailing newline when saved"
+
+[item_show_sidebar_startup_label]
+zh = "启动时显示左侧栏"
+en = "Show left sidebar on startup"
+
+[item_show_sidebar_startup_desc]
+zh = "启动工作台时默认展开左侧工程文件树"
+en = "Expand the left project file tree by default when starting the workbench"
+
+[item_show_bottom_startup_label]
+zh = "启动时显示终端"
+en = "Show terminal on startup"
+
+[item_show_bottom_startup_desc]
+zh = "启动工作台时默认打开底部终端"
+en = "Open the bottom terminal panel by default when starting the workbench"
+
+[item_auto_trust_label]
+zh = "自动信任新文件夹"
+en = "Automatically trust new folders"
+
+[item_auto_trust_desc]
+zh = "开启后，初次打开新文件夹将自动信任而不弹出确认窗口（已设为受限模式的文件夹保持受限）"
+en = "Automatically trust newly opened folders without prompting (folders already marked restricted remain restricted)"
+
+[item_workspace_trust_decisions_label]
+zh = "已记住的工作区信任记录"
+en = "Remembered workspace trust decisions"
+
+[item_workspace_trust_decisions_desc]
+zh = "已按文件夹路径记住的信任/受限选择；清除后再次打开将重新询问"
+en = "Saved trusted/restricted choices per folder path; clearing will prompt again on next open"
+
+[item_reset_all_label]
+zh = "恢复全部默认设置"
+en = "Reset all settings to defaults"
+
+[item_reset_all_desc]
+zh = "将工作台偏好恢复为默认值，不影响本机工具链路径配置"
+en = "Restore workbench preferences to defaults without affecting local toolchain paths"
+
+[item_theme_mode_label]
+zh = "模式"
+en = "Mode"
+
+[item_theme_cards_label]
+zh = "配色主题"
+en = "Color theme"
+
+[item_ui_font_family_label]
+zh = "字体"
+en = "Font"
+
+[item_ui_font_family_desc]
+zh = "界面菜单、面板与侧栏的全局字体"
+en = "Global font family for menus, panels, and sidebars"
+
+[ui_font_family_system_default]
+zh = "系统默认"
+en = "System default"
+
+[ui_font_family_search_placeholder]
+zh = "搜索字体..."
+en = "Search fonts..."
+
+[ui_font_family_no_matches]
+zh = "未找到匹配字体"
+en = "No matching fonts"
+
+[item_ui_font_size_label]
+zh = "字号"
+en = "Font size"
+
+[item_ui_font_size_desc]
+zh = "界面菜单、面板与侧栏的基础文字字号（px）"
+en = "Base text size (px) for menus, panels, and sidebars"
+
+[item_ui_font_weight_label]
+zh = "字重"
+en = "Font weight"
+
+[item_ui_font_weight_desc]
+zh = "界面文本的基础字重（100–900）"
+en = "Base font weight (100–900) for interface text"
+
+[item_show_status_bar_label]
+zh = "状态栏"
+en = "Status bar"
+
+[item_show_status_bar_desc]
+zh = "隐藏后仍可按 Ctrl+, 打开设置重新开启"
+en = "Even when hidden, you can press Ctrl+, to open Settings and re-enable it"
+
+[item_editor_font_size_label]
+zh = "字号"
+en = "Font size"
+
+[item_editor_font_size_desc]
+zh = "代码编辑区等宽字体的字号（px）"
+en = "Monospace font size (px) for the code editor"
+
+[item_tab_width_label]
+zh = "制表符长度"
+en = "Tab width"
+
+[item_tab_width_desc]
+zh = "一个制表符对应的空格列数"
+en = "Number of space columns per tab character"
+
+[item_insert_spaces_label]
+zh = "使用空格代替制表符"
+en = "Insert spaces instead of tabs"
+
+[item_insert_spaces_desc]
+zh = "按下 Tab 键时插入空格而非硬制表符"
+en = "Insert spaces rather than a hard tab character when pressing Tab"
+
+[item_line_numbers_label]
+zh = "行号"
+en = "Line numbers"
+
+[item_line_numbers_desc]
+zh = "在编辑区左侧显示行号栏"
+en = "Show the line number gutter on the left side of the editor"
+
+[item_indent_guides_label]
+zh = "缩进引导线"
+en = "Indent guides"
+
+[item_indent_guides_desc]
+zh = "在缩进层级位置绘制竖向参考线"
+en = "Draw vertical guide lines at indentation levels"
+
+[item_code_folding_label]
+zh = "代码折叠"
+en = "Code folding"
+
+[item_code_folding_desc]
+zh = "在行号栏显示代码块折叠按钮"
+en = "Show code block folding controls in the gutter"
+
+[item_scroll_beyond_label]
+zh = "超出末行滚动"
+en = "Scroll beyond last line"
+
+[item_scroll_beyond_desc]
+zh = "允许编辑区滚动超过文档最后一行"
+en = "Allow scrolling past the last line of the document"
+
+[item_word_wrap_label]
+zh = "自动换行"
+en = "Word wrap"
+
+[item_word_wrap_desc]
+zh = "超长行按编辑区宽度自动折行显示"
+en = "Wrap long lines automatically to fit the editor width"
+
+[item_render_whitespace_label]
+zh = "显示空白字符"
+en = "Render whitespace"
+
+[item_render_whitespace_desc]
+zh = "在编辑区中以淡色符号显示空格与制表符"
+en = "Display subtle markers for spaces and tabs in the editor"
+
+[item_cursor_blinking_label]
+zh = "光标闪烁"
+en = "Cursor blinking"
+
+[item_cursor_blinking_desc]
+zh = "编辑区输入光标定时闪烁，关闭后保持常亮"
+en = "Blink the editor text cursor periodically; stays steady when disabled"
+
+[item_default_new_file_lang_label]
+zh = "默认语法语言"
+en = "Default syntax language"
+
+[item_default_new_file_lang_desc]
+zh = "新建或未识别后缀的文件默认使用的语法高亮"
+en = "Default syntax highlighting for new files or unrecognized file extensions"
+
+[item_compact_folders_label]
+zh = "紧凑目录"
+en = "Compact folders"
+
+[item_compact_folders_desc]
+zh = "文件树把连续的单子目录合并显示为一行"
+en = "Collapse nested single-child directories into a single row in the file tree"
+
+[item_show_hidden_label]
+zh = "显示隐藏与忽略文件"
+en = "Show hidden and ignored files"
+
+[item_show_hidden_desc]
+zh = "在文件树中显示 .git、build 等默认隐藏与忽略的条目"
+en = "Display hidden and ignored entries such as .git and build in the file tree"
+
+[item_auto_reveal_label]
+zh = "自动定位当前文件"
+en = "Auto-reveal active file"
+
+[item_auto_reveal_desc]
+zh = "切换或打开标签页时在侧栏文件树中自动选中对应文件"
+en = "Automatically select the active file in the sidebar tree when opening or switching tabs"
+
+[item_show_outline_label]
+zh = "在文件树底部显示大纲"
+en = "Show outline below file tree"
+
+[item_show_outline_desc]
+zh = "在侧栏文件树下方提供可折叠的文档符号大纲"
+en = "Show a collapsible document symbol outline below the sidebar file tree"
+
+[item_show_tree_counts_label]
+zh = "文件树显示条目计数"
+en = "Show item counts in file tree"
+
+[item_show_tree_counts_desc]
+zh = "在侧栏标题处显示当前工作区已加载的目录与文件数量"
+en = "Display loaded folder and file counts for the active workspace in the sidebar header"
+
+[item_tree_sort_order_label]
+zh = "文件树排序方式"
+en = "File tree sort order"
+
+[item_tree_sort_order_desc]
+zh = "控制侧栏目录与文件的默认排列顺序"
+en = "Control the default sort order for directories and files in the sidebar"
+
+[item_format_on_save_label]
+zh = "保存时自动格式化"
+en = "Format on save"
+
+[item_format_on_save_desc]
+zh = "按下 Ctrl+S 保存前自动调用对应语言的外部格式化工具（最长等待 3 秒）"
+en = "Run the external formatter for the current language before saving with Ctrl+S (up to 3 s timeout)"
+
+[item_git_exe_label]
+zh = "本机 Git 可执行文件"
+en = "Local Git executable"
+
+[item_git_exe_desc]
+zh = "自动从 PATH 或本机 Git 安装目录发现的 git.exe"
+en = "git.exe automatically discovered from PATH or local Git installation directories"
+
+[item_git_tree_status_label]
+zh = "文件树显示 Git 状态标记"
+en = "Show Git status in file tree"
+
+[item_git_tree_status_desc]
+zh = "在侧栏文件树中以 M/U/A/D 徽标与目录圆点标识未提交更改"
+en = "Mark uncommitted changes in the sidebar file tree with M/U/A/D badges and folder indicators"
+
+[item_git_staging_area_label]
+zh = "使用暂存区布局"
+en = "Use staging area layout"
+
+[item_git_staging_area_desc]
+zh = "开启后按「暂存的更改 / 更改」分组操作暂存区。关闭后通过勾选变更列表选择提交内容。"
+en = "Group changes into Staged Changes and Changes. When off, select changes to commit using checkboxes."
+
+[item_git_line_counts_label]
+zh = "显示文件增删行数 (+N −M)"
+en = "Show added/deleted line counts (+N −M)"
+
+[item_git_line_counts_desc]
+zh = "在提交视图文件行与分组标题行尾显示新增和删除的文本行数统计"
+en = "Show added and removed line statistics on file rows and group headers in the commit view"
+
+[item_git_log_in_editor_label]
+zh = "在编辑区打开 Git 日志"
+en = "Open Git log in editor area"
+
+[item_git_log_in_editor_desc]
+zh = "开启后在主编辑区展示 Git 日志，关闭后与输出、诊断停靠在同一区域"
+en = "Display Git log in the main editor area; when off, dock it alongside Output and Diagnostics"
+
+[item_git_confirm_commit_all_label]
+zh = "无暂存文件时自动全部暂存并提交"
+en = "Auto-stage all when committing with nothing staged"
+
+[item_git_confirm_commit_all_desc]
+zh = "当暂存区为空时，点击提交按钮是否直接暂存全部更改并提交"
+en = "When the staging area is empty, clicking Commit automatically stages all changes and commits"
+
+[item_terminal_default_shell_label]
+zh = "默认终端"
+en = "Default terminal"
+
+[item_terminal_default_shell_desc]
+zh = "从本机已安装的终端中选择默认 Shell；默认使用 PowerShell，新标签页将以此启动"
+en = "Select the default shell from installed terminals; PowerShell is used by default for new tabs"
+
+[item_terminal_font_size_label]
+zh = "终端字号"
+en = "Terminal font size"
+
+[item_terminal_font_size_desc]
+zh = "内置终端等宽字体的字号（px），独立于代码编辑区"
+en = "Monospace font size (px) for the integrated terminal, independent of the code editor"
+
+[item_terminal_line_height_label]
+zh = "终端行高"
+en = "Terminal line height"
+
+[item_terminal_line_height_desc]
+zh = "内置终端文本行高占字号的百分比（120%–180%），调大后输出更舒展易读"
+en = "Line height percentage relative to terminal font size (120%–180%) for comfortable reading"
+
+[item_terminal_cursor_style_label]
+zh = "终端光标样式"
+en = "Terminal cursor style"
+
+[item_terminal_cursor_style_desc]
+zh = "终端未由程序指定光标形态（DECSCUSR）时使用的默认光标形状"
+en = "Default cursor shape when no explicit shape (DECSCUSR) is requested by the running program"
+
+[terminal_cursor_style_bar]
+zh = "竖线 (Bar)"
+en = "Bar"
+
+[terminal_cursor_style_block]
+zh = "方块 (Block)"
+en = "Block"
+
+[terminal_cursor_style_underline]
+zh = "下划线 (Underline)"
+en = "Underline"
+
+[item_terminal_copy_on_select_label]
+zh = "选中时自动复制"
+en = "Copy on select"
+
+[item_terminal_copy_on_select_desc]
+zh = "在终端中鼠标拖选文字松开后自动复制到剪贴板"
+en = "Automatically copy selected terminal text to the clipboard on mouse release"
+
+[item_terminal_right_click_menu_label]
+zh = "右键显示上下文菜单"
+en = "Show context menu on right-click"
+
+[item_terminal_right_click_menu_desc]
+zh = "在终端区域点击鼠标右键时弹出操作菜单；关闭后右键将直接复制当前选区或粘贴剪贴板"
+en = "Open the context menu on right click in the terminal; when off, right-clicking copies the active selection or pastes directly"
+
+[item_module_git_label]
+zh = "Git 源代码管理模块"
+en = "Git source control module"
+
+[item_module_git_desc]
+zh = "开启后在侧栏、状态栏与设置中显示 Git 分支、变更与提交功能"
+en = "Show Git branches, changes, and commit features in the sidebar, status bar, and Settings"
+
+[item_module_terminal_label]
+zh = "内置终端模块"
+en = "Integrated terminal module"
+
+[item_module_terminal_desc]
+zh = "开启后在底部提供多标签内置终端（支持 PowerShell、cmd、Git Bash、WSL 等）"
+en = "Provide a multi-tab integrated terminal at the bottom (PowerShell, cmd, Git Bash, WSL, etc.)"
+
+[item_module_lsp_label]
+zh = "语言服务器 (LSP) 模块"
+en = "Language Server (LSP) module"
+
+[item_module_lsp_desc]
+zh = "开启后启用 clangd 补全、悬停、跳转定义与语言服务状态"
+en = "Enable clangd completions, hover documentation, go-to-definition, and language server status"
+
+[item_module_embedded_label]
+zh = "嵌入式 CMake / 构建 / 工具链模块"
+en = "Embedded CMake / Build / Toolchain module"
+
+[item_module_embedded_desc]
+zh = "开启后在侧栏、状态栏与设置中显示 CMake 工程、固件构建与工具链管理"
+en = "Show CMake projects, firmware builds, and toolchain management in the sidebar, status bar, and Settings"
+
+[item_unsaved_policy_label]
+zh = "构建前未保存文件"
+en = "Unsaved files before build"
+
+[item_unsaved_policy_desc]
+zh = "触发 CMake 构建前对工程内已修改文档的处理方式"
+en = "How modified workspace documents are handled before starting a CMake build"
+
+[item_build_parallel_jobs_label]
+zh = "并行任务数"
+en = "Parallel jobs"
+
+[item_build_parallel_jobs_desc]
+zh = "CMake / Ninja 并行编译作业数，设为自动按 CPU 核心分配"
+en = "Number of parallel CMake / Ninja compile jobs; Auto matches available CPU cores"
+
+[item_build_auto_scroll_label]
+zh = "自动滚动输出"
+en = "Auto-scroll build output"
+
+[item_build_auto_scroll_desc]
+zh = "有新输出时自动滚动到底部"
+en = "Automatically scroll to the bottom as new build output arrives"
+
+[item_build_errors_only_label]
+zh = "仅显示告警和错误"
+en = "Show warnings and errors only"
+
+[item_build_errors_only_desc]
+zh = "在输出视图中筛选告警和错误"
+en = "Filter the build output view to display only warnings and errors"
+
+[item_open_cmake_project_label]
+zh = "CMake 预设与目标"
+en = "CMake presets & targets"
+
+[item_open_cmake_project_desc]
+zh = "查看并切换当前工程的 CMake 预设、目标与编译数据库"
+en = "Inspect and switch CMake presets, targets, and compile_commands.json for the current project"
+
+[item_lsp_auto_start_label]
+zh = "自动启动语言服务器"
+en = "Auto-start language server"
+
+[item_lsp_auto_start_desc]
+zh = "打开已信任的 CMake 工程并就绪编译数据库时自动启动 clangd"
+en = "Automatically start clangd when a trusted CMake project has a ready compile database"
+
+[item_lsp_status_summary_label]
+zh = "当前服务状态"
+en = "Current service status"
+
+[item_lsp_actions_label]
+zh = "服务操作"
+en = "Service actions"
+
+# Modal chrome & inputs
+[search_settings_placeholder]
+zh = "搜索设置"
+en = "Search settings"
+
+[terminal_custom_shell_placeholder]
+zh = "输入自定义命令，例如 pwsh.exe 或 \"C:\\...\\bash.exe\" -l"
+en = "Enter a custom command, e.g. pwsh.exe or \"C:\\...\\bash.exe\" -l"
+
+[breadcrumb_settings]
+zh = "设置"
+en = "Settings"
+
+[breadcrumb_search_results]
+zh = "搜索结果"
+en = "Search Results"
+
+[close_modal_tooltip]
+zh = "关闭设置 (Esc)"
+en = "Close Settings (Esc)"
+
+[config_io_error]
+zh = "设置文件读写异常: {err}"
+en = "Settings file I/O error: {err}"
+
+[reset_inline]
+zh = "恢复默认"
+en = "Reset"
+
+[reset_all_btn]
+zh = "恢复默认"
+en = "Reset defaults"
+
+# Trust decisions
+[trust_no_records]
+zh = "暂无记录"
+en = "No records"
+
+[trust_records_summary]
+zh = "{total} 个（信任 {trusted} / 受限 {restricted}）"
+en = "{total} ({trusted} trusted / {restricted} restricted)"
+
+[trust_clear_btn]
+zh = "清除记录"
+en = "Clear"
+
+# Build controls
+[unsaved_policy_save_short]
+zh = "自动保存"
+en = "Auto-save"
+
+[unsaved_policy_skip_short]
+zh = "不自动保存"
+en = "Skip save"
+
+[unsaved_policy_save_menu]
+zh = "自动保存工程内已修改文件"
+en = "Auto-save modified workspace files"
+
+[unsaved_policy_skip_menu]
+zh = "构建前不自动保存（按磁盘版本构建）"
+en = "Do not auto-save before build (build files on disk)"
+
+[parallel_jobs_auto]
+zh = "自动"
+en = "Auto"
+
+[open_in_sidebar_btn]
+zh = "在侧边栏打开"
+en = "Open in sidebar"
+
+# LSP controls
+[lsp_bound_detail]
+zh = "目标 {target} · 编译数据库 {count} 条"
+en = "Target {target} · {count} compile database entries"
+
+[lsp_highlight_only]
+zh = "当前仅提供语法高亮"
+en = "Syntax highlighting only"
+
+[lsp_clangd_ready]
+zh = "clangd 已就绪"
+en = "clangd ready"
+
+[lsp_clangd_missing]
+zh = "未检测到 clangd"
+en = "clangd missing"
+
+[lsp_view_status_btn]
+zh = "查看状态"
+en = "Status"
+
+[lsp_restart_btn]
+zh = "重启服务"
+en = "Restart"
+
+[lsp_configure_paths_btn]
+zh = "配置路径…"
+en = "Paths…"
+
+[lsp_controls_label]
+zh = "语言服务控制"
+en = "Language server controls"
+
+# Git controls
+[git_not_detected_detail]
+zh = "未检测到 git.exe（请安装 Git 并加入 PATH）"
+en = "git.exe not detected (install Git and add it to PATH)"
+
+[git_available_tag]
+zh = "可用"
+en = "Available"
+
+[git_not_detected_tag]
+zh = "未检测到"
+en = "Not detected"
+
+[git_refresh_btn]
+zh = "刷新状态"
+en = "Refresh"
+
+# Terminal controls
+[terminal_auto_default_label]
+zh = "自动（默认：{name}）"
+en = "Auto (default: {name})"
+
+[terminal_auto_powershell_menu]
+zh = "自动（优先 PowerShell）"
+en = "Auto (prefer PowerShell)"
+
+[terminal_refresh_tooltip]
+zh = "重新检测本机已安装的终端"
+en = "Re-detect installed local terminals"
+
+[terminal_scanning_shells]
+zh = "正在后台扫描本机已安装的终端（PowerShell / cmd / Git Bash / MSYS2 / WSL）…"
+en = "Scanning installed local terminals (PowerShell / cmd / Git Bash / MSYS2 / WSL)…"
+
+[terminal_no_shells_found]
+zh = "未检测到可用终端，可点击刷新按钮重新扫描或输入自定义启动命令"
+en = "No available terminals detected; click Refresh to rescan or enter a custom launch command"
+
+[terminal_set_default_btn]
+zh = "设为默认"
+en = "Set default"
+
+# Format page
+[format_probing_bg]
+zh = "正在后台检测本机格式化工具…"
+en = "Detecting local formatters in background…"
+
+[format_disabled_for_lang]
+zh = "已对该语言禁用格式化"
+en = "Formatting disabled for this language"
+
+[format_missing_in_path]
+zh = "{name}（未在 PATH 中找到 `{program}`）"
+en = "{name} (`{program}` not found in PATH)"
+
+[format_no_builtin_preset]
+zh = "无内置预设"
+en = "No built-in preset"
+
+[format_not_checked]
+zh = "尚未检测"
+en = "Not checked"
+
+[format_tag_checking]
+zh = "检测中"
+en = "Checking"
+
+[format_tag_disabled]
+zh = "已禁用"
+en = "Disabled"
+
+[format_tag_not_installed]
+zh = "未安装"
+en = "Missing"
+
+[format_enable_btn]
+zh = "启用"
+en = "Enable"
+
+[format_disable_btn]
+zh = "停用"
+en = "Disable"
+
+[format_summary_probing]
+zh = "正在检测本机格式化工具…"
+en = "Detecting local formatters…"
+
+[format_summary_with_missing]
+zh = "各语言格式化工具（Shift+Alt+F）· {ready}/{total} 就绪 · {missing} 未安装"
+en = "Language formatters (Shift+Alt+F) · {ready}/{total} ready · {missing} missing"
+
+[format_summary_all_ready]
+zh = "各语言格式化工具（Shift+Alt+F）· {ready}/{total} 就绪"
+en = "Language formatters (Shift+Alt+F) · {ready}/{total} ready"
+
+[format_reprobe_checking]
+zh = "检测中…"
+en = "Checking…"
+
+[format_reprobe_btn]
+zh = "重新检测"
+en = "Re-detect"
+
+[format_reprobe_tooltip]
+zh = "重新扫描 PATH、uv、pip、WinGet 与常见安装目录"
+en = "Rescan PATH, uv, pip, WinGet, and common installation directories"
+
+# About page
+[about_version_line]
+zh = "版本 {version} ({arch})"
+en = "Version {version} ({arch})"
+
+[about_copied_version]
+zh = "已复制版本信息到剪贴板"
+en = "Copied version info to clipboard"
+
+[about_config_dir_label]
+zh = "用户配置目录"
+en = "Config directory"
+
+[about_copy_config_dir_tooltip]
+zh = "复制配置目录路径"
+en = "Copy config directory path"
+
+[about_copied_config_dir]
+zh = "已复制配置目录路径"
+en = "Copied config directory path"
+
+[about_footer]
+zh = "Pinara · 嵌入式固件开发工作台 · 开源许可：{license}"
+en = "Pinara · Embedded Firmware Development Workbench · License: {license}"
+
+[about_group_tech_baseline]
+zh = "技术基线"
+en = "Technical Baseline"
+
+[about_ui_framework_label]
+zh = "界面框架"
+en = "UI Framework"
+
+[about_target_platform_label]
+zh = "目标平台"
+en = "Target Platform"
+
+[about_target_platform_value]
+zh = "STM32 / Cortex-M CMake 工程"
+en = "STM32 / Cortex-M CMake Projects"
+
+[about_hardware_status_label]
+zh = "硬件链路状态"
+en = "Hardware Status"
+
+[about_hardware_status_value]
+zh = "已验证 STM32F103 中容量 + ST-LINK/V2 烧录与校验"
+en = "Verified on STM32F103 Medium-Density + ST-LINK/V2 flash & verify"
+
+[about_group_local_files]
+zh = "本地文件"
+en = "Local Files"
+
+# Search results
+[search_toolchain_keywords]
+zh = "工具链 toolchain cmake ninja gcc gdb openocd clangd 路径 探测 arm"
+en = "toolchain cmake ninja gcc gdb openocd clangd path probe detect compiler debugger arm"
+
+[search_jump_toolchain_label]
+zh = "工具链检测与本机路径配置"
+en = "Toolchain detection & local path settings"
+
+[search_jump_toolchain_desc]
+zh = "CMake、Ninja、Arm GNU GCC/GDB、OpenOCD 与 clangd 路径探测与验证"
+en = "Detect and verify paths for CMake, Ninja, Arm GNU GCC/GDB, OpenOCD, and clangd"
+
+[search_jump_toolchain_btn]
+zh = "前往工具链"
+en = "Open Toolchain"
+
+[search_jump_shortcuts_label]
+zh = "命令的快捷键"
+en = "Command shortcuts"
+
+[search_jump_shortcuts_desc]
+zh = "名称或按键与搜索内容相符的快捷键"
+en = "Shortcuts matching your search by command name or keybinding"
+
+[search_jump_shortcuts_btn]
+zh = "查看 {count} 个"
+en = "View {count}"
+
+[search_no_results]
+zh = "未找到匹配的设置"
+en = "No matching settings found"
+
+[write_blocked_loading]
+zh = "设置仍在读取，本次更改未应用或保存。请在读取完成后重试。"
+en = "Settings are still loading. This change was not applied or saved. Try again after loading finishes."
+
+[write_blocked_load_failed]
+zh = "设置读取失败，本次更改未应用或保存。原配置文件保持不变。"
+en = "Settings could not be loaded. This change was not applied or saved. The original configuration file is unchanged."

@@ -1,0 +1,443 @@
+[none]
+zh = "无"
+en = "None"
+
+[unknown]
+zh = "未知"
+en = "unknown"
+
+[default_exec_target]
+zh = "默认可执行目标"
+en = "Default executable target"
+
+[default_short]
+zh = "默认"
+en = "default"
+
+[doc_id_fallback]
+zh = "文档 #{id}"
+en = "Doc #{id}"
+
+[log_error]
+zh = "[错误] {msg}"
+en = "[Error] {msg}"
+
+[log_mutex]
+zh = "[互斥] {msg}"
+en = "[Busy] {msg}"
+
+[log_trust_gate]
+zh = "[安全门控] {msg}"
+en = "[Trust Gate] {msg}"
+
+[log_cmake_warning]
+zh = "[CMake 告警] {msg}"
+en = "[CMake Warning] {msg}"
+
+[log_build]
+zh = "[构建] {msg}"
+en = "[Build] {msg}"
+
+[log_build_failed]
+zh = "[构建失败] {msg}"
+en = "[Build Failed] {msg}"
+
+[log_build_timeout]
+zh = "[构建超时] {msg}"
+en = "[Build Timeout] {msg}"
+
+[log_cancel]
+zh = "[取消] {reason}"
+en = "[Cancelled] {reason}"
+
+[cmake_project_config_read_error]
+zh = "[CMake] .pinara/project.toml 读取异常（未覆盖原文件）: {err}"
+en = "[CMake] Failed to read .pinara/project.toml (original file untouched): {err}"
+
+[cmake_readonly_scan_found]
+zh = "[CMake] 只读扫描发现 {count} 个 configurePreset，当前选择: {selected}（未自动执行 CMake）"
+en = "[CMake] Read-only scan found {count} configurePreset(s), selected: {selected} (CMake not auto-executed)"
+
+[cmake_readonly_scan_failed]
+zh = "[CMake] 只读扫描失败: {err}"
+en = "[CMake] Read-only scan failed: {err}"
+
+[build_cancelled_preset_switch]
+zh = "因切换 Preset 为 \"{preset}\" 已取消当前构建任务"
+en = "Cancelled active build because preset switched to \"{preset}\""
+
+[cmake_preset_switched_checking_reply]
+zh = "已切换 Preset 为 \"{preset}\"；正在检查该构建目录是否已有匹配的 File API 回复"
+en = "Switched preset to \"{preset}\"; checking build directory for an existing matching File API reply"
+
+[cmake_preset_reply_loaded]
+zh = "已加载 Preset \"{preset}\" 的既有 File API 回复（{index_file}）"
+en = "Loaded existing File API reply for preset \"{preset}\" ({index_file})"
+
+[cmake_preset_no_reply]
+zh = "Preset \"{preset}\" 尚无 File API 回复，请在侧边栏 CMake 区点击“配置”生成"
+en = "Preset \"{preset}\" has no File API reply yet; click \"Configure\" in the CMake sidebar to generate one"
+
+[build_cancelled_target_switch]
+zh = "因切换构建目标为 \"{target}\" 已取消当前构建任务"
+en = "Cancelled active build because target switched to \"{target}\""
+
+[cmake_target_selected]
+zh = "已选择当前可执行目标: \"{target}\"（可点击保存写入 .pinara/project.toml）"
+en = "Selected executable target: \"{target}\" (click Save to write to .pinara/project.toml)"
+
+[cmake_presets_preview_ready]
+zh = "已生成 \"{preset}\" 的 CMakePresets.json 预览（尚未写入磁盘，请审阅后确认）"
+en = "Generated CMakePresets.json preview for \"{preset}\" (not yet written to disk; review and confirm)"
+
+[cmake_presets_written]
+zh = "已原子写入 {path}（新增 preset: {presets}）"
+en = "Atomically wrote {path} (added preset(s): {presets})"
+
+[cmake_presets_changed_refreshed]
+zh = "CMakePresets.json 已发生变化，已更新预览，请重新审阅并确认写入"
+en = "CMakePresets.json changed on disk; preview refreshed — please review again before confirming"
+
+[cmake_presets_changed_refresh_failed]
+zh = "CMakePresets.json 已发生变化，重新生成预览失败: {err}"
+en = "CMakePresets.json changed on disk; failed to regenerate preview: {err}"
+
+[cmake_presets_changed_regenerate]
+zh = "CMakePresets.json 已发生变化，请重新生成预览"
+en = "CMakePresets.json changed on disk; please regenerate the preview"
+
+[cmake_presets_write_failed]
+zh = "写入 CMakePresets.json 失败: {err}"
+en = "Failed to write CMakePresets.json: {err}"
+
+[cmake_open_project_first]
+zh = "请先打开一个包含 CMakeLists.txt 的工程目录"
+en = "Open a project folder containing CMakeLists.txt first"
+
+[cmake_executable_missing]
+zh = "未检测到可用的 CMake 可执行文件，请先在「工具链设置 (Ctrl+,)」中配置或检测 CMake"
+en = "No usable CMake executable found. Configure or detect CMake in Toolchain Settings (Ctrl+,)."
+
+[reselect_target]
+zh = "当前构建目标已不可用，请在工程面板重新选择目标"
+en = "The current build target is unavailable. Select a target in the project panel."
+
+[cmake_preset_missing]
+zh = "尚未选择有效的 CMake configurePreset，请先选择一个 preset 或生成最小 CMakePresets.json"
+en = "No valid CMake configurePreset selected. Choose a preset or generate a minimal CMakePresets.json first."
+
+[cmake_configure_notice]
+zh = "已信任工程，正在执行 `cmake --preset {preset}` 并读取 client-pinara File API..."
+en = "Project trusted. Running `cmake --preset {preset}` and reading client-pinara File API..."
+
+[cmake_configure_status]
+zh = "正在配置 CMake preset \"{preset}\"..."
+en = "Configuring CMake preset \"{preset}\"..."
+
+[esp_env_missing]
+zh = "请在设置的工具链页选择可用的 ESP-IDF，或从已激活的 ESP-IDF 终端启动 Pinara。"
+en = "Select an available ESP-IDF in Toolchain settings or start Pinara from an activated ESP-IDF terminal."
+
+[cmake_configure_log_start]
+zh = "[CMake #{task_id}] 配置 {preset}，工作目录 {source_dir}"
+en = "[CMake #{task_id}] Configuring {preset} in {source_dir}"
+
+[process_exit_code]
+zh = "退出码 {code}"
+en = "exit code {code}"
+
+[process_timed_out]
+zh = "执行超时"
+en = "timed out"
+
+[process_cancelled]
+zh = "用户已取消"
+en = "cancelled by user"
+
+[process_spawn_failed]
+zh = "启动失败: {err}"
+en = "spawn failed: {err}"
+
+[process_terminated]
+zh = "进程被终止"
+en = "process terminated"
+
+[cmake_configure_failed]
+zh = "CMake preset \"{preset}\" 配置失败（{status}）"
+en = "CMake preset \"{preset}\" configure failed ({status})"
+
+[cmake_configure_failed_detail]
+zh = "CMake preset \"{preset}\" 配置失败（{status}）: {detail}"
+en = "CMake preset \"{preset}\" configure failed ({status}): {detail}"
+
+[cmake_configure_done]
+zh = "CMake 配置与 File API 解析完成：preset=\"{preset}\"，可执行目标 {exec_count} 个，当前目标={target}"
+en = "CMake configure & File API complete: preset=\"{preset}\", {exec_count} executable target(s), active target={target}"
+
+[cmake_configure_done_log]
+zh = "[CMake] {notice}（回复索引: {index_file}，compile_commands.json: {entry_count} 条）"
+en = "[CMake] {notice} (reply index: {index_file}, compile_commands.json: {entry_count} entries)"
+
+[cmake_file_api_parse_failed]
+zh = "CMake 配置成功但未能解析 File API 回复"
+en = "CMake configure succeeded, but failed to parse the File API reply"
+
+[cmake_configure_cancelled]
+zh = "已取消 CMake 配置任务并回收 Windows 进程树"
+en = "Cancelled CMake configure and cleaned up the Windows process tree"
+
+[project_config_saved]
+zh = "已原子保存工程工作流配置 {path}（仅保存 preset/target 引用）"
+en = "Atomically saved project workflow config {path} (preset/target references only)"
+
+[project_config_save_failed]
+zh = "保存 .pinara/project.toml 失败: {err}"
+en = "Failed to save .pinara/project.toml: {err}"
+
+[build_parallel_jobs_updated]
+zh = "已调整编译并行度为 {jobs} 线程（-j {jobs}）"
+en = "Set build parallelism to {jobs} job(s) (-j {jobs})"
+
+[build_unsaved_policy_updated]
+zh = "构建前保存策略已切换为：{policy}"
+en = "Pre-build save policy set to: {policy}"
+
+[nav_jumped_to_definition]
+zh = "已跳转到定义: {path}（行 {line}:列 {col}）"
+en = "Jumped to definition: {path} (Ln {line}, Col {col})"
+
+[nav_located_diagnostic]
+zh = "已定位诊断: {path}（行 {line}:列 {col}）"
+en = "Navigated to diagnostic: {path} (Ln {line}, Col {col})"
+
+[diag_memory_overflow_no_source]
+zh = "链接器内存溢出（区域 {region}，段 {section}）无对应源码行，已保留原始链接器输出"
+en = "Linker memory overflow (region {region}, section {section}) has no source line; raw linker output preserved"
+
+[diag_no_source_location]
+zh = "该诊断无源码位置信息：{message}"
+en = "Diagnostic has no source location: {message}"
+
+[diag_file_missing]
+zh = "无法定位诊断：文件不存在或无法访问（{path}）"
+en = "Cannot navigate to diagnostic: file missing or inaccessible ({path})"
+
+[diag_none_navigable]
+zh = "当前没有可跳转位置的编译诊断"
+en = "No navigable build diagnostics available"
+
+[build_open_project_first]
+zh = "请先打开一个 CMake 工程目录后再执行构建"
+en = "Open a CMake project folder before building"
+
+[build_already_running]
+zh = "当前已有构建任务正在运行，请先等待完成或点击「停止构建」"
+en = "A build is already running. Wait for it to finish or click \"Stop Build\"."
+
+[build_untrusted_blocked]
+zh = "当前工程尚未信任，已拦截「{action}」；请在底部栏点击「信任工程并{action}」或先在 CMake 面板信任工程"
+en = "Workspace is untrusted; blocked \"{action}\". Click \"Trust & {action}\" in the bottom panel or trust the workspace in the CMake panel."
+
+[build_preset_missing]
+zh = "尚未选择有效的 CMake configurePreset，请先在「CMake 工程 (Ctrl+Shift+M)」选择或生成预设"
+en = "No valid CMake configurePreset selected. Choose or generate a preset in CMake Project (Ctrl+Shift+M)."
+
+[build_waiting_unsaved]
+zh = "构建前等待 {count} 个工程文档保存..."
+en = "Waiting for {count} workspace document(s) to save before building..."
+
+[build_aborted_save_failed]
+zh = "构建已中止，无法保存 {path}：{reason}"
+en = "Build aborted; failed to save {path}: {reason}"
+
+[build_banner_line]
+zh = "========== {action} | Preset: {preset} | 目标: {target} =========="
+en = "========== {action} | Preset: {preset} | Target: {target} =========="
+
+[build_running_status]
+zh = "正在执行{action}（Preset: {preset}）..."
+en = "Running {action} (Preset: {preset})..."
+
+[build_stage_status]
+zh = "构建阶段：{stage}..."
+en = "Build stage: {stage}..."
+
+[build_succeeded]
+zh = "{action}成功（Preset: {preset}，目标: {target}，耗时 {duration_ms} ms）"
+en = "{action} succeeded (Preset: {preset}, Target: {target}, {duration_ms} ms)"
+
+[build_succeeded_with_warnings]
+zh = "{action}成功（含警告 | {preset}，目标: {target}，耗时 {duration_ms} ms）"
+en = "{action} succeeded with warnings ({preset}, Target: {target}, {duration_ms} ms)"
+
+[build_succeeded_debug_snapshot_suffix]
+zh = " · 当前调试会话继续使用原快照"
+en = " · Active debug session continues using previous snapshot"
+
+[build_cancelled_stage]
+zh = "构建已在「{stage}」阶段取消"
+en = "Build cancelled during \"{stage}\""
+
+[build_timed_out_stage]
+zh = "构建在「{stage}」阶段超时并已回收进程树"
+en = "Build timed out during \"{stage}\"; process tree cleaned up"
+
+[build_cancelled_by_user]
+zh = "用户已取消构建任务，正在回收 Windows 进程树并释放构建目录锁"
+en = "Build cancelled by user; cleaning up Windows process tree and releasing build directory lock"
+
+[gutter_preview_enabled]
+zh = "已开启第 {line} 行装饰槽预览（gutter 钩子验证）"
+en = "Enabled gutter highlight preview on line {line}"
+
+[gutter_preview_disabled]
+zh = "已关闭行装饰槽预览"
+en = "Disabled gutter highlight preview"
+
+[process_log_started]
+zh = "[进程 #{task_id}] 启动: {label} ({exe} {args})"
+en = "[Process #{task_id}] Started: {label} ({exe} {args})"
+
+[process_status_exited]
+zh = "退出码 {code}（耗时 {duration_ms} ms）"
+en = "Exit code {code} ({duration_ms} ms)"
+
+[process_status_cancelled]
+zh = "已取消（耗时 {duration_ms} ms）"
+en = "Cancelled ({duration_ms} ms)"
+
+[process_status_timed_out]
+zh = "已超时终止（耗时 {duration_ms} ms）"
+en = "Timed out ({duration_ms} ms)"
+
+[process_status_spawn_failed]
+zh = "启动失败: {msg}"
+en = "Spawn failed: {msg}"
+
+[process_status_terminated]
+zh = "被信号终止"
+en = "Terminated by signal"
+
+[process_log_finished]
+zh = "[进程 #{task_id}] 完成: {status}"
+en = "[Process #{task_id}] Finished: {status}"
+
+[process_log_cleanup_warning]
+zh = "[警告] 进程树清理提示: {err}"
+en = "[Warning] Process tree cleanup notice: {err}"
+
+[demo_cancellable_process_label]
+zh = "15秒可取消进程测试"
+en = "15s Cancellable Process Test"
+
+[process_log_cancel_requested]
+zh = "[进程] 已发出取消请求，正在清理 Windows 进程树..."
+en = "[Process] Cancellation requested; cleaning up Windows process tree..."
+
+[prompt_open_folder]
+zh = "选择 STM32 / CMake 工程目录"
+en = "Select STM32 / CMake Project Folder"
+
+[prompt_open_file]
+zh = "选择 UTF-8 C/C++ 源文件"
+en = "Select UTF-8 C/C++ Source Files"
+
+[no_open_doc_save_as]
+zh = "当前没有已打开的文档可另存为"
+en = "No open document to save as"
+
+[lsp_unsupported_uri]
+zh = "无法跳转：不支持的 LSP URI（{uri}）"
+en = "Cannot navigate: unsupported LSP URI ({uri})"
+
+[lsp_def_file_missing]
+zh = "无法跳转定义：目标文件不存在（{path}）"
+en = "Cannot go to definition: target file does not exist ({path})"
+
+[lsp_stopped_reason]
+zh = "语言服务已手动停止（当前语法高亮可用）"
+en = "Language server stopped manually (syntax highlighting remains available)"
+
+[lsp_stopped_hint]
+zh = "点击“启动/重启语言服务”可随时重新启用"
+en = "Click \"Start / Restart Language Server\" to re-enable at any time"
+
+[lsp_stopped_notice]
+zh = "已停止语言服务（当前语法高亮可用）"
+en = "Language server stopped (syntax highlighting remains available)"
+
+[lsp_no_workspace_reason]
+zh = "尚未打开工程目录（当前仅提供 tree-sitter 语法高亮）"
+en = "No workspace folder open (tree-sitter syntax highlighting only)"
+
+[lsp_start_failed_notice]
+zh = "无法启动语言服务：{reason}"
+en = "Unable to start language server: {reason}"
+
+[lsp_autostart_disabled_reason]
+zh = "已在设置中关闭语言服务器自动启动（可手动点击重启启动）"
+en = "Language server auto-start is disabled in Settings (click Restart to start manually)"
+
+[lsp_failed_notice]
+zh = "语言服务失败：{reason}"
+en = "Language server failed: {reason}"
+
+[lsp_crashed_notice]
+zh = "语言服务意外退出：{detail}（可在底部语言服务弹窗中重启，未保存编辑已保留）"
+en = "Language server exited unexpectedly: {detail} (restart it from the status bar popover; unsaved edits are preserved)"
+
+[demo_cancel_hint]
+zh = "可点击取消按钮验证进程树回收"
+en = "Click Cancel to check that the process tree stops."
+
+[prompt_open_project_file]
+zh = "选择工程描述文件 (.uvprojx / Makefile / CMakeLists.txt)"
+en = "Select Project File (.uvprojx / Makefile / CMakeLists.txt)"
+
+[prompt_pick_tool_exe]
+zh = "选择本机可执行文件 ({tool})"
+en = "Select Local Executable ({tool})"
+
+[prompt_pick_pack_dir]
+zh = "选择本机 CMSIS-Pack 根目录"
+en = "Select Local CMSIS-Pack Root Directory"
+
+[unsupported_project_file]
+zh = "不支持的工程描述文件：{path}（支持 *.uvprojx、Makefile、CMakeLists.txt）"
+en = "Unsupported project file: {path} (supported: *.uvprojx, Makefile, CMakeLists.txt)"
+
+[entry_selected_notice]
+zh = "已切换当前构建入口为 {label}"
+en = "Switched active build entry to {label}"
+
+[keil_target_selected_notice]
+zh = "已选择 Keil 目标: \"{target}\" ({compiler})"
+en = "Selected Keil target: \"{target}\" ({compiler})"
+
+[keil_backend_selected_notice]
+zh = "已切换 Keil 构建后端为: {backend}"
+en = "Switched Keil build backend to: {backend}"
+
+[makefile_goal_selected_notice]
+zh = "已选择 Makefile 构建目标: \"{goal}\""
+en = "Selected Makefile build goal: \"{goal}\""
+
+[local_config_saved]
+zh = "已原子保存本机工具链路径配置 {path}"
+en = "Atomically saved local toolchain paths to {path}"
+
+[local_config_save_failed]
+zh = "保存 .pinara/local.toml 失败: {err}"
+en = "Failed to save .pinara/local.toml: {err}"
+
+[build_ambiguous_entry_blocked]
+zh = "工作区存在多个构建描述文件，请先在工程面板显式选择构建入口"
+en = "Multiple build files coexist in workspace; select a build entry in the Project panel first"
+
+[derived_db_generated_log]
+zh = "[LSP 派生库] 已为 {target} 生成编译数据库 ({count} 条): {path}"
+en = "[Derived LSP DB] Generated compilation database for {target} ({count} entries): {path}"
+
+[derived_db_failed_log]
+zh = "[LSP 派生库] 生成编译数据库失败: {err}"
+en = "[Derived LSP DB] Failed to generate compilation database: {err}"

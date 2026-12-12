@@ -1,0 +1,115 @@
+[untrusted_or_no_cmake]
+zh = "尚未打开已信任的 CMake 工程（当前仅提供 tree-sitter 语法高亮）"
+en = "No trusted CMake project open (tree-sitter syntax highlighting only)"
+
+[workspace_switched]
+zh = "工作区已切换，等待 CMake File API 与编译数据库检查（当前语法高亮可用）"
+en = "Workspace switched; waiting for CMake File API and compilation database check (syntax highlighting available)"
+
+[tooltip_syntax_only]
+zh = "当前仅提供语法高亮，点击查看语言服务状态"
+en = "Syntax highlighting only; click to view language server status"
+
+[tooltip_starting]
+zh = "正在启动 clangd 并执行 initialize 握手..."
+en = "Starting clangd and running initialize handshake..."
+
+[tooltip_indexing_msg]
+zh = "clangd 正在索引：{message}"
+en = "clangd indexing: {message}"
+
+[tooltip_indexing_default]
+zh = "clangd 正在后台索引编译数据库..."
+en = "clangd is indexing the compilation database in the background..."
+
+[default_dir]
+zh = "默认"
+en = "Default"
+
+[tooltip_ready]
+zh = "{server} 就绪（编码 {encoding}，编译数据库: {dir}）"
+en = "{server} ready (encoding {encoding}, compile DB: {dir})"
+
+[tooltip_shutting_down]
+zh = "正在优雅关闭语言服务..."
+en = "Shutting down language server gracefully..."
+
+[tooltip_failed]
+zh = "语言服务失败：{reason}"
+en = "Language server failed: {reason}"
+
+[status_starting]
+zh = "语言服务启动中"
+en = "Starting LSP"
+
+[status_indexing]
+zh = "索引中"
+en = "Indexing"
+
+[status_ready]
+zh = "语言服务就绪"
+en = "LSP Ready"
+
+[status_shutting_down]
+zh = "停止中"
+en = "Stopping"
+
+[status_failed]
+zh = "语言服务失败"
+en = "LSP Failed"
+
+[install_clangd]
+zh = "安装 clangd"
+en = "Install clangd"
+
+[server_meta]
+zh = "{server} | 编码: {encoding} | 已同步文档: {count}"
+en = "{server} | Encoding: {encoding} | Synced docs: {count}"
+
+[progress]
+zh = "进度: {message}"
+en = "Progress: {message}"
+
+[btn_restart]
+zh = "启动/重启语言服务"
+en = "Start/Restart LSP"
+
+[tooltip_restart]
+zh = "按当前 CMake Preset 与 compile_commands.json 启动或重启 clangd（保留未保存编辑）"
+en = "Start or restart clangd using the current CMake Preset and compile_commands.json (preserves unsaved edits)"
+
+[btn_stop]
+zh = "停止语言服务"
+en = "Stop LSP"
+
+[btn_toolchain_settings]
+zh = "工具链设置"
+en = "Toolchains"
+
+[none]
+zh = "无"
+en = "None"
+
+[binding_info]
+zh = "绑定构建目录: {dir}（compile_commands.json {count} 条）| Preset: {preset} | 目标: {target} | --query-driver: {drivers}"
+en = "Bound build dir: {dir} ({count} compile_commands.json entries) | Preset: {preset} | Target: {target} | --query-driver: {drivers}"
+
+[reason_with_hint]
+zh = "{reason}（{hint}）"
+en = "{reason} ({hint})"
+
+[not_bound]
+zh = "尚未绑定编译数据库"
+en = "Compilation database not bound"
+
+[error_line]
+zh = "错误: {err}"
+en = "Error: {err}"
+
+[conflict_warning]
+zh = "编译数据库歧义告警：{count} 个文件存在多套冲突编译命令（示例: {samples}），建议为该目标使用独立 Preset/构建目录"
+en = "Files with conflicting compile commands: {count} (e.g., {samples}). Consider using a dedicated Preset/build directory for this target."
+
+[derived_index_row_label]
+zh = "索引来源:"
+en = "Index source:"

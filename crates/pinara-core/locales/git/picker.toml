@@ -1,0 +1,107 @@
+[search_placeholder]
+zh = "搜索或新建分支"
+en = "Search or create branch"
+
+[no_repo]
+zh = "当前目录未关联 Git 仓库"
+en = "Current directory is not a Git repository"
+
+[pull]
+zh = "拉取"
+en = "Pull"
+
+[push]
+zh = "推送"
+en = "Push"
+
+[publish_branch]
+zh = "发布分支"
+en = "Publish Branch"
+
+[fetch]
+zh = "获取"
+en = "Fetch"
+
+[new_branch]
+zh = "新建分支"
+en = "New Branch"
+
+[new_worktree]
+zh = "新建工作树"
+en = "New Worktree"
+
+[group_local]
+zh = "本地"
+en = "Local"
+
+[group_remote]
+zh = "远程"
+en = "Remote"
+
+[group_tags]
+zh = "标签"
+en = "Tags"
+
+[new_branch_from_tag]
+zh = "基于此标签新建分支…"
+en = "New Branch from Tag…"
+
+[copy_tag_name]
+zh = "复制标签名"
+en = "Copy Tag Name"
+
+[copied_tag_name]
+zh = "已复制标签名「{tag}」"
+en = "Copied tag name \"{tag}\""
+
+[delete_tag]
+zh = "删除标签"
+en = "Delete Tag"
+
+[create_typed_branch]
+zh = "新建分支「{name}」"
+en = "Create branch \"{name}\""
+
+[no_matching_branches]
+zh = "无匹配的分支"
+en = "No matching branches"
+
+[current]
+zh = "当前"
+en = "Current"
+
+[checkout]
+zh = "签出"
+en = "Checkout"
+
+[checkout_in_worktree]
+zh = "在新工作树中签出…"
+en = "Checkout in New Worktree…"
+
+[new_branch_from_branch]
+zh = "基于此分支新建分支…"
+en = "New Branch from Branch…"
+
+[merge_into_current]
+zh = "合并到当前分支"
+en = "Merge into Current Branch"
+
+[rebase_current_onto]
+zh = "将当前分支变基到此分支"
+en = "Rebase Current Branch onto This"
+
+[rename_branch_ellipsis]
+zh = "重命名分支…"
+en = "Rename Branch…"
+
+[copy_branch_name]
+zh = "复制分支名"
+en = "Copy Branch Name"
+
+[copied_branch_name]
+zh = "已复制分支名「{branch}」"
+en = "Copied branch name \"{branch}\""
+
+[delete_branch]
+zh = "删除分支"
+en = "Delete Branch"

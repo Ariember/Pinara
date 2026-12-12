@@ -1,0 +1,48 @@
+=thread-group-added,id="i1"
+=cmd-param-changed,param="auto-load gdb-scripts",value="off"
+=cmd-param-changed,param="auto-load local-gdbinit",value="off"
+(gdb)
+1^done
+(gdb)
+2^done
+(gdb)
+=thread-group-started,id="i1",pid="42000"
+=thread-created,id="1",group-id="i1"
+~"0x080000b2 in pinara_delay_cycles (cycles=149) at C:/fixture/project/main.c:13\n"
+~"13\t        cycles--;\n"
+*stopped,frame={addr="0x080000b2",func="pinara_delay_cycles",args=[{name="cycles",value="149"}],file="C:/fixture/project/main.c",fullname="C:\\fixture\\project\\main.c",line="13",arch="armv7"},thread-id="1",stopped-threads="all"
+3^connected
+(gdb)
+4^done,value="1346981441"
+(gdb)
+~"Section .text, range 0x8000040 -- 0x800013c: matched.\n"
+5^done
+(gdb)
+&"warning: could not convert 'pinara_accumulate' from the host encoding (CP1252) to UTF-32.\nThis normally should not happen, please file a bug report."
+&"\n"
+6^done,bkpt={number="1",type="hw breakpoint",disp="keep",enabled="y",addr="0x080000d2",func="pinara_accumulate",file="C:/fixture/project/main.c",fullname="C:\\fixture\\project\\main.c",line="18",thread-groups=["i1"],times="0",original-location="pinara_accumulate"}
+(gdb)
+7^running
+*running,thread-id="all"
+(gdb)
+=breakpoint-modified,bkpt={number="1",type="hw breakpoint",disp="keep",enabled="y",addr="0x080000d2",func="pinara_accumulate",file="C:/fixture/project/main.c",fullname="C:\\fixture\\project\\main.c",line="18",thread-groups=["i1"],times="1",original-location="pinara_accumulate"}
+~"\n"
+~"Breakpoint 1, pinara_accumulate (base=187191, step=3) at C:/fixture/project/main.c:18\n"
+~"18\t    uint32_t next_val = base + step;\n"
+*stopped,reason="breakpoint-hit",disp="keep",bkptno="1",frame={addr="0x080000d2",func="pinara_accumulate",args=[{name="base",value="187191"},{name="step",value="3"}],file="C:/fixture/project/main.c",fullname="C:\\fixture\\project\\main.c",line="18",arch="armv7"},thread-id="1",stopped-threads="all"
+8^done,stack=[frame={level="0",addr="0x080000d2",func="pinara_accumulate",file="C:/fixture/project/main.c",fullname="C:\\fixture\\project\\main.c",line="18",arch="armv7"},frame={level="1",addr="0x08000118",func="main",file="C:/fixture/project/main.c",fullname="C:\\fixture\\project\\main.c",line="26",arch="armv7"}]
+(gdb)
+9^done,variables=[{name="base",arg="1",type="uint32_t",value="187191"},{name="step",arg="1",type="uint32_t",value="3"},{name="next_val",type="uint32_t",value="0"}]
+(gdb)
+10^done,value="1346981441"
+(gdb)
+11^error,msg="No symbol \"pinara_missing_symbol\" in current context."
+(gdb)
+12^done
+(gdb)
+=thread-exited,id="1",group-id="i1"
+=thread-group-exited,id="i1"
+~"[Inferior 1 (Remote target) detached]\n"
+13^done
+(gdb)
+14^exit

@@ -1,0 +1,501 @@
+# Toolchain settings panel (`apps/pinara/src/panels/tools_settings.rs`)
+
+[esp_version]
+zh = "ESP-IDF 版本"
+en = "ESP-IDF version"
+
+[esp_active]
+zh = "当前使用 {sdk}"
+en = "Currently using {sdk}"
+
+[esp_automatic]
+zh = "自动"
+en = "Automatic"
+
+[esp_missing_installation]
+zh = "找不到所选的 ESP-IDF 安装 {id}。"
+en = "The selected ESP-IDF installation {id} could not be found."
+
+[esp_invalid_installation]
+zh = "ESP-IDF 安装 {name} 的路径或激活环境无效。"
+en = "The paths or activation environment for ESP-IDF installation {name} are invalid."
+
+[esp_windows_profile]
+zh = "需要 Windows 才能加载此 ESP-IDF 安装配置。"
+en = "Windows is required to load this ESP-IDF installation profile."
+
+[esp_activation_failed]
+zh = "无法激活 ESP-IDF {name}。{detail}"
+en = "Could not activate ESP-IDF {name}. {detail}"
+
+[auto_detect_placeholder]
+zh = "自动探测 {exe}"
+en = "Auto-detect {exe}"
+
+[status_bar_probing]
+zh = "工具链: 检测中..."
+en = "Toolchain: Probing..."
+
+[status_bar_config_error]
+zh = "工具链: 配置文件异常 ⚠"
+en = "Toolchain: Config error ⚠"
+
+[status_bar_invalid]
+zh = "工具链: {ready}/{total} 就绪 ({invalid} 路径异常)"
+en = "Toolchain: {ready}/{total} ready ({invalid} invalid)"
+
+[status_bar_missing]
+zh = "工具链: {ready}/{total} 就绪 ({missing} 缺失)"
+en = "Toolchain: {ready}/{total} ready ({missing} missing)"
+
+[status_bar_all_ready]
+zh = "工具链: {ready}/{total} 全部就绪"
+en = "Toolchain: {ready}/{total} ready"
+
+[status_bar_unchecked]
+zh = "工具链: 未检测"
+en = "Toolchain: Not checked"
+
+[source_manual]
+zh = "手动"
+en = "Manual"
+
+[source_path]
+zh = "PATH"
+en = "PATH"
+
+[source_extra]
+zh = "附加"
+en = "Extra"
+
+[source_auto]
+zh = "自动"
+en = "Auto"
+
+[source_keil_ini]
+zh = "TOOLS.INI"
+en = "TOOLS.INI"
+
+[probe_err_not_found]
+zh = "路径不存在：{path}"
+en = "Path not found: {path}"
+
+[probe_err_not_a_file]
+zh = "请选择可执行文件而非目录：{path}"
+en = "Select an executable file, not a directory: {path}"
+
+[probe_err_wrong_tool]
+zh = "不是有效的 {tool}"
+en = "Not a valid {tool} executable"
+
+[probe_err_wrong_tool_detected]
+zh = "与 {tool} 不匹配（{detected}）"
+en = "Does not match {tool} ({detected})"
+
+[probe_err_exec_failed]
+zh = "执行失败：{detail}"
+en = "Execution failed: {detail}"
+
+[probe_err_timed_out]
+zh = "探测超时（>{secs}s）"
+en = "Probe timed out (>{secs}s)"
+
+[probe_err_cancelled]
+zh = "探测已取消"
+en = "Probe cancelled"
+
+[probe_err_missing]
+zh = "未检测到，可手动指定可执行文件"
+en = "Not detected; specify the executable path manually"
+
+[probe_status_ready]
+zh = "就绪"
+en = "Ready"
+
+[group_build_tools]
+zh = "构建工具"
+en = "Build Tools"
+
+[group_aux_tools]
+zh = "调试与辅助"
+en = "Debug & Auxiliary"
+
+[header_probing]
+zh = "正在检测本机工具链..."
+en = "Probing local toolchain..."
+
+[header_ready_count]
+zh = "{ready}/{total} 就绪"
+en = "{ready}/{total} ready"
+
+[header_invalid_count]
+zh = "{count} 异常"
+en = "{count} invalid"
+
+[header_missing_count]
+zh = "{count} 缺失"
+en = "{count} missing"
+
+[header_unchecked]
+zh = "尚未检测"
+en = "Not checked"
+
+[tag_unsaved]
+zh = "未保存"
+en = "Unsaved"
+
+[btn_reprobe_tooltip]
+zh = "重新检测本机工具链"
+en = "Re-detect local toolchain"
+
+[btn_probing]
+zh = "检测中..."
+en = "Probing..."
+
+[btn_reprobe]
+zh = "重新检测"
+en = "Re-detect"
+
+[btn_cancel]
+zh = "取消"
+en = "Cancel"
+
+[btn_save_tooltip]
+zh = "保存到本机 tools.toml（不写入项目文件）"
+en = "Save to local tools.toml (never modifies project files)"
+
+[btn_saving]
+zh = "保存中..."
+en = "Saving..."
+
+[btn_save]
+zh = "保存"
+en = "Save"
+
+[alert_load_failed]
+zh = "读取配置失败（未覆盖原文件）：{error}"
+en = "Failed to load configuration (original file untouched): {error}"
+
+[btn_reload]
+zh = "重新加载"
+en = "Reload"
+
+[alert_version_drift]
+zh = "部分工具版本已变更，核对后点击「保存」更新本机记录。"
+en = "Some tool versions have changed. Review and click Save to update local records."
+
+[extra_dirs_title]
+zh = "附加搜索目录"
+en = "Additional Search Directories"
+
+[extra_dirs_default_hint]
+zh = "默认扫描 PATH 与常见安装目录"
+en = "Scans PATH and common installation directories by default"
+
+[timeout_tooltip]
+zh = "单工具探测超时"
+en = "Per-tool probe timeout"
+
+[timeout_label]
+zh = "超时 {secs}s"
+en = "Timeout {secs}s"
+
+[timeout_option]
+zh = "{secs} 秒"
+en = "{secs} s"
+
+[btn_add_dir]
+zh = "添加目录"
+en = "Add folder"
+
+[btn_remove_dir_tooltip]
+zh = "移除目录"
+en = "Remove directory"
+
+[row_status_probing]
+zh = "检测中..."
+en = "Probing..."
+
+[row_status_ready]
+zh = "就绪"
+en = "Ready"
+
+[row_status_not_found]
+zh = "未找到"
+en = "Not found"
+
+[row_status_cancelled]
+zh = "已取消"
+en = "Cancelled"
+
+[btn_switch_version]
+zh = "切换版本 ({count})"
+en = "Versions ({count})"
+
+[menu_select_version]
+zh = "选择 {tool} 版本"
+en = "Select {tool} version"
+
+[btn_browse_tooltip]
+zh = "选择可执行文件"
+en = "Select executable file"
+
+[btn_browse]
+zh = "浏览"
+en = "Browse"
+
+[btn_verify_tooltip]
+zh = "校验路径并检测版本"
+en = "Verify path and detect version"
+
+[btn_verify]
+zh = "校验"
+en = "Verify"
+
+[btn_reset_auto_tooltip]
+zh = "清除手动路径，恢复自动探测"
+en = "Clear manual path and restore auto-detection"
+
+[detail_missing_hint]
+zh = "未检测到，可点击右侧「快捷安装」或手动指定可执行文件"
+en = "Not detected. Click Quick install or specify the executable path manually."
+
+[openocd_scripts_tooltip]
+zh = "OpenOCD 内置脚本目录\n{path}"
+en = "OpenOCD built-in scripts directory\n{path}"
+
+[openocd_scripts_label]
+zh = "脚本目录"
+en = "Scripts dir"
+
+[openocd_missing_scripts_short]
+zh = "未找到内置 scripts 目录（烧录前需指定 -s）"
+en = "Built-in scripts directory not found (pass -s before flashing)"
+
+[footer_config_tooltip]
+zh = "仅保存在本机，不写入项目 .pinara/project.toml\n{path}"
+en = "Stored locally only; never written to project .pinara/project.toml\n{path}"
+
+[footer_local_config]
+zh = "本机配置"
+en = "Local config"
+
+[footer_copy_config_tooltip]
+zh = "复制配置文件路径"
+en = "Copy config file path"
+
+[footer_copied_config_path]
+zh = "已复制配置文件路径"
+en = "Copied config file path"
+
+[alert_migrated_v1]
+zh = "已从旧版 tools.toml (v{from}) 自动升级内存配置至 v{to}；点击「保存」可写入新结构。"
+en = "Migrated legacy tools.toml (v{from}) to v{to} in memory; click Save to persist the upgraded schema."
+
+[resolution_title]
+zh = "项目工具链解析与实际采用核对"
+en = "Project Toolchain Resolution & Adoption Check"
+
+[resolution_scope_target]
+zh = "当前目标: {target}"
+en = "Active target: {target}"
+
+[resolution_scope_project]
+zh = "当前工程默认"
+en = "Project default"
+
+[resolution_scope_global]
+zh = "全局默认（尚未打开工程）"
+en = "Global default (no project open)"
+
+[resolution_row_requirement]
+zh = "项目要求"
+en = "Project Req"
+
+[resolution_row_local]
+zh = "本机解析"
+en = "Local Resolved"
+
+[resolution_row_adopted]
+zh = "实际采用"
+en = "Actual Adopted"
+
+[resolution_req_unconstrained]
+zh = "{family}（未限定版本）"
+en = "{family} (any version)"
+
+[resolution_req_menu_title]
+zh = "设置项目可移植工具链要求 (.pinara/project.toml)"
+en = "Set portable project toolchain requirement (.pinara/project.toml)"
+
+[resolution_req_auto]
+zh = "跟随构建类型默认（不锁定版本前缀）"
+en = "Follow provider default (no version prefix lock)"
+
+[resolution_req_lock_family_ver]
+zh = "要求 {family} {prefix}*（写入项目可移植配置）"
+en = "Require {family} {prefix}* (saved to portable project config)"
+
+[resolution_local_none]
+zh = "未解析到可用套件"
+en = "No matching profile resolved"
+
+[resolution_local_bound_missing]
+zh = "{profile_id}（已缺失）"
+en = "{profile_id} (Missing)"
+
+[resolution_local_menu_title]
+zh = "选择本机编译器套件 (.pinara/local.toml)"
+en = "Select local compiler profile (.pinara/local.toml)"
+
+[resolution_local_auto]
+zh = "自动匹配最佳套件"
+en = "Auto-match best profile"
+
+[resolution_adopted_verified]
+zh = "已核验一致 · {compiler}{ninja_note}"
+en = "Verified match · {compiler}{ninja_note}"
+
+[resolution_adopted_ninja_ok]
+zh = " · Ninja 一致"
+en = " · Ninja matched"
+
+[resolution_adopted_mismatch]
+zh = "存在差异 · {detail}"
+en = "Mismatch · {detail}"
+
+[resolution_adopted_pending]
+zh = "待执行 CMake 配置后通过 File API 核验"
+en = "Pending CMake configure & File API verification"
+
+[resolution_adopted_esp]
+zh = "由 ESP-IDF 环境托管"
+en = "Managed by ESP-IDF environment"
+
+[group_compiler_profiles]
+zh = "已发现编译器套件（GNU / AC6 / AC5）"
+en = "Discovered Compiler Suites (GNU / AC6 / AC5)"
+
+[btn_locate_keil_mdk]
+zh = "定位 Keil MDK"
+en = "Locate Keil MDK"
+
+[btn_locate_keil_mdk_tooltip]
+zh = "手动指定 Keil_v5 根目录以只读解析 TOOLS.INI 与 AC5/AC6"
+en = "Specify Keil_v5 root folder to read TOOLS.INI and AC5/AC6 in read-only mode"
+
+[btn_clear_keil_mdk_tooltip]
+zh = "清除手动 Keil MDK 目录，恢复注册表与常见盘符探测"
+en = "Clear manual Keil MDK folder and restore registry/default discovery"
+
+[btn_add_compiler_dir]
+zh = "添加编译器"
+en = "Add Compiler"
+
+[btn_add_compiler_dir_tooltip]
+zh = "添加额外 Arm GNU / ArmClang / ArmCC 根目录以并存多版本套件"
+en = "Add an Arm GNU / ArmClang / ArmCC folder for multi-version profiles"
+
+[keil_banner_root]
+zh = "MDK v{ver} · {origin}"
+en = "MDK v{ver} · {origin}"
+
+[keil_banner_root_no_ver]
+zh = "MDK · {origin}"
+en = "MDK · {origin}"
+
+[compiler_profiles_empty]
+zh = "尚未发现可用编译器套件；可点击右上角「添加编译器」或「定位 Keil MDK」。"
+en = "No compiler profiles discovered yet. Click Add Compiler or Locate Keil MDK."
+
+[profile_tag_default]
+zh = "默认套件"
+en = "Default"
+
+[btn_set_default_profile]
+zh = "设为默认"
+en = "Set Default"
+
+[btn_clear_default_profile]
+zh = "取消默认"
+en = "Unpin Default"
+
+[profile_companions_gnu]
+zh = "C/ASM/LD · {extras}"
+en = "C/ASM/LD · {extras}"
+
+[profile_companions_keil]
+zh = "C/C++ · armasm · armlink{extras}"
+en = "C/C++ · armasm · armlink{extras}"
+
+[group_shared_and_st_tools]
+zh = "共享工具与 ST 套件"
+en = "Shared Build/Debug Tools & ST Suite"
+
+[st_subcard_title]
+zh = "扩展构建与 ST 官方套件（独立只读检测）"
+en = "Extended Build & ST Official Suite (Independent Read-Only Check)"
+
+[btn_locate_st_dir]
+zh = "定位 ST 目录"
+en = "Locate ST Folder"
+
+[btn_locate_st_dir_tooltip]
+zh = "添加 STM32CubeMX / STM32CubeProgrammer / STM32CubeCLT 安装目录"
+en = "Add STM32CubeMX / STM32CubeProgrammer / STM32CubeCLT installation folder"
+
+[st_item_ready]
+zh = "就绪"
+en = "Ready"
+
+[st_item_missing]
+zh = "未检测到"
+en = "Not detected"
+
+[st_external_loaders_label]
+zh = "ExternalLoader 外部烧录算法"
+en = "ExternalLoader Flash Loaders"
+
+[st_external_loaders_count]
+zh = "{count} 个 .stldr"
+en = "{count} .stldr"
+
+[st_svd_dirs_label]
+zh = "ST CMSIS-SVD 外设目录"
+en = "ST CMSIS-SVD Directories"
+
+[st_svd_files_count]
+zh = "{dirs} 个目录 / {files} 个 .svd"
+en = "{dirs} dir(s) / {files} .svd"
+
+[group_cmsis_packs]
+zh = "本机 CMSIS-Pack 芯片库摘要"
+en = "Local CMSIS-Pack Device Library Summary"
+
+[btn_locate_pack_root]
+zh = "定位 Pack 目录"
+en = "Add Pack Root"
+
+[btn_locate_pack_root_tooltip]
+zh = "手动添加 CMSIS-Pack 根目录（优先级高于环境变量与 TOOLS.INI RTEPATH）"
+en = "Add a CMSIS-Pack root folder (takes priority over env and TOOLS.INI RTEPATH)"
+
+[packs_summary_counts]
+zh = "共索引 {total} 个 Pack 版本（{dfp} 个 DFP 器件包，覆盖 {unique} 个包名，扫描耗时 {ms} ms）"
+en = "Indexed {total} Pack release(s) ({dfp} DFP device packs across {unique} packages in {ms} ms)"
+
+[packs_empty_hint]
+zh = "未在本机检测到 CMSIS-Pack 目录；若已安装 Keil DFP，可点击「定位 Pack 目录」指向 Arm\\Packs。"
+en = "No local CMSIS-Pack directory detected. Click Add Pack Root to point to your Arm\\Packs folder."
+
+[packs_roots_label]
+zh = "搜索根目录（按优先级）"
+en = "Search Roots (Priority Order)"
+
+[packs_root_count_badge]
+zh = "{count} 包"
+en = "{count} packs"
+
+[packs_capability_notice]
+zh = "状态边界：本机解析出芯片参数/SVD ≠ 已有烧录后端支持 ≠ 已通过真板硬件验证。"
+en = "Capability boundary: Local chip spec/SVD != Flash backend support != Physical board verified."

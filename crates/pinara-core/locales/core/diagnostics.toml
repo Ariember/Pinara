@@ -1,0 +1,83 @@
+[source_cmake_configure]
+zh = "CMake 配置"
+en = "CMake Configure"
+
+[source_compiler]
+zh = "编译器 (GCC)"
+en = "Compiler (GCC)"
+
+[source_keil_ac5]
+zh = "编译器 (Keil AC5)"
+en = "Compiler (Keil AC5)"
+
+[source_keil_ac6]
+zh = "编译器 (Keil AC6)"
+en = "Compiler (Keil AC6)"
+
+[source_linker]
+zh = "链接器 (ld)"
+en = "Linker (ld)"
+
+[source_armlink]
+zh = "链接器 (armlink)"
+en = "Linker (armlink)"
+
+[source_build_system]
+zh = "构建系统 (Ninja)"
+en = "Build System (Ninja)"
+
+[source_make_build]
+zh = "构建系统 (Make)"
+en = "Build System (Make)"
+
+[phase_configure]
+zh = "配置"
+en = "Configure"
+
+[phase_compile]
+zh = "编译"
+en = "Compile"
+
+[phase_link]
+zh = "链接"
+en = "Link"
+
+[severity_error]
+zh = "错误"
+en = "Error"
+
+[severity_warning]
+zh = "警告"
+en = "Warning"
+
+[severity_note]
+zh = "备注"
+en = "Note"
+
+[severity_info]
+zh = "信息"
+en = "Info"
+
+[cmake_call_stack]
+zh = "调用栈 {note}"
+en = "Call Stack {note}"
+
+[memory_overflow_full]
+zh = "内存区域 `{region}` 溢出 {bytes} 字节（段 `{section}` 无法装入区域 `{region}`）"
+en = "Memory region `{region}` overflowed by {bytes} bytes (section `{section}` will not fit in region `{region}`)"
+
+[memory_overflow_region]
+zh = "内存区域 `{region}` 溢出 {bytes} 字节"
+en = "Memory region `{region}` overflowed by {bytes} bytes"
+
+[memory_overflow_section]
+zh = "段 `{section}` 无法装入内存区域 `{region}`"
+en = "Section `{section}` will not fit in memory region `{region}`"
+
+[memory_overflow_generic]
+zh = "链接器内存区域溢出"
+en = "Linker memory region overflow"
+
+[included_from_here]
+zh = "包含自此位置"
+en = "Included from here"

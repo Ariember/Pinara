@@ -1,0 +1,107 @@
+[origin_local_selection]
+zh = "本地选择"
+en = "Local File"
+
+[origin_cmsis_pack]
+zh = "本机 CMSIS-Pack"
+en = "Local CMSIS-Pack"
+
+[origin_vendor_toolchain]
+zh = "厂商工具链"
+en = "Vendor Toolchain"
+
+[origin_workspace]
+zh = "工程目录"
+en = "Workspace"
+
+[access_read_only]
+zh = "只读"
+en = "RO"
+
+[access_write_only]
+zh = "只写"
+en = "WO"
+
+[access_read_write]
+zh = "读写"
+en = "RW"
+
+[access_write_once]
+zh = "单次写"
+en = "W1"
+
+[access_read_write_once]
+zh = "读/单次写"
+en = "RW1"
+
+[read_action_clear]
+zh = "读清零"
+en = "read-clear"
+
+[read_action_set]
+zh = "读置位"
+en = "read-set"
+
+[read_action_modify]
+zh = "读修改"
+en = "read-modify"
+
+[read_action_modify_external]
+zh = "读联动外部"
+en = "read-modify-ext"
+
+[safety_auto_read]
+zh = "安全只读"
+en = "Safe Read"
+
+[safety_side_effect]
+zh = "含读取副作用 ({action})"
+en = "Read side effect ({action})"
+
+[safety_potential_side_effect]
+zh = "潜在读取副作用 (需显式读取)"
+en = "Potential read side effect (explicit read)"
+
+[safety_write_only]
+zh = "只写寄存器"
+en = "Write-only"
+
+[err_missing_device]
+zh = "SVD 缺少 <device> 根节点"
+en = "SVD is missing the <device> root element"
+
+[err_malformed_xml]
+zh = "SVD XML 结构损坏：{detail}"
+en = "Malformed SVD XML: {detail}"
+
+[err_invalid_number]
+zh = "SVD 数值格式无效（字段 {field}：{raw}）"
+en = "Invalid SVD numeric value in {field}: {raw}"
+
+[err_peripheral_not_found]
+zh = "未找到外设 {name}"
+en = "Peripheral {name} not found"
+
+[err_derived_target_not_found]
+zh = "SVD 继承目标不存在：{target}"
+en = "SVD derivedFrom target not found: {target}"
+
+[err_derived_cycle]
+zh = "SVD 继承链存在循环引用：{chain}"
+en = "SVD derivedFrom cycle detected: {chain}"
+
+[err_dim_limit_exceeded]
+zh = "SVD 数组展开数量超出上限（{name}：{count}）"
+en = "SVD dim expansion exceeds safety limit ({name}: {count})"
+
+[err_invalid_bit_range]
+zh = "SVD 位域范围无效（{name}：{detail}）"
+en = "Invalid SVD bit range ({name}: {detail})"
+
+[err_peripheral_register_limit_exceeded]
+zh = "外设 {name} 展开后的寄存器数量超出安全上限（最多 {max} 项）"
+en = "Peripheral {name} exceeds the expanded register safety limit (max {max})"
+
+[err_register_field_limit_exceeded]
+zh = "寄存器 {name} 展开后的位域数量超出安全上限（最多 {max} 项）"
+en = "Register {name} exceeds the expanded bitfield safety limit (max {max})"

@@ -1,0 +1,111 @@
+[case_sensitive]
+zh = "匹配字母大小写"
+en = "Case-sensitive"
+
+[whole_word]
+zh = "仅完整词"
+en = "Whole words"
+
+[regular_expression]
+zh = "正则模式"
+en = "Regex pattern"
+
+[include_globs]
+zh = "包含路径 glob，以分号分隔，如 **/*.c"
+en = "Include path globs, separated by semicolons, e.g. **/*.c"
+
+[exclude_globs]
+zh = "排除路径 glob，以分号分隔"
+en = "Exclude path globs, separated by semicolons"
+
+[run]
+zh = "执行搜索"
+en = "Run search"
+
+[cancel]
+zh = "停止搜索"
+en = "Stop search"
+
+[previous]
+zh = "上一项"
+en = "Previous result"
+
+[next]
+zh = "下一项"
+en = "Next result"
+
+[open_selected]
+zh = "打开所选文件"
+en = "Open selected file"
+
+[replacement]
+zh = "替换内容，正则模式支持 $1 和命名捕获组"
+en = "Replacement, regex supports $1 and named captures"
+
+[preview]
+zh = "预览已打开文档的替换"
+en = "Preview changes in open documents"
+
+[apply]
+zh = "确认修改缓冲区"
+en = "Confirm buffer changes"
+
+[dismiss]
+zh = "取消预览"
+en = "Dismiss preview"
+
+[scope]
+zh = "搜索读取磁盘。替换预览使用当前工作区内已打开文档（含未保存修改），每个文档可撤销。其他文件请先从结果打开。不会自动保存。"
+en = "Search reads disk. Replacement previews use open documents in this workspace, including unsaved changes. Each document supports undo. Open other files from the results first. No automatic save."
+
+[preview_summary]
+zh = "待确认 {files} 个文档、{matches} 处替换。长片段仅展示前 160 个字符。"
+en = "Confirm {matches} replacements in {files} documents. Long excerpts show their first 160 characters."
+
+[applied]
+zh = "已修改 {files} 个文档的缓冲区，尚未保存。"
+en = "Updated {files} document buffers. Changes remain unsaved."
+
+[no_open_matches]
+zh = "已打开的工作区文档没有可替换匹配。可先从结果打开所需文件。"
+en = "No matching text in open workspace documents. Open the desired files from the results first."
+
+[stale_preview]
+zh = "文档或搜索条件已改变，请重新预览后再确认。未应用替换。"
+en = "Documents or search options changed. Create a new preview before confirming. No replacements applied."
+
+[blocked_document]
+zh = "暂不能修改 {path}，请先处理只读、输入法、保存或磁盘冲突状态。未应用替换。"
+en = "Cannot change {path} while read-only, composing, saving, or resolving a disk conflict. No replacements applied."
+
+[invalid_regex]
+zh = "正则表达式无效 — {error}"
+en = "Invalid regular expression — {error}"
+
+[invalid_glob]
+zh = "路径规则 {pattern} 无效 — {error}"
+en = "Invalid path glob {pattern} — {error}"
+
+[too_many_replacements]
+zh = "替换超过 {limit} 处，请缩小搜索范围后重试。"
+en = "More than {limit} replacements. Narrow the search scope and try again."
+
+[file_too_large]
+zh = "文档 {path} 超过替换预览的大小上限。"
+en = "Document {path} exceeds the replacement preview size limit."
+
+[replacement_too_large]
+zh = "替换展开超过本次可用的 {limit} 字节预算，请减少替换内容或缩小范围。未修改缓冲区和磁盘。"
+en = "Replacement expansion exceeds the available {limit}-byte budget. Reduce the replacement or narrow the scope. Buffers and disk are unchanged."
+
+[snapshot_too_large]
+zh = "替换预览的输入超过 {limit} 字节上限，请关闭部分文档或减少搜索条件。未修改缓冲区和磁盘。"
+en = "Replacement preview input exceeds the {limit}-byte limit. Close some documents or shorten the search inputs. Buffers and disk are unchanged."
+
+[preview_timeout]
+zh = "替换预览超时，请简化正则表达式或缩小范围。未修改缓冲区和磁盘。"
+en = "Replacement preview timed out. Simplify the regex or narrow the scope. Buffers and disk are unchanged."
+
+[preview_failed]
+zh = "替换预览后台任务失败。未修改缓冲区和磁盘。"
+en = "Replacement preview worker failed. Buffers and disk are unchanged."

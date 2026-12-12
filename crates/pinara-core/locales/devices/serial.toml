@@ -1,0 +1,467 @@
+[status_sent_bytes]
+zh = "已发送 {bytes} 字节"
+en = "Sent {bytes} byte(s)"
+
+[status_send_failed]
+zh = "发送失败：{error}"
+en = "Send failed: {error}"
+
+[status_connected]
+zh = "已连接 {port}"
+en = "Connected to {port}"
+
+[err_missing_device_id]
+zh = "缺少设备身份，请重新选择端口"
+en = "Missing device identity; please reselect the port"
+
+[err_duplicate_device_id]
+zh = "设备身份重复，请重新选择端口"
+en = "Duplicate device identity; please reselect the port"
+
+[status_enumerated_ports]
+zh = "已枚举 {count} 个串口"
+en = "Found {count} serial port(s)"
+
+[status_enum_failed]
+zh = "枚举失败：{error}"
+en = "Port scan failed: {error}"
+
+[status_closing]
+zh = "正在关闭串口"
+en = "Closing serial port"
+
+[err_select_port_first]
+zh = "请先选择串口"
+en = "Select a serial port first"
+
+[status_waiting_device]
+zh = "等待已选设备 {device_id}"
+en = "Waiting for device {device_id}"
+
+[status_connecting_port]
+zh = "正在连接 {port}"
+en = "Connecting to {port}"
+
+[status_closed]
+zh = "串口已关闭"
+en = "Serial port closed"
+
+[err_tx_queue_unavailable]
+zh = "串口发送队列不可用"
+en = "Serial transmit queue unavailable"
+
+[err_recorder_unavailable]
+zh = "记录服务暂时不可用"
+en = "Recording service temporarily unavailable"
+
+[err_export_cancelled]
+zh = "已取消导出"
+en = "Export cancelled"
+
+[status_exported_to]
+zh = "日志已导出至 {path}"
+en = "Log exported to {path}"
+
+[export_failed]
+zh = "导出失败：{error}"
+en = "Export failed: {error}"
+
+[err_reconnect_cancelled]
+zh = "已取消重连"
+en = "Reconnect cancelled"
+
+[status_recording_rx_to]
+zh = "正在记录 RX 原始字节至 {path}"
+en = "Recording raw RX bytes to {path}"
+
+[status_recording_finished]
+zh = "记录结束，写入 {written} 字节，缺口 {dropped} 字节，轮转淘汰 {expired} 字节"
+en = "Recording stopped: {written} B written, {dropped} B dropped, {expired} B rotated out"
+
+[status_recording_failed]
+zh = "记录失败：{error}"
+en = "Recording failed: {error}"
+
+[status_recording_task_failed]
+zh = "记录任务失败：{error}"
+en = "Recording task failed: {error}"
+
+[parity_none]
+zh = "无校验 (None)"
+en = "None"
+
+[parity_odd]
+zh = "奇校验 (Odd)"
+en = "Odd"
+
+[parity_even]
+zh = "偶校验 (Even)"
+en = "Even"
+
+[parity_mark]
+zh = "标记校验 (Mark)"
+en = "Mark"
+
+[parity_space]
+zh = "空格校验 (Space)"
+en = "Space"
+
+[parity_unknown]
+zh = "未知"
+en = "Unknown"
+
+[send_text_placeholder]
+zh = "输入要发送的文本，按 Enter 发送…"
+en = "Enter text to send, press Enter…"
+
+[send_hex_placeholder]
+zh = "输入十六进制字节（如 55 AA 01 0D），按 Enter 发送…"
+en = "Enter hex bytes (e.g. 55 AA 01 0D), press Enter…"
+
+[filter_placeholder]
+zh = "筛选关键词…"
+en = "Filter logs…"
+
+[baud_placeholder]
+zh = "波特率"
+en = "Baud rate"
+
+[badge_connected]
+zh = "已连"
+en = "Connected"
+
+[badge_connecting]
+zh = "连接中"
+en = "Connecting"
+
+[badge_reconnecting]
+zh = "重连中"
+en = "Reconnecting"
+
+[badge_closing]
+zh = "断开中"
+en = "Closing"
+
+[summary_reconnecting]
+zh = "串口重连中"
+en = "Serial Reconnecting"
+
+[summary_connecting]
+zh = "串口连接中"
+en = "Serial Connecting"
+
+[summary_recording]
+zh = "串口记录中"
+en = "Serial Recording"
+
+[tooltip_status_selected]
+zh = "串口: {state} · {port} · {baud} {frame}（Ctrl+Shift+U 打开串口面板）"
+en = "Serial: {state} · {port} · {baud} {frame} (Ctrl+Shift+U to open Serial panel)"
+
+[tooltip_status_unselected]
+zh = "串口: {state}（Ctrl+Shift+U 打开串口面板）"
+en = "Serial: {state} (Ctrl+Shift+U to open Serial panel)"
+
+[err_invalid_baud]
+zh = "请输入大于 0 的整数波特率"
+en = "Enter a positive integer baud rate"
+
+[prompt_record_dir]
+zh = "选择串口原始记录保存的父目录（将新建独立记录子目录）"
+en = "Choose parent directory for raw serial recording (a new subdirectory will be created)"
+
+[no_ports_detected]
+zh = "未检测到串口"
+en = "No Serial Ports"
+
+[select_port]
+zh = "选择串口"
+en = "Select Port"
+
+[tooltip_port_selected]
+zh = "端口：{port}\n名称：{name}\n设备标识：{device_id}"
+en = "Port: {port}\nName: {name}\nDevice ID: {device_id}"
+
+[no_friendly_name]
+zh = "无附加名称"
+en = "No friendly name"
+
+[tooltip_port_unselected]
+zh = "选择本机真实枚举到的串口设备（不会在启动时自动连接）"
+en = "Select a detected local serial device (never auto-connects on startup)"
+
+[menu_local_ports]
+zh = "本机串口设备"
+en = "Local Serial Ports"
+
+[menu_no_ports]
+zh = "未发现可用串口，请连接设备后点击刷新"
+en = "No serial ports found; connect a device and click Refresh"
+
+[action_refresh]
+zh = "刷新"
+en = "Refresh"
+
+[tooltip_refresh]
+zh = "重新枚举当前连接的串口（不打开端口）"
+en = "Re-scan connected serial ports without opening them"
+
+[tooltip_baud]
+zh = "波特率：{baud} bps（断开状态下可修改）"
+en = "Baud rate: {baud} bps (editable while disconnected)"
+
+[menu_common_bauds]
+zh = "常用波特率"
+en = "Common Baud Rates"
+
+[menu_custom_baud]
+zh = "自定义波特率…"
+en = "Custom Baud Rate…"
+
+[tooltip_frame]
+zh = "串口帧格式：{frame}（数据位 {data_bits} · 校验位 {parity} · 停止位 {stop_bits}）"
+en = "Frame format: {frame} (Data {data_bits} · Parity {parity} · Stop {stop_bits})"
+
+[menu_data_bits]
+zh = "数据位"
+en = "Data Bits"
+
+[data_bits_item]
+zh = "{bits} 位"
+en = "{bits} bits"
+
+[menu_parity]
+zh = "校验位"
+en = "Parity"
+
+[menu_stop_bits]
+zh = "停止位"
+en = "Stop Bits"
+
+[stop_bits_1]
+zh = "1 位"
+en = "1 bit"
+
+[stop_bits_2]
+zh = "2 位"
+en = "2 bits"
+
+[action_connect]
+zh = "连接"
+en = "Connect"
+
+[tooltip_connect]
+zh = "打开并连接已选串口"
+en = "Open and connect to the selected serial port"
+
+[action_disconnect]
+zh = "断开"
+en = "Disconnect"
+
+[tooltip_disconnect]
+zh = "关闭当前串口会话并释放端口"
+en = "Close the current serial session and release the port"
+
+[action_disconnecting]
+zh = "正在断开…"
+en = "Disconnecting…"
+
+[action_reconnect]
+zh = "重连"
+en = "Reconnect"
+
+[tooltip_reconnect]
+zh = "按已选设备身份等待并重新连接（不盲连其他 COM 口）"
+en = "Wait for and reconnect to the selected device by identity (never connects blindly to another port)"
+
+[action_apply]
+zh = "应用"
+en = "Apply"
+
+[tooltip_cancel_custom_baud]
+zh = "取消自定义波特率"
+en = "Cancel custom baud rate"
+
+[pill_recording]
+zh = "记录中"
+en = "Recording"
+
+[action_stop_record]
+zh = "停止记录"
+en = "Stop Recording"
+
+[tooltip_stop_record]
+zh = "刷盘并结束原始字节记录"
+en = "Flush to disk and stop raw byte recording"
+
+[action_record]
+zh = "记录"
+en = "Record"
+
+[tooltip_record_connected]
+zh = "将 RX 原始串口字节流分片轮转写盘（含缺口记录）"
+en = "Record raw RX byte stream to rotating chunk files (with gap tracking)"
+
+[tooltip_record_disconnected]
+zh = "连接串口后可开启 RX 原始字节流记录"
+en = "Connect to a serial port to start raw RX recording"
+
+[label_rx]
+zh = "接收"
+en = "RX"
+
+[format_text]
+zh = "文本"
+en = "Text"
+
+[tooltip_rx_text]
+zh = "按 UTF-8 流式文本显示"
+en = "Display as UTF-8 streaming text"
+
+[tooltip_rx_hex]
+zh = "按十六进制字节显示（含换行符与原始字节）"
+en = "Display as hexadecimal bytes (including newlines and raw bytes)"
+
+[action_timestamps]
+zh = "时间戳"
+en = "Timestamps"
+
+[tooltip_timestamps]
+zh = "显示主机接收时间戳（UTC，代表主机接收时刻，非 MCU 精确发生时刻）"
+en = "Show host receive timestamps (UTC, reflecting host arrival time rather than exact MCU time)"
+
+[action_follow]
+zh = "跟随"
+en = "Follow"
+
+[action_follow_paused]
+zh = "已暂停滚动"
+en = "Paused"
+
+[tooltip_follow_on]
+zh = "自动滚动到底部：开（点击暂停滚动，后台读取不中断）"
+en = "Auto-scroll to bottom: On (click to pause scrolling; background reading continues)"
+
+[tooltip_follow_off]
+zh = "自动滚动已暂停（后台仍在持续接收，点击恢复跟随到底部）"
+en = "Auto-scroll paused (background reading continues; click to resume following)"
+
+[tooltip_clear_filter]
+zh = "清空筛选关键词"
+en = "Clear filter keyword"
+
+[action_export]
+zh = "导出"
+en = "Export"
+
+[tooltip_export]
+zh = "按当前文本/HEX视图与筛选条件导出日志快照到新文件"
+en = "Export the current Text/HEX view and filter results to a new file"
+
+[tooltip_clear_log]
+zh = "清空当前显示缓冲（不影响正在进行的原始盘记录）"
+en = "Clear display buffer (does not affect ongoing raw disk recording)"
+
+[target_context_preset]
+zh = "参考上下文：{preset} / {target}（非设备身份依据）"
+en = "Reference context: {preset} / {target} (not used for device identity)"
+
+[target_context_only]
+zh = "参考上下文：{target}（非设备身份依据）"
+en = "Reference context: {target} (not used for device identity)"
+
+[badge_display_gap]
+zh = "显示缺口：丢失 {bytes} B"
+en = "Display gap: {bytes} B lost"
+
+[badge_recording_gap]
+zh = "记录缺口：丢失 {bytes} B"
+en = "Recording gap: {bytes} B lost"
+
+[badge_evicted]
+zh = "已滚动淘汰 {lines} 行 ({size})"
+en = "Evicted {lines} line(s) ({size})"
+
+[buffer_summary]
+zh = "{lines} 行 · {size}"
+en = "{lines} lines · {size}"
+
+[empty_filter_no_match]
+zh = "当前筛选关键词无匹配日志（清空筛选框以查看全部缓冲内容）"
+en = "No logs match the current filter (clear the filter box to view all buffered lines)"
+
+[empty_connected_waiting]
+zh = "已连接串口，等待收发数据…"
+en = "Serial port connected; waiting for data…"
+
+[empty_scanning]
+zh = "正在扫描本机串口设备…"
+en = "Scanning local serial ports…"
+
+[empty_no_ports]
+zh = "未检测到可用串口设备。连接设备后点击「刷新」重新扫描。"
+en = "No serial ports detected. Connect a device and click Refresh to scan again."
+
+[empty_ready_to_connect]
+zh = "请选择端口与通信格式，点击「连接」开始监视串口输出。"
+en = "Select a port and frame format, then click Connect to start monitoring serial output."
+
+[tooltip_tx_newline]
+zh = "发送附加换行：{newline}"
+en = "Append line ending: {newline}"
+
+[menu_tx_newline]
+zh = "发送换行策略"
+en = "Transmit Line Ending"
+
+[label_tx]
+zh = "发送"
+en = "TX"
+
+[tooltip_tx_text]
+zh = "以 UTF-8 文本编码发送"
+en = "Send as UTF-8 encoded text"
+
+[tooltip_tx_hex]
+zh = "以十六进制字节对编码发送（允许空格分隔）"
+en = "Send as hexadecimal byte pairs (spaces allowed)"
+
+[action_send]
+zh = "发送"
+en = "Send"
+
+[tooltip_send_connected]
+zh = "向当前串口发送数据 (Enter)"
+en = "Send data to the active serial port (Enter)"
+
+[tooltip_send_disconnected]
+zh = "请先连接串口后再发送"
+en = "Connect to a serial port before sending"
+
+[state_disconnected]
+zh = "未连接"
+en = "Disconnected"
+
+[state_connecting]
+zh = "连接中…"
+en = "Connecting…"
+
+[state_connected]
+zh = "已连接"
+en = "Connected"
+
+[state_closing]
+zh = "断开中…"
+en = "Disconnecting…"
+
+[state_reconnecting]
+zh = "重连中…"
+en = "Reconnecting…"
+
+[newline_none_short]
+zh = "无换行"
+en = "No NL"
+
+[newline_none_long]
+zh = "无换行 (None)"
+en = "None"

@@ -1,0 +1,91 @@
+[keep_and_close]
+zh = "保留草稿并退出"
+en = "Keep drafts and exit"
+
+[setting]
+zh = "退出时提供保留草稿选项"
+en = "Offer to keep drafts when exiting"
+
+[privacy]
+zh = "仅在关闭整个窗口时由你确认保留。未保存正文将以明文存放在本机，恢复后成为新的未命名文件，需另行保存。"
+en = "Only keeps unsaved text after your confirmation when closing the whole window. Copies are stored as plain text on this computer and restored as new untitled files that need to be saved separately."
+
+[available]
+zh = "本机有退出时保留的草稿，可恢复到新标签页。"
+en = "Drafts kept during exit are available on this computer. Restore them into new tabs."
+
+[open]
+zh = "查看退出草稿"
+en = "Show exit drafts"
+
+[restore]
+zh = "恢复到新标签页"
+en = "Restore into new tabs"
+
+[later]
+zh = "稍后处理"
+en = "Later"
+
+[clear]
+zh = "清除本机草稿…"
+en = "Clear local drafts…"
+
+[clear_confirm]
+zh = "清除后将无法再从这些副本恢复。已打开的标签页不受影响。"
+en = "Clearing removes these recovery copies. Tabs that are already open are unaffected."
+
+[confirm_clear]
+zh = "确认清除副本"
+en = "Confirm clearing copies"
+
+[cancel]
+zh = "取消"
+en = "Cancel"
+
+[busy]
+zh = "正在处理本机草稿…"
+en = "Processing local drafts…"
+
+[invalid]
+zh = "草稿包无效或版本不受支持。原副本已保留，可明确清除后重试。"
+en = "The draft package is invalid or uses an unsupported version. The copy is preserved and can be cleared explicitly."
+
+[io_failed]
+zh = "本机草稿操作失败。窗口中的未保存内容保持不变。"
+en = "The local draft operation failed. Unsaved text in the window is unchanged."
+
+[exists]
+zh = "已有退出草稿，未覆盖旧副本。请先恢复或明确清除旧草稿。"
+en = "Exit drafts already exist. The old copies were preserved. Restore or explicitly clear them first."
+
+[changed]
+zh = "关闭已取消，或文档状态已变化。未关闭任何标签页，请重新确认。"
+en = "Closing was cancelled or document state changed. No tabs were closed. Please confirm again."
+
+[unavailable]
+zh = "当前不能保留草稿。请先完成输入、保存或文件冲突处理，再确认关闭整个窗口。"
+en = "Drafts cannot be kept now. Finish composition, saving or file conflict handling before confirming window close."
+
+[too_large]
+zh = "退出草稿最多保留 32 个文档，单个正文 8 MiB，正文合计 32 MiB。请先保存部分文档。"
+en = "Exit drafts support up to 32 documents, 8 MiB per text and 32 MiB total text. Save some documents first."
+
+[cancelled]
+zh = "草稿操作已取消或超时。"
+en = "The draft operation was cancelled or timed out."
+
+[restored]
+zh = "草稿已恢复为未命名的修改页。本机副本仍保留，保存文件后可明确清除。"
+en = "Drafts were restored as modified untitled tabs. Local copies remain available and can be cleared after saving the files."
+
+[restored_name]
+zh = "{name}（恢复草稿）"
+en = "{name} (recovered draft)"
+
+[unnamed]
+zh = "未命名草稿"
+en = "Untitled draft"
+
+[empty]
+zh = "本机没有退出草稿。"
+en = "There are no exit drafts on this computer."

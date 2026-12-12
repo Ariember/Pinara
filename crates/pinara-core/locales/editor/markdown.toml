@@ -1,0 +1,243 @@
+[preview_timeout]
+zh = "Markdown 预览超时，请编辑文档或重新打开预览。"
+en = "Markdown preview timed out. Edit the document or reopen the preview."
+
+[copy]
+zh = "复制"
+en = "Copy"
+
+[line_count_one]
+zh = "1 行"
+en = "1 line"
+
+[line_count_many]
+zh = "{count} 行"
+en = "{count} lines"
+
+[edit_table_source]
+zh = "编辑表格源码"
+en = "Edit table source"
+
+[callout_abstract]
+zh = "摘要"
+en = "Abstract"
+
+[callout_tip]
+zh = "提示"
+en = "Tip"
+
+[callout_note]
+zh = "笔记"
+en = "Note"
+
+[callout_success]
+zh = "结论"
+en = "Success"
+
+[callout_question]
+zh = "思考"
+en = "Question"
+
+[callout_warning]
+zh = "注意"
+en = "Warning"
+
+[callout_danger]
+zh = "警示"
+en = "Danger"
+
+[callout_example]
+zh = "示例"
+en = "Example"
+
+[callout_quote]
+zh = "引用"
+en = "Quote"
+
+[frontmatter_title]
+zh = "笔记属性"
+en = "Properties"
+
+[frontmatter_add_property]
+zh = "+ 添加属性"
+en = "+ Add property"
+
+[frontmatter_nested]
+zh = "(嵌套结构)"
+en = "(nested)"
+
+[raw_html_isolated]
+zh = "HTML 原文（安全隔离，未执行）"
+en = "Raw HTML (sandboxed, not executed)"
+
+[remote_image_blocked]
+zh = "远程图片未自动加载（隐私保护）：{label}"
+en = "Remote image not loaded automatically (privacy protection): {label}"
+
+[open_in_browser]
+zh = "在浏览器打开"
+en = "Open in browser"
+
+[local_image_label]
+zh = "本地图片：{target}"
+en = "Local image: {target}"
+
+[empty_editor_placeholder]
+zh = "点击此处开始输入 Markdown 内容…"
+en = "Click here to start typing Markdown…"
+
+[footnotes_title]
+zh = "脚注"
+en = "Footnotes"
+
+[mermaid_tab_diagram]
+zh = "图表"
+en = "Diagram"
+
+[mermaid_tab_source]
+zh = "源码"
+en = "Source"
+
+[mermaid_kind_flowchart]
+zh = "流程图"
+en = "Flowchart"
+
+[mermaid_kind_sequence]
+zh = "时序图"
+en = "Sequence"
+
+[mermaid_kind_state]
+zh = "状态图"
+en = "State"
+
+[mermaid_kind_class]
+zh = "类图"
+en = "Class"
+
+[mermaid_kind_er]
+zh = "ER 图"
+en = "ER Diagram"
+
+[mermaid_kind_pie]
+zh = "饼图"
+en = "Pie Chart"
+
+[mermaid_kind_mindmap]
+zh = "思维导图"
+en = "Mindmap"
+
+[mermaid_kind_gantt]
+zh = "甘特图"
+en = "Gantt"
+
+[mermaid_err_empty]
+zh = "Mermaid 代码块为空"
+en = "Mermaid code block is empty"
+
+[mermaid_err_unsupported]
+zh = "暂不支持 Mermaid 的 `{diagram_type}` 图表类型，已自动保留源码展示"
+en = "Mermaid diagram type `{diagram_type}` is not supported yet; showing source code instead"
+
+[mermaid_err_syntax]
+zh = "Mermaid 语法解析失败（第 {line} 行）：{message}"
+en = "Mermaid syntax error (line {line}): {message}"
+
+[mermaid_err_too_large]
+zh = "Mermaid 图表规模超出安全渲染上限：{message}"
+en = "Mermaid diagram exceeds safe rendering limits: {message}"
+
+[mermaid_unrecognized_header]
+zh = "无法识别的 Mermaid 图表声明 `{header}`"
+en = "Unrecognized Mermaid diagram header `{header}`"
+
+[mermaid_flowchart_too_many_nodes]
+zh = "流程图节点数超过上限 {max}"
+en = "Flowchart node count exceeds limit ({max})"
+
+[mermaid_flowchart_too_many_edges]
+zh = "流程图连线数超过上限 {max}"
+en = "Flowchart edge count exceeds limit ({max})"
+
+[mermaid_flowchart_empty]
+zh = "流程图中未解析到有效节点或连线"
+en = "No valid nodes or edges found in flowchart"
+
+[mermaid_flowchart_parse_stmt]
+zh = "无法解析流程图语句：`{stmt}`"
+en = "Unable to parse flowchart statement: `{stmt}`"
+
+[mermaid_flowchart_missing_target]
+zh = "连线右侧缺少目标节点"
+en = "Missing target node after edge"
+
+[mermaid_sequence_too_many_participants]
+zh = "时序图参与者数量超过上限 {max}"
+en = "Sequence diagram participant count exceeds limit ({max})"
+
+[mermaid_sequence_too_many_items]
+zh = "时序图消息/块数量超过上限 {max}"
+en = "Sequence diagram message/block count exceeds limit ({max})"
+
+[mermaid_sequence_empty]
+zh = "时序图中未解析到有效参与者或消息"
+en = "No valid participants or messages found in sequence diagram"
+
+[mermaid_state_too_many_nodes]
+zh = "状态图节点数超过上限 {max}"
+en = "State diagram node count exceeds limit ({max})"
+
+[mermaid_state_empty]
+zh = "状态图中未解析到有效状态节点"
+en = "No valid state nodes found in state diagram"
+
+[mermaid_class_too_many_nodes]
+zh = "类图节点数超过上限 {max}"
+en = "Class diagram node count exceeds limit ({max})"
+
+[mermaid_class_empty]
+zh = "类图中未解析到有效类定义或关系"
+en = "No valid class definitions or relationships found in class diagram"
+
+[mermaid_er_too_many_entities]
+zh = "ER 图实体数超过上限 {max}"
+en = "ER diagram entity count exceeds limit ({max})"
+
+[mermaid_er_empty]
+zh = "ER 图中未解析到有效实体或关系"
+en = "No valid entities or relationships found in ER diagram"
+
+[mermaid_pie_invalid_value]
+zh = "饼图数值无效：`{value}`"
+en = "Invalid pie chart value: `{value}`"
+
+[mermaid_pie_non_negative]
+zh = "饼图数值必须为非负有限实数"
+en = "Pie chart values must be non-negative finite numbers"
+
+[mermaid_pie_too_many_slices]
+zh = "饼图分片数超过上限 {max}"
+en = "Pie chart slice count exceeds limit ({max})"
+
+[mermaid_pie_empty]
+zh = "饼图中未解析到有效数据分片"
+en = "No valid data slices found in pie chart"
+
+[mermaid_mindmap_too_many_nodes]
+zh = "思维导图节点数超过上限 {max}"
+en = "Mindmap node count exceeds limit ({max})"
+
+[mermaid_mindmap_no_root]
+zh = "思维导图中未解析到根节点"
+en = "No root node found in mindmap"
+
+[gantt_default_section]
+zh = "默认阶段"
+en = "Default section"
+
+[mermaid_gantt_too_many_tasks]
+zh = "甘特图任务数超过上限 {max}"
+en = "Gantt chart task count exceeds limit ({max})"
+
+[mermaid_gantt_empty]
+zh = "甘特图中未解析到有效任务条目"
+en = "No valid tasks found in Gantt chart"

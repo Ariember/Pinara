@@ -1,0 +1,323 @@
+[gdb_missing_breakpoint_number]
+zh = "GDB 缺少断点编号"
+en = "GDB response is missing breakpoint number"
+
+[gdb_missing_breakpoint_record]
+zh = "GDB 缺少断点记录"
+en = "GDB response is missing breakpoint record"
+
+[target_state_changed]
+zh = "目标状态已改变"
+en = "Target state has changed"
+
+[halt_before_edit_breakpoints]
+zh = "请先暂停目标再修改断点"
+en = "Pause the target before modifying breakpoints"
+
+[breakpoint_not_single_line]
+zh = "断点未解析到单一源码行"
+en = "Breakpoint did not resolve to a single source line"
+
+[gdb_missing_field]
+zh = "GDB 响应缺少 {key}"
+en = "GDB response is missing {key}"
+
+[gdb_missing_list]
+zh = "GDB 响应缺少列表"
+en = "GDB response is missing a list"
+
+[gdb_list_item_missing_fields]
+zh = "GDB 列表项缺少字段"
+en = "GDB list item is missing fields"
+
+[missing_frame_level]
+zh = "缺少栈帧编号"
+en = "Missing stack frame level"
+
+[missing_variable_name]
+zh = "缺少变量名"
+en = "Missing variable name"
+
+[missing_register_names]
+zh = "缺少寄存器名称列表"
+en = "Missing register name list"
+
+[invalid_register_name_format]
+zh = "寄存器名称格式错误"
+en = "Invalid register name format"
+
+[missing_cortex_m_registers]
+zh = "未找到 Cortex-M 核心寄存器"
+en = "No Cortex-M core registers found"
+
+[missing_register_number]
+zh = "缺少寄存器编号"
+en = "Missing register number"
+
+[register_unavailable]
+zh = "不可用"
+en = "Unavailable"
+
+[stop_expired]
+zh = "停点已过期"
+en = "Stop point has expired"
+
+[stop_missing_thread]
+zh = "停点缺少线程编号"
+en = "Stop point is missing thread ID"
+
+[eval_expression_rules]
+zh = "支持变量、成员、下标与简单四则运算（最多 256 字节）"
+en = "Supports variables, fields, subscripts, and basic arithmetic (up to 256 bytes)"
+
+[eval_result_invalid_format]
+zh = "表达式结果格式错误"
+en = "Invalid expression result format"
+
+[state_preparing]
+zh = "正在核验 ELF 快照"
+en = "Verifying ELF snapshot"
+
+[state_connecting]
+zh = "正在连接目标"
+en = "Connecting to target"
+
+[state_programming]
+zh = "正在下载固件"
+en = "Downloading firmware"
+
+[state_verifying]
+zh = "下载完成，正在校验 Flash"
+en = "Download complete; verifying Flash"
+
+[state_verified]
+zh = "Flash 内容校验通过"
+en = "Flash verification passed"
+
+[state_halted]
+zh = "目标已暂停"
+en = "Target halted"
+
+[state_running]
+zh = "目标运行中"
+en = "Target running"
+
+[state_entry_unavailable]
+zh = "入口断点不可用，目标保持在复位后暂停位置"
+en = "Entry breakpoint unavailable; target remains halted after reset"
+
+[state_stopping]
+zh = "正在断开调试"
+en = "Disconnecting debugger"
+
+[state_disconnected]
+zh = "连接已丢失，目标状态未知"
+en = "Connection lost; target state unknown"
+
+[state_failed]
+zh = "调试失败"
+en = "Debug failed"
+
+[state_idle]
+zh = "调试会话已结束"
+en = "Debug session ended"
+
+[profile_not_found]
+zh = "板卡配置不存在"
+en = "Device profile not found"
+
+[artifact_requires_dwarf_and_stable]
+zh = "需要包含内嵌调试信息且构建期间源码稳定的 ELF 快照"
+en = "Requires an ELF snapshot with embedded debug info built from unmodified sources"
+
+[artifact_missing_debug_line]
+zh = "产物缺少源码行表 (.debug_line)，允许烧录校验，但无法执行源码单步调试"
+en = "Artifact lacks source line tables (.debug_line); flash & verify is supported, but source-level debugging is unavailable"
+
+[artifact_split_dwarf_unsupported]
+zh = "产物引用分离调试信息 (.dwo/debuglink)，暂不支持完整源码调试"
+en = "Artifact references split debug info (.dwo/debuglink); full source debugging is unavailable"
+
+[artifact_compressed_dwarf_unsupported]
+zh = "产物调试段采用了不受支持或损坏的压缩格式，无法启动源码调试"
+en = "Artifact uses unsupported or corrupt compressed debug sections; source debugging is unavailable"
+
+[flash_write_failed]
+zh = "绑定烧录镜像写入失败：{err}"
+en = "Failed to program bound flash image: {err}"
+
+[op_source_debug]
+zh = "源码调试"
+en = "Source debugging"
+
+[cancelled_before_connect]
+zh = "连接前已取消"
+en = "Cancelled before connecting"
+
+[snapshot_missing_parent_dir]
+zh = "快照缺少父目录"
+en = "Snapshot path has no parent directory"
+
+[wait_exit_timeout]
+zh = "等待 {name} 退出超时"
+en = "Timed out waiting for {name} to exit"
+
+[abnormal_exit]
+zh = "{name} 异常退出：{status}"
+en = "{name} exited abnormally: {status}"
+
+[flash_verify_failed]
+zh = "Flash 内容校验失败：{err}"
+en = "Flash verification failed: {err}"
+
+[gdb_target_disconnected]
+zh = "GDB 目标已断开"
+en = "GDB target disconnected"
+
+[openocd_not_listening]
+zh = "OpenOCD 未进入监听状态：{last}"
+en = "OpenOCD did not start listening: {last}"
+
+[openocd_listen_timeout]
+zh = "等待 OpenOCD 监听超时"
+en = "Timed out waiting for OpenOCD to listen"
+
+[openocd_exited]
+zh = "OpenOCD 已退出"
+en = "OpenOCD exited"
+
+[openocd_read_output_failed]
+zh = "读取 OpenOCD 输出失败：{err}"
+en = "Failed to read OpenOCD output: {err}"
+
+[gdb_pipe_broken]
+zh = "GDB 协议管道中断：{err}"
+en = "GDB protocol pipe broken: {err}"
+
+[gdb_stream_closed]
+zh = "GDB 协议流已关闭"
+en = "GDB protocol stream closed"
+
+[gdb_command_timeout]
+zh = "GDB 命令超时：{name}"
+en = "GDB command timed out: {name}"
+
+[wait_target_state_timeout]
+zh = "等待目标状态 {state} 超时"
+en = "Timed out waiting for target state {state}"
+
+[wait_gdb_exec_timeout]
+zh = "等待 GDB 运行状态超时"
+en = "Timed out waiting for GDB execution state"
+
+[unexpected_mi_response]
+zh = "意外的响应 ^{class}"
+en = "Unexpected response ^{class}"
+
+[svd_read_failed]
+zh = "读取 SVD 文件失败：{err}"
+en = "Failed to read SVD file: {err}"
+
+[svd_not_a_file]
+zh = "SVD 路径不是普通文件：{path}"
+en = "SVD path is not a regular file: {path}"
+
+[svd_file_too_large]
+zh = "SVD 文件超出 64 MiB 安全上限（{bytes} 字节）"
+en = "SVD file exceeds the 64 MiB safety limit ({bytes} bytes)"
+
+[svd_side_effect_blocked]
+zh = "已拦截自动读取含副作用或只写寄存器 {name}，请点击显式读取"
+en = "Blocked automatic read of side-effect or write-only register {name}; use explicit read"
+
+[memory_invalid_address]
+zh = "无法解析起始地址或表达式：{expr}"
+en = "Cannot resolve start address or expression: {expr}"
+
+[memory_unreadable_range]
+zh = "地址区间 0x{start:08X}..0x{end:08X} 未映射或读取失败"
+en = "Address range 0x{start:08X}..0x{end:08X} is unmapped or unreadable"
+
+[watch_child_not_found]
+zh = "未找到子成员路径：{segment}"
+en = "Child member path not found: {segment}"
+
+[fault_stack_read_failed]
+zh = "读取异常压栈帧失败（0x{sp:08X}）：{err}"
+en = "Failed to read exception stack frame at 0x{sp:08X}: {err}"
+
+[live_watch_unresolved_while_running]
+zh = "运行中暂未在 ELF 符号表找到该表达式，首次暂停后自动解析偏移"
+en = "Not a direct ELF global symbol; pause once to resolve member offset"
+
+[live_watch_unavailable]
+zh = "OpenOCD 后台采样通道未就绪：{err}"
+en = "OpenOCD background sampling channel unavailable: {err}"
+
+[rtt_start_failed]
+zh = "启动 OpenOCD RTT 失败：{err}"
+en = "Failed to start OpenOCD RTT: {err}"
+
+[rtt_not_running]
+zh = "RTT 通道尚未启动"
+en = "RTT channel is not running"
+
+[chip_not_found]
+zh = "目标芯片配置不存在：{chip}"
+en = "Target chip specification not found: {chip}"
+
+[pyocd_not_listening]
+zh = "pyOCD GDB Server 未进入监听状态：{last}"
+en = "pyOCD GDB Server did not start listening: {last}"
+
+[pyocd_listen_timeout]
+zh = "等待 pyOCD GDB Server 监听超时"
+en = "Timed out waiting for pyOCD GDB Server to listen"
+
+[pyocd_exited]
+zh = "pyOCD GDB Server 已退出"
+en = "pyOCD GDB Server exited"
+
+[segment_verify_mismatch]
+zh = "多加载段校验失败（段 #{index} @ 0x{addr:08X}，{size} B）：{detail}"
+en = "Multi-segment verification failed (segment #{index} @ 0x{addr:08X}, {size} B): {detail}"
+
+[verify_missing_evidence]
+zh = "调试下载校验返回完成，但缺少设备端实际校验字节证据，拒绝标记为已校验"
+en = "Verification command completed without device-side verified byte count evidence; refusing to mark Flash as verified"
+
+[reset_halt_failed]
+zh = "调试启动后复位暂停（reset halt）失败：{err}"
+en = "Target reset halt failed after programming: {err}"
+
+[watch_limit_exceeded]
+zh = "Watch 表达式数量已达上限（最多 {max} 项）"
+en = "Watch expression limit exceeded (up to {max} items)"
+
+[svd_register_batch_limit_exceeded]
+zh = "单组 SVD 外设读取请求超出上限（最多 {max} 项）"
+en = "SVD peripheral register read batch exceeds safety limit (max {max})"
+
+[memory_invalid_address_with_reason]
+zh = "无法解析起始地址或表达式 `{expr}`：{reason}"
+en = "Cannot resolve start address or expression `{expr}`: {reason}"
+
+[live_watch_requires_static_symbol]
+zh = "仅支持全局变量或静态结构体/数组成员（局部栈或寄存器变量请使用栈与观察面板）"
+en = "Live Watch supports static/global variables and members only (use Stack & Watch for local/stack variables)"
+
+[rtt_peer_disconnected]
+zh = "OpenOCD RTT 数据通道已断开（对端关闭连接）"
+en = "OpenOCD RTT data stream disconnected (peer closed connection)"
+
+[rtt_read_failed]
+zh = "OpenOCD RTT 读取失败：{err}"
+en = "OpenOCD RTT uplink read failed: {err}"
+
+[rtt_write_failed]
+zh = "OpenOCD RTT 写入失败：{err}"
+en = "OpenOCD RTT downlink write failed: {err}"
+
+[rtt_stop_cleanup_failed]
+zh = "停止 OpenOCD RTT 清理失败：{err}"
+en = "OpenOCD RTT stop cleanup failed: {err}"

@@ -1,0 +1,17 @@
+pub mod breadcrumb_picker;
+pub mod build_output;
+pub mod cmake_project;
+pub mod diagnostics;
+pub mod editor_bars;
+pub mod editor_context;
+pub mod git;
+pub mod log_highlight;
+pub mod lsp_status;
+pub mod outline;
+pub mod quick_install;
+pub mod settings;
+pub mod status_bar;
+pub mod terminal;
+pub mod tools_settings;
+pub mod workspace_search;
+pub mod workspace_trust;

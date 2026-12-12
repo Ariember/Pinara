@@ -1,0 +1,455 @@
+[undo]
+zh = "撤销编辑"
+en = "Undo edit"
+
+[redo]
+zh = "重做编辑"
+en = "Redo edit"
+
+[cut]
+zh = "剪切所选文本"
+en = "Cut text"
+
+[copy]
+zh = "复制所选文本"
+en = "Copy text"
+
+[paste]
+zh = "粘贴剪贴板文本"
+en = "Paste text"
+
+[select_all]
+zh = "选择全文"
+en = "Select document"
+
+[line_comment]
+zh = "添加或移除行注释"
+en = "Add or remove line comments"
+
+[block_comment]
+zh = "添加或移除块注释"
+en = "Add or remove block comment"
+
+[delete_line]
+zh = "移除当前行"
+en = "Remove current lines"
+
+[delete_to_start]
+zh = "清除光标前的行内容"
+en = "Delete to line start"
+
+[delete_to_end]
+zh = "清除光标后的行内容"
+en = "Delete to line end"
+
+[delete_left]
+zh = "删除光标前的字符"
+en = "Delete previous character"
+
+[delete_right]
+zh = "删除光标后的字符"
+en = "Delete next character"
+
+[move_left]
+zh = "向左移动光标"
+en = "Move caret left"
+
+[move_right]
+zh = "向右移动光标"
+en = "Move caret right"
+
+[move_up]
+zh = "向上移动光标"
+en = "Move caret up"
+
+[move_down]
+zh = "向下移动光标"
+en = "Move caret down"
+
+[move_home]
+zh = "移至显示行开头"
+en = "Go to visual line start"
+
+[move_end]
+zh = "移至显示行末尾"
+en = "Go to visual line end"
+
+[logical_start]
+zh = "移至文本行开头"
+en = "Go to logical line start"
+
+[logical_end]
+zh = "移至文本行末尾"
+en = "Go to logical line end"
+
+[previous_paragraph]
+zh = "移至前一个段落"
+en = "Go to previous paragraph"
+
+[next_paragraph]
+zh = "移至后一个段落"
+en = "Go to next paragraph"
+
+[select_previous_paragraph]
+zh = "向前扩选一个段落"
+en = "Select to previous paragraph"
+
+[select_next_paragraph]
+zh = "向后扩选一个段落"
+en = "Select to next paragraph"
+
+[cut_to_end]
+zh = "剪切光标后的行内容"
+en = "Cut to line end"
+
+[transpose]
+zh = "互换光标旁的字符"
+en = "Swap adjacent characters"
+
+[line_break]
+zh = "原位插入换行"
+en = "Insert newline without moving caret"
+
+[insert_above]
+zh = "在当前行前新增空行"
+en = "Insert blank line above"
+
+[insert_below]
+zh = "在当前行后新增空行"
+en = "Insert blank line below"
+
+[center_cursor]
+zh = "将光标行置于视区中央"
+en = "Center caret in view"
+
+[indent]
+zh = "右移行缩进"
+en = "Indent selected lines"
+
+[outdent]
+zh = "左移行缩进"
+en = "Outdent selected lines"
+
+[lines_up]
+zh = "将当前行上移"
+en = "Move selected lines up"
+
+[lines_down]
+zh = "将当前行下移"
+en = "Move selected lines down"
+
+[copy_up]
+zh = "在上方创建行副本"
+en = "Duplicate selected lines above"
+
+[copy_down]
+zh = "在下方创建行副本"
+en = "Duplicate selected lines below"
+
+[join_lines]
+zh = "连接相邻文本行"
+en = "Join selected lines"
+
+[expand_selection]
+zh = "扩大当前选择"
+en = "Expand current selection"
+
+[shrink_selection]
+zh = "恢复上一次扩选"
+en = "Restore previous selection"
+
+[cursor_above]
+zh = "向上一行增加光标"
+en = "Add caret on preceding line"
+
+[cursor_below]
+zh = "向下一行增加光标"
+en = "Add caret on following line"
+
+[next_occurrence]
+zh = "追加下一处相同文本"
+en = "Add next text occurrence"
+
+[skip_occurrence]
+zh = "跳过本次匹配并继续选择"
+en = "Skip current occurrence"
+
+[all_occurrences]
+zh = "选择每一处相同文本"
+en = "Select every text occurrence"
+
+[single_cursor]
+zh = "清除附加光标"
+en = "Clear additional carets"
+
+[line_end_cursors]
+zh = "为所选行添加末尾光标"
+en = "Add carets at selected line ends"
+
+[cursor_undo]
+zh = "返回上一组选区"
+en = "Undo selection change"
+
+[cursor_redo]
+zh = "前进到下一组选区"
+en = "Redo selection change"
+
+[column_up]
+zh = "向上延伸矩形选区"
+en = "Extend rectangle upward"
+
+[column_down]
+zh = "向下延伸矩形选区"
+en = "Extend rectangle downward"
+
+[column_left]
+zh = "向左调整矩形选区"
+en = "Extend rectangle leftward"
+
+[column_right]
+zh = "向右调整矩形选区"
+en = "Extend rectangle rightward"
+
+[match_bracket]
+zh = "定位配对括号"
+en = "Go to paired bracket"
+
+[uppercase]
+zh = "将字母改为大写"
+en = "Make letters uppercase"
+
+[lowercase]
+zh = "将字母改为小写"
+en = "Make letters lowercase"
+
+[titlecase]
+zh = "将各词首字母改为大写"
+en = "Capitalize each word"
+
+[sort_ascending]
+zh = "行排序（升序）"
+en = "Sort selected lines A–Z"
+
+[sort_descending]
+zh = "行排序（降序）"
+en = "Sort selected lines Z–A"
+
+[trim_trailing]
+zh = "移除行末空白"
+en = "Remove trailing whitespace"
+
+[decode_unicode]
+zh = "还原 Unicode 转义字符"
+en = "Decode Unicode escapes"
+
+[encode_unicode]
+zh = "生成 Unicode 转义字符"
+en = "Encode Unicode escapes"
+
+[pretty_json]
+zh = "排版 JSON 文本"
+en = "Format JSON text"
+
+[compact_json]
+zh = "移除 JSON 布局空白"
+en = "Remove JSON formatting whitespace"
+
+[use_spaces]
+zh = "此标签使用空格缩进"
+en = "Use spaces in this tab"
+
+[use_tabs]
+zh = "此标签使用 Tab 缩进"
+en = "Use tabs in this tab"
+
+[convert_spaces]
+zh = "把现有缩进改为空格"
+en = "Convert existing indentation to spaces"
+
+[convert_tabs]
+zh = "把现有缩进改为 Tab"
+en = "Convert existing indentation to tabs"
+
+[detect_indent]
+zh = "识别本文的缩进习惯"
+en = "Infer indentation from this document"
+
+[fold]
+zh = "收起所在代码块"
+en = "Collapse current block"
+
+[unfold]
+zh = "展开所在代码块"
+en = "Expand current block"
+
+[toggle_fold]
+zh = "切换代码块展开状态"
+en = "Toggle current block"
+
+[fold_recursive]
+zh = "收起当前及内部代码块"
+en = "Collapse block and nested blocks"
+
+[unfold_recursive]
+zh = "展开当前及内部代码块"
+en = "Expand block and nested blocks"
+
+[fold_all]
+zh = "收起所有代码块"
+en = "Collapse every code block"
+
+[unfold_all]
+zh = "展开所有代码块"
+en = "Expand every code block"
+
+[fold_level_1]
+zh = "收起第 1 层代码块"
+en = "Collapse nesting level 1"
+
+[fold_level_2]
+zh = "收起第 2 层代码块"
+en = "Collapse nesting level 2"
+
+[fold_level_3]
+zh = "收起第 3 层代码块"
+en = "Collapse nesting level 3"
+
+[fold_level_4]
+zh = "收起第 4 层代码块"
+en = "Collapse nesting level 4"
+
+[fold_level_5]
+zh = "收起第 5 层代码块"
+en = "Collapse nesting level 5"
+
+[fold_level_6]
+zh = "收起第 6 层代码块"
+en = "Collapse nesting level 6"
+
+[fold_level_7]
+zh = "收起第 7 层代码块"
+en = "Collapse nesting level 7"
+
+[composing]
+zh = "请先完成或取消输入法组词，再执行编辑命令。"
+en = "Finish or cancel the current input composition before running an editor command."
+
+[readonly]
+zh = "当前文档为只读，未修改文本。"
+en = "This document is read-only. Its text has not changed."
+
+[indent_unknown]
+zh = "本文没有足够的缩进信息，保留当前设置。"
+en = "There is not enough indentation to infer a style. The current setting is unchanged."
+
+[invalid_json]
+zh = "JSON 解析失败，原文保持不变。"
+en = "JSON could not be parsed. The original text is unchanged."
+
+[invalid_unicode]
+zh = "Unicode 转义不完整或包含无效码点，原文保持不变。"
+en = "A Unicode escape is incomplete or has an invalid code point. The original text is unchanged."
+
+[unsupported_comment]
+zh = "当前语言没有可用的此类注释语法，未修改文本。"
+en = "This comment form is unavailable for the current language. The text is unchanged."
+
+[nested_comment]
+zh = "所选文本含有注释结束符，未添加可能截断代码的块注释。"
+en = "The selection contains a closing comment delimiter. No block comment was added."
+
+[overlap]
+zh = "选区操作相互重叠，请先调整选区。文本保持不变。"
+en = "The requested edits overlap. Adjust the selections before retrying. The text is unchanged."
+
+[markdown_heading_1]
+zh = "Markdown · 标题 1"
+en = "Markdown · Heading 1"
+
+[markdown_heading_2]
+zh = "Markdown · 标题 2"
+en = "Markdown · Heading 2"
+
+[markdown_heading_3]
+zh = "Markdown · 标题 3"
+en = "Markdown · Heading 3"
+
+[markdown_heading_4]
+zh = "Markdown · 标题 4"
+en = "Markdown · Heading 4"
+
+[markdown_heading_5]
+zh = "Markdown · 标题 5"
+en = "Markdown · Heading 5"
+
+[markdown_heading_6]
+zh = "Markdown · 标题 6"
+en = "Markdown · Heading 6"
+
+[markdown_paragraph]
+zh = "Markdown · 普通段落"
+en = "Markdown · Paragraph"
+
+[markdown_bold]
+zh = "Markdown · 加粗文字"
+en = "Markdown · Bold text"
+
+[markdown_italic]
+zh = "Markdown · 倾斜文字"
+en = "Markdown · Italic text"
+
+[markdown_strikethrough]
+zh = "Markdown · 划去文字"
+en = "Markdown · Strike out text"
+
+[markdown_highlight]
+zh = "Markdown · 标记高亮文字"
+en = "Markdown · Highlight text"
+
+[markdown_inline_code]
+zh = "Markdown · 标记行内代码"
+en = "Markdown · Inline code"
+
+[markdown_quote]
+zh = "Markdown · 引用段落"
+en = "Markdown · Quoted paragraph"
+
+[markdown_ordered_list]
+zh = "Markdown · 编号列表"
+en = "Markdown · Numbered list"
+
+[markdown_unordered_list]
+zh = "Markdown · 项目列表"
+en = "Markdown · Bulleted list"
+
+[markdown_task_list]
+zh = "Markdown · 添加或勾选任务"
+en = "Markdown · Add or check tasks"
+
+[markdown_code_block]
+zh = "Markdown · 围栏代码段"
+en = "Markdown · Fenced code"
+
+[markdown_math_block]
+zh = "Markdown · 独立公式"
+en = "Markdown · Display math"
+
+[markdown_link]
+zh = "Markdown · 编辑链接标记"
+en = "Markdown · Link markup"
+
+[markdown_table]
+zh = "Markdown · 建立文本表格"
+en = "Markdown · Text table"
+
+[markdown_image]
+zh = "Markdown · 编辑图片标记"
+en = "Markdown · Image markup"
+
+[markdown_only]
+zh = "此命令仅用于 Markdown 文档，当前文本未修改。"
+en = "This command applies to Markdown documents. The current text is unchanged."
+
+[selection_limit]
+zh = "此次操作会超过 {limit} 个选区，已保留原有选区。"
+en = "This operation would exceed {limit} selections. Existing selections were kept."

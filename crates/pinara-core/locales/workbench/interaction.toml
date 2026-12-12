@@ -1,0 +1,679 @@
+# Workbench interaction, workspace, document I/O, settings, quick install, and toolchain messages
+
+# --- Workbench Startup & General ---
+
+[status_ready]
+zh = "就绪"
+en = "Ready"
+
+[log_workbench_started]
+zh = "[Pinara] 工作台已启动。目录扫描、文件读写、外部改动监听、工具链探测与外部进程均在后台 tokio 运行时执行。"
+en = "[Pinara] Workbench started. Directory scanning, file I/O, external change watching, toolchain probing, and external processes all run on the background tokio runtime."
+
+[log_watcher_warning]
+zh = "[监听警告] {message}"
+en = "[Watcher Warning] {message}"
+
+[log_error_message]
+zh = "[错误] {msg}"
+en = "[Error] {msg}"
+
+[list_separator]
+zh = "、"
+en = ", "
+
+[paren_note_suffix]
+zh = "（{note}）"
+en = " ({note})"
+
+# --- Workspace & File Tree ---
+
+[status_scanning_folder]
+zh = "正在后台扫描目录: {path}"
+en = "Scanning folder in background: {path}"
+
+[workspace_detected_badges_suffix]
+zh = " | 检测到: {badges}"
+en = " | Detected: {badges}"
+
+[workspace_truncated_suffix]
+zh = "（已截断）"
+en = ", truncated"
+
+[status_folder_opened]
+zh = "已打开目录 {path}（{count} 项{trunc_suffix}{badge_suffix}）"
+en = "Opened folder {path} (items: {count}{trunc_suffix}{badge_suffix})"
+
+[log_workspace_scanned]
+zh = "[工作区] 已扫描 {path}（根层 {count} 项{trunc_suffix}{badge_suffix}；只读扫描未执行构建脚本）"
+en = "[Workspace] Scanned {path} ({count} top-level items{trunc_suffix}{badge_suffix}; read-only scan, no build scripts executed)"
+
+[status_open_folder_failed]
+zh = "打开目录失败: {err}"
+en = "Failed to open folder: {err}"
+
+[log_open_folder_failed]
+zh = "[错误] 打开目录失败: {err}"
+en = "[Error] Failed to open folder: {err}"
+
+[log_read_dir_failed]
+zh = "[错误] 读取目录失败: {err}"
+en = "[Error] Failed to read directory: {err}"
+
+[status_no_open_file_to_locate]
+zh = "当前没有已打开的文件可定位"
+en = "No open file to locate"
+
+[status_file_outside_workspace]
+zh = "当前文件不在工作区目录内"
+en = "Current file is outside the workspace folder"
+
+[status_file_in_hidden_or_ignored_dir]
+zh = "目标文件位于隐藏或忽略目录中，可点击显示隐藏项后重试"
+en = "Target file is in a hidden or ignored folder; enable hidden items and try again"
+
+[status_located_in_tree]
+zh = "已在文件树中定位 {path}"
+en = "Located in file tree: {path}"
+
+[status_refreshing_workspace_tree]
+zh = "正在刷新工作区文件树..."
+en = "Refreshing workspace file tree..."
+
+[placeholder_new_folder_name]
+zh = "新目录名（回车创建）"
+en = "Folder name (Enter to create)"
+
+[placeholder_new_file_name]
+zh = "新文件名（回车创建）"
+en = "File name (Enter to create)"
+
+[placeholder_rename_entry]
+zh = "输入新名称（回车确认重命名）"
+en = "New name (Enter to rename)"
+
+[status_wait_for_file_ops]
+zh = "请等待文件打开、保存或树操作完成后重试"
+en = "Wait for pending file open, save, or tree operations to finish and try again"
+
+[status_path_mutating_retry]
+zh = "该路径正在删除或重命名，请稍后重试"
+en = "This path is currently being deleted or renamed; please try again shortly"
+
+[status_rename_target_open_in_other_tab]
+zh = "重命名目标已在其他标签中打开，请先处理该标签"
+en = "Rename target is already open in another tab; close or handle that tab first"
+
+[status_renamed_to]
+zh = "已重命名为 {path}"
+en = "Renamed to {path}"
+
+[status_created_path]
+zh = "已创建 {path}"
+en = "Created {path}"
+
+[status_file_op_failed]
+zh = "文件操作失败: {err}"
+en = "File operation failed: {err}"
+
+[log_file_op_failed]
+zh = "[错误] 文件操作失败: {err}"
+en = "[Error] File operation failed: {err}"
+
+[status_file_op_timeout]
+zh = "文件操作超时（10 秒）"
+en = "File operation timed out (10 s)"
+
+[error_search_failed]
+zh = "搜索失败: {err}"
+en = "Search failed: {err}"
+
+[error_search_timeout]
+zh = "搜索超时（30 秒），请缩小范围"
+en = "Search timed out (30 s); please narrow your scope"
+
+# --- Document Loading, Encoding, Saving & Tabs ---
+
+[status_untitled_cannot_reopen_encoding]
+zh = "临时文件尚未保存到磁盘，无法按编码重新加载"
+en = "Untitled file has not been saved to disk and cannot be reloaded with another encoding"
+
+[status_dirty_reopen_encoding_confirm]
+zh = "文档存在未保存更改，确认放弃后才能按 {encoding} 重新加载"
+en = "Document has unsaved changes; confirm discarding them before reloading as {encoding}"
+
+[status_lossy_convert_blocked]
+zh = "无法无损转换为 {encoding}：第 {line} 行第 {column} 列包含字符 '{ch}'"
+en = "Cannot convert losslessly to {encoding}: character '{ch}' at line {line}, column {column}"
+
+[log_lossy_convert_rejected]
+zh = "[编码] 拒绝有损编码转换 ({from} -> {to}): 第 {line} 行第 {column} 列字符 '{ch}'"
+en = "[Encoding] Rejected lossy conversion ({from} -> {to}): character '{ch}' at line {line}, column {column}"
+
+[status_target_encoding_changed]
+zh = "已将目标保存编码切换为 {encoding}（尚未写入磁盘）{lsp_note}"
+en = "Target save encoding set to {encoding} (not yet written to disk){lsp_note}"
+
+[log_target_encoding_changed]
+zh = "[编码] 已切换 {path} 目标编码为 {encoding}{lsp_note}"
+en = "[Encoding] Target encoding for {path} set to {encoding}{lsp_note}"
+
+[status_dismissed_document_banner]
+zh = "已取消当前编码/保存恢复提示"
+en = "Dismissed current encoding/save recovery notice"
+
+[status_reload_blocked_saving_or_ime]
+zh = "请在保存或输入法预编辑结束后重新加载"
+en = "Wait until saving or IME composition finishes before reloading"
+
+[decode_with_encoding_suffix]
+zh = "（按 {encoding} 解码）"
+en = " (decoding as {encoding})"
+
+[status_loading_in_background]
+zh = "正在后台读取: {path}{enc_desc}"
+en = "Loading in background: {path}{enc_desc}"
+
+[status_reload_skipped_kept_edits]
+zh = "已保留当前编辑，跳过重新加载：{path}"
+en = "Kept current edits and skipped reload: {path}"
+
+[read_only_suffix]
+zh = " [只读]"
+en = " [Read-Only]"
+
+[status_reloaded_file]
+zh = "已重新加载 {path}{ro_note} ({encoding}, {line_ending}){lsp_note}"
+en = "Reloaded {path}{ro_note} ({encoding}, {line_ending}){lsp_note}"
+
+[log_reloaded_file]
+zh = "[文件] 已重新加载 {path}（{encoding}, {line_ending}）{lsp_note}"
+en = "[File] Reloaded {path} ({encoding}, {line_ending}){lsp_note}"
+
+[status_switched_to_open_tab]
+zh = "已切换到已打开标签: {path}"
+en = "Switched to open tab: {path}"
+
+[status_opened_file_mixed_eol]
+zh = "已打开 {path}{ro_note} ({encoding}，检测到混合换行，保存前请选择规范化为 CRLF 或 LF){lsp_note}"
+en = "Opened {path}{ro_note} ({encoding}; mixed line endings detected, normalize to CRLF or LF before saving){lsp_note}"
+
+[status_opened_file]
+zh = "已打开 {path}{ro_note} ({encoding}, {line_ending}){lsp_note}"
+en = "Opened {path}{ro_note} ({encoding}, {line_ending}){lsp_note}"
+
+[log_loaded_file]
+zh = "[文件] 已加载 {path}（{encoding}, {line_ending}）{lsp_note}"
+en = "[File] Loaded {path} ({encoding}, {line_ending}){lsp_note}"
+
+[status_decode_failed]
+zh = "解码失败（可显式选择 GBK 等编码打开）: {msg}"
+en = "Decode failed (reopen with an explicit encoding such as GBK): {msg}"
+
+[log_encoding_message]
+zh = "[编码] {msg}"
+en = "[Encoding] {msg}"
+
+[status_open_failed]
+zh = "打开失败: {err}"
+en = "Failed to open: {err}"
+
+[status_new_untitled_created]
+zh = "已新建空白页 {name}（保存后写入磁盘）"
+en = "Created untitled file {name} (not yet saved to disk)"
+
+[log_new_untitled_created]
+zh = "[文件] 新建临时空白页 {name}"
+en = "[File] Created temporary untitled tab {name}"
+
+[status_no_open_doc_to_save]
+zh = "当前没有已打开的文档可保存"
+en = "No open document to save"
+
+[status_all_docs_saved]
+zh = "所有已打开文档均已保存"
+en = "All open documents are already saved"
+
+[status_doc_closed]
+zh = "文档已关闭"
+en = "Document is closed"
+
+[status_save_blocked_ime]
+zh = "请先提交或取消输入法预编辑内容后再保存"
+en = "Commit or cancel IME composition before saving"
+
+[status_save_blocked_path_mutating]
+zh = "该路径正在删除或重命名，请稍后保存"
+en = "This path is currently being deleted or renamed; please save later"
+
+[status_saving_atomic]
+zh = "正在后台原子保存 v{version} ({encoding}, {line_ending}): {path}"
+en = "Atomically saving v{version} in background ({encoding}, {line_ending}): {path}"
+
+[status_saved_file]
+zh = "已保存 {path} (v{version}, {encoding}, {line_ending}, {bytes} bytes)"
+en = "Saved {path} (v{version}, {encoding}, {line_ending}, {bytes} bytes)"
+
+[status_saved_stale_snapshot]
+zh = "已保存旧快照 v{version}，但文档已有新修改 (v{current_version})"
+en = "Saved older snapshot v{version}, but the document has newer edits (v{current_version})"
+
+[log_saved_atomic]
+zh = "[文件] 原子保存成功: {path} (v{version}, {encoding}, {line_ending})"
+en = "[File] Atomic save succeeded: {path} (v{version}, {encoding}, {line_ending})"
+
+[status_save_blocked_lossy]
+zh = "保存被阻止：第 {line} 行第 {column} 列字符 '{ch}' 无法无损编码为 {encoding}"
+en = "Save blocked: character '{ch}' at line {line}, column {column} cannot be encoded losslessly as {encoding}"
+
+[log_save_blocked_lossy]
+zh = "[编码] 保存被阻止（无损保护）: 字符 '{ch}' ({line}:{column}) 无法编码为 {encoding}"
+en = "[Encoding] Save blocked (lossless guard): character '{ch}' ({line}:{column}) cannot be encoded as {encoding}"
+
+[status_save_blocked_mixed_eol]
+zh = "保存被阻止：文件包含混合换行，请先选择规范化为 CRLF 或 LF"
+en = "Save blocked: file has mixed line endings; normalize to CRLF or LF first"
+
+[log_save_blocked_mixed_eol]
+zh = "[文件] 混合换行文件保存需显式选择规范化方式"
+en = "[File] Explicit line-ending normalization is required to save a file with mixed line endings"
+
+[status_save_conflict_external]
+zh = "保存冲突：磁盘文件已被外部修改 ({path})，可比较、重载、另存为或强制覆盖"
+en = "Save conflict: file was modified externally ({path}); compare, reload, Save As, or overwrite"
+
+[log_save_conflict_external]
+zh = "[冲突] 检测到外部修改，已阻止静默覆盖: {path}"
+en = "[Conflict] External modification detected; silent overwrite prevented: {path}"
+
+[status_save_failed]
+zh = "保存失败: {err}"
+en = "Save failed: {err}"
+
+[log_save_failed]
+zh = "[错误] 保存失败: {err}"
+en = "[Error] Save failed: {err}"
+
+[status_save_as_blocked_path_mutating]
+zh = "该路径正在删除或重命名，请稍后另存为"
+en = "This path is currently being deleted or renamed; please Save As later"
+
+[status_save_as_failed]
+zh = "另存为失败: {err}"
+en = "Save As failed: {err}"
+
+[status_save_as_blocked_ime]
+zh = "请先提交或取消输入法预编辑内容后再另存为"
+en = "Commit or cancel IME composition before using Save As"
+
+[status_saving_untitled_bg]
+zh = "正在后台保存 ({encoding}, {line_ending}): {path}"
+en = "Saving in background ({encoding}, {line_ending}): {path}"
+
+[status_saving_as_bg]
+zh = "正在后台另存为 ({encoding}, {line_ending}): {path}"
+en = "Saving as in background ({encoding}, {line_ending}): {path}"
+
+[status_saved_untitled_file]
+zh = "已保存 {path} (v{version}, {encoding}, {line_ending}, {bytes} bytes){lsp_note}"
+en = "Saved {path} (v{version}, {encoding}, {line_ending}, {bytes} bytes){lsp_note}"
+
+[status_saved_as_file]
+zh = "已另存为 {path} (v{version}, {encoding}, {line_ending}, {bytes} bytes){lsp_note}"
+en = "Saved as {path} (v{version}, {encoding}, {line_ending}, {bytes} bytes){lsp_note}"
+
+[status_saved_untitled_stale]
+zh = "已保存 {path} (旧快照 v{version})，但文档已有新修改 (v{current_version})"
+en = "Saved {path} (older snapshot v{version}), but the document has newer edits (v{current_version})"
+
+[status_saved_as_stale]
+zh = "已另存为 {path} (旧快照 v{version})，但文档已有新修改 (v{current_version})"
+en = "Saved as {path} (older snapshot v{version}), but the document has newer edits (v{current_version})"
+
+[log_saved_untitled_file]
+zh = "[文件] 保存临时文件成功: {path} (Doc #{doc_id}, {encoding}, {line_ending})"
+en = "[File] Saved untitled file: {path} (Doc #{doc_id}, {encoding}, {line_ending})"
+
+[log_saved_as_file]
+zh = "[文件] 另存为成功: {path} (Doc #{doc_id}, {encoding}, {line_ending})"
+en = "[File] Saved as: {path} (Doc #{doc_id}, {encoding}, {line_ending})"
+
+[status_save_as_blocked_lossy]
+zh = "另存为被阻止：第 {line} 行第 {column} 列字符 '{ch}' 无法无损编码为 {encoding}"
+en = "Save As blocked: character '{ch}' at line {line}, column {column} cannot be encoded losslessly as {encoding}"
+
+[log_save_as_blocked_lossy]
+zh = "[编码] 另存为被阻止（无损保护）: 字符 '{ch}' ({line}:{column}) 无法编码为 {encoding}"
+en = "[Encoding] Save As blocked (lossless guard): character '{ch}' ({line}:{column}) cannot be encoded as {encoding}"
+
+[status_save_as_blocked_mixed_eol]
+zh = "另存为被阻止：文件包含混合换行，请先选择规范化为 CRLF 或 LF"
+en = "Save As blocked: file has mixed line endings; normalize to CRLF or LF first"
+
+[log_save_as_blocked_mixed_eol]
+zh = "[文件] 混合换行另存为需显式选择规范化方式"
+en = "[File] Explicit line-ending normalization is required to Save As a file with mixed line endings"
+
+[status_save_as_conflict_external]
+zh = "保存冲突：目标文件已被外部修改 ({path})"
+en = "Save conflict: target file was modified externally ({path})"
+
+[log_save_as_conflict_external]
+zh = "[冲突] 另存为同路径检测到外部修改: {path}"
+en = "[Conflict] External modification detected on Save As target: {path}"
+
+[log_save_as_failed]
+zh = "[错误] 另存为失败: {err}"
+en = "[Error] Save As failed: {err}"
+
+[status_save_cancelled]
+zh = "已取消保存"
+en = "Save cancelled"
+
+[status_confirm_close_dirty]
+zh = "以下文件有未保存更改，关闭前请确认: {files}"
+en = "Unsaved changes in the following files; confirm before closing: {files}"
+
+[status_closed_file]
+zh = "已关闭 {path}"
+en = "Closed {path}"
+
+[log_closed_file]
+zh = "[文件] 已关闭 {path}"
+en = "[File] Closed {path}"
+
+[status_close_cancelled]
+zh = "已取消关闭，保留未保存更改"
+en = "Close cancelled; unsaved changes kept"
+
+[status_delete_cancelled]
+zh = "已取消删除"
+en = "Delete cancelled"
+
+[status_untitled_cannot_reload]
+zh = "临时文件尚未保存到磁盘，无法重新加载"
+en = "Untitled file has not been saved to disk and cannot be reloaded"
+
+[status_no_file_to_reopen]
+zh = "没有可重新打开的文件"
+en = "No recently closed file to reopen"
+
+[status_line_ending_changed]
+zh = "已将目标换行格式切换为 {line_ending}"
+en = "Target line ending set to {line_ending}"
+
+# --- Diff, External Watch & Window Close ---
+
+[status_untitled_cannot_compare_disk]
+zh = "临时文件尚未保存到磁盘，无法与磁盘对比"
+en = "Untitled file has not been saved to disk and cannot be compared"
+
+[diff_label_buffer_vs_disk]
+zh = "当前缓冲 vs 磁盘"
+en = "Buffer vs Disk"
+
+[log_diff_header]
+zh = "[差异:{label}] {path} -> {headline}"
+en = "[Diff:{label}] {path} -> {headline}"
+
+[log_diff_truncated]
+zh = "  … 更多差异行已截断显示"
+en = "  … additional diff lines truncated"
+
+[status_diff_summary]
+zh = "差异对比（{label}）：{headline}"
+en = "Diff ({label}): {headline}"
+
+[status_diff_failed]
+zh = "无法对比磁盘差异: {err}"
+en = "Unable to compare with disk: {err}"
+
+[log_diff_read_disk_failed]
+zh = "[差异] 读取磁盘文件失败: {err}"
+en = "[Diff] Failed to read disk file: {err}"
+
+[log_watch_external_modified_clean]
+zh = "[监听] 检测到外部修改（无未保存更改），自动重新加载: {path}"
+en = "[Watcher] External modification detected (no unsaved changes); reloading automatically: {path}"
+
+[status_watch_external_modified_dirty]
+zh = "检测到外部修改（已保留本地未保存更改）: {path}"
+en = "External modification detected (local unsaved changes kept): {path}"
+
+[log_watch_external_modified_dirty]
+zh = "[监听] 外部修改了脏文档，已保留未保存编辑: {path}"
+en = "[Watcher] Dirty document modified externally; unsaved edits preserved: {path}"
+
+[status_watch_external_removed]
+zh = "磁盘文件已被外部删除或移动，已保留当前缓冲: {path}"
+en = "File was deleted or moved externally; current buffer kept: {path}"
+
+[log_watch_external_removed]
+zh = "[监听] 磁盘文件已被外部删除或重命名，已保留编辑器内容: {path}"
+en = "[Watcher] File deleted or renamed externally; editor contents preserved: {path}"
+
+[status_window_close_intercepted]
+zh = "窗口关闭已拦截：以下文件有未保存更改（{files}）"
+en = "Window close intercepted: unsaved changes in ({files})"
+
+# --- Settings, Workspace Trust & External URL ---
+
+[log_settings_load_failed]
+zh = "[设置加载] 读取 settings.toml 失败: {err}"
+en = "[Settings] Failed to read settings.toml: {err}"
+
+[status_settings_reset_all]
+zh = "已恢复全部工作台默认设置"
+en = "Restored all default workbench settings"
+
+[log_trust_remembered_trusted]
+zh = "[工作区信任] 已按历史记录信任工作区: {path}"
+en = "[Workspace Trust] Trusted workspace from saved decision: {path}"
+
+[log_trust_remembered_restricted]
+zh = "[工作区信任] 已按历史记录以受限模式打开工作区: {path}"
+en = "[Workspace Trust] Opened workspace in Restricted Mode from saved decision: {path}"
+
+[log_trust_auto_trusted]
+zh = "[工作区信任] 已按设置自动信任新工作区: {path}"
+en = "[Workspace Trust] Auto-trusted new workspace per settings: {path}"
+
+[status_trust_enabled_with_auto]
+zh = "已信任当前工作区，并开启自动信任新文件夹"
+en = "Trusted current workspace and enabled auto-trust for new folders"
+
+[status_trust_enabled]
+zh = "已信任当前工作区（后续打开将自动信任）"
+en = "Trusted current workspace (will be trusted automatically on future opens)"
+
+[log_trust_user_trusted]
+zh = "[工作区信任] 已信任工作区并记住选择: {path}"
+en = "[Workspace Trust] Trusted workspace and saved choice: {path}"
+
+[status_trust_restricted]
+zh = "已以受限模式打开当前工作区（后续打开不再重复询问）"
+en = "Opened current workspace in Restricted Mode (won't ask again)"
+
+[log_trust_user_restricted]
+zh = "[工作区信任] 已将工作区设为受限模式并记住选择: {path}"
+en = "[Workspace Trust] Set workspace to Restricted Mode and saved choice: {path}"
+
+[status_trust_decisions_cleared]
+zh = "已清除所有工作区信任记录"
+en = "Cleared all saved workspace trust decisions"
+
+[log_settings_save_failed]
+zh = "[设置保存] 写入 settings.toml 失败: {err}"
+en = "[Settings] Failed to write settings.toml: {err}"
+
+[status_opened_in_browser]
+zh = "已在浏览器中打开：{url}"
+en = "Opened in browser: {url}"
+
+# --- Quick Install ---
+
+[install_no_package_manager]
+zh = "无可用本机包管理器"
+en = "No local package manager available"
+
+[log_install_managers_detected]
+zh = "[快捷安装] 已检测本机包管理器: {summary}"
+en = "[Quick Install] Detected local package managers: {summary}"
+
+[status_install_already_running]
+zh = "{target} 正在安装中，请稍候…"
+en = "{target} is already installing, please wait…"
+
+[status_install_no_recipe]
+zh = "未找到 {target} 的可用快捷安装源，请复制命令或通过官网安装"
+en = "No quick-install source found for {target}; copy the command or install from the official site"
+
+[status_install_manager_missing]
+zh = "本机未检测到 {manager}，无法自动安装 {target}"
+en = "{manager} was not detected on this machine; cannot install {target} automatically"
+
+[status_install_bundle_running]
+zh = "相关安装包正在运行（包含 {target}），请等待当前安装完成"
+en = "A related package installation including {target} is already running; please wait for it to finish"
+
+[log_install_started]
+zh = "[快捷安装] 开始安装 {target}（{manager}）：{command}"
+en = "[Quick Install] Installing {target} ({manager}): {command}"
+
+[status_install_starting]
+zh = "正在通过 {manager} 安装 {target}…"
+en = "Installing {target} via {manager}…"
+
+[log_install_succeeded]
+zh = "[快捷安装] {summary}"
+en = "[Quick Install] {summary}"
+
+[status_install_failed]
+zh = "{target} 安装失败：{summary}"
+en = "Failed to install {target}: {summary}"
+
+[log_install_failed]
+zh = "[快捷安装失败] {target} — {summary}（{detail}）"
+en = "[Quick Install Failed] {target} — {summary} ({detail})"
+
+[install_timed_out_summary]
+zh = "安装超时（>{timeout_secs}s）"
+en = "Installation timed out (>{timeout_secs}s)"
+
+[install_timed_out_detail]
+zh = "安装进程已通过 Job Object 终止，可重试或复制命令在终端执行"
+en = "The installer process was terminated via Job Object; retry or copy the command to run in a terminal"
+
+[status_install_timed_out]
+zh = "{target} {summary}"
+en = "{target}: {summary}"
+
+[log_install_timed_out]
+zh = "[快捷安装超时] {target} {summary}"
+en = "[Quick Install Timeout] {target}: {summary}"
+
+[status_install_cancelled]
+zh = "已取消安装 {target}"
+en = "Cancelled installation of {target}"
+
+[log_install_cancelled]
+zh = "[快捷安装] 已取消 {target} 安装，后台进程组已回收。"
+en = "[Quick Install] Cancelled installation of {target}; background process group cleaned up."
+
+[install_manager_unavailable]
+zh = "{manager} 不可用"
+en = "{manager} is unavailable"
+
+[status_install_cancelling]
+zh = "正在取消安装 {target}…"
+en = "Cancelling installation of {target}…"
+
+# --- Toolchain Detection & Local Config ---
+
+[log_tools_config_loaded]
+zh = "[工具链] 已加载本机工具链配置: {path}"
+en = "[Toolchain] Loaded local toolchain configuration: {path}"
+
+[log_tools_config_load_failed]
+zh = "[工具链警告] 读取配置失败（未自动覆盖原文件）: {msg}"
+en = "[Toolchain Warning] Failed to read configuration (original file not overwritten): {msg}"
+
+[status_reloading_tools_config]
+zh = "正在重新读取本机工具链配置..."
+en = "Reloading local toolchain configuration..."
+
+[log_toolchain_probe_done]
+zh = "[工具链] 探测完成: {ready}/{total} 就绪（缺失 {missing}，路径异常 {invalid}） | {details}"
+en = "[Toolchain] Probe complete: {ready}/{total} ready ({missing} missing, {invalid} invalid) | {details}"
+
+[log_toolchain_version_drift]
+zh = "[工具链警告] 检测到部分工具版本相对已保存配置发生变化，请打开设置核对并重新保存。"
+en = "[Toolchain Warning] Some tool versions changed compared to saved configuration; open Settings to review and re-save."
+
+[status_toolchain_probe_done]
+zh = "工具链探测完成：{ready}/{total} 就绪（缺失 {missing}，异常 {invalid}）"
+en = "Toolchain probe complete: {ready}/{total} ready ({missing} missing, {invalid} invalid)"
+
+[status_toolchain_probe_cancelled]
+zh = "已取消本机工具链探测（后台进程组已回收）"
+en = "Cancelled toolchain probe (background process group cleaned up)"
+
+[log_toolchain_probe_cancelled]
+zh = "[工具链] 用户取消了工具链探测任务，后台子进程已通过 Job Object 回收。"
+en = "[Toolchain] Toolchain probe cancelled by user; background child processes cleaned up via Job Object."
+
+[log_toolchain_verify_passed]
+zh = "[工具链] {tool} 校验通过: v{version} ({path})"
+en = "[Toolchain] {tool} verified: v{version} ({path})"
+
+[log_toolchain_verify_failed]
+zh = "[工具链] {tool} 校验失败: {detail}"
+en = "[Toolchain] {tool} verification failed: {detail}"
+
+[prompt_select_tool_executable]
+zh = "选择 {tool} 可执行文件"
+en = "Select {tool} executable"
+
+[prompt_select_tool_search_dir]
+zh = "选择附加工具链搜索目录"
+en = "Select additional toolchain search folder"
+
+[status_saving_tools_config]
+zh = "正在原子保存本机工具链配置..."
+en = "Saving local toolchain configuration atomically..."
+
+[log_tools_config_saved]
+zh = "[工具链] 已保存本机工具链配置到 {path}"
+en = "[Toolchain] Saved local toolchain configuration to {path}"
+
+[status_tools_config_saved]
+zh = "已保存本机工具链配置"
+en = "Saved local toolchain configuration"
+
+[status_save_tools_config_failed]
+zh = "保存工具链配置失败: {err}"
+en = "Failed to save toolchain configuration: {err}"
+
+[prompt_select_keil_mdk_root]
+zh = "选择 Keil MDK 根目录（包含 TOOLS.INI 或 UV4）"
+en = "Select Keil MDK root folder (containing TOOLS.INI or UV4)"
+
+[prompt_select_compiler_dir]
+zh = "选择编译器套件根目录（Arm GNU / ArmClang / ArmCC）"
+en = "Select compiler suite root folder (Arm GNU / ArmClang / ArmCC)"
+
+[prompt_select_st_dir]
+zh = "选择 ST 工具安装目录（CubeMX / CubeProgrammer / CubeCLT）"
+en = "Select ST tool installation folder (CubeMX / CubeProgrammer / CubeCLT)"
+
+[prompt_select_cmsis_pack_root]
+zh = "选择 CMSIS-Pack 根目录（例如 Arm\\Packs）"
+en = "Select CMSIS-Pack root folder (e.g. Arm\\Packs)"
+
+[status_local_toolchain_saved]
+zh = "已将本机套件选择写入 {path}（不修改 .pinara/project.toml）"
+en = "Saved local profile selection to {path} (.pinara/project.toml untouched)"
+
+[status_local_toolchain_save_failed]
+zh = "保存 .pinara/local.toml 失败: {err}"
+en = "Failed to save .pinara/local.toml: {err}"

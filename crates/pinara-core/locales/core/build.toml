@@ -1,0 +1,179 @@
+[action_configure_only]
+zh = "配置 CMake"
+en = "Configure CMake"
+
+[action_build]
+zh = "构建"
+en = "Build"
+
+[action_configure_and_build]
+zh = "重新配置并构建"
+en = "Reconfigure & Build"
+
+[action_rebuild_clean_first]
+zh = "清理并重新构建"
+en = "Clean & Rebuild"
+
+[unsaved_save_workspace_modified]
+zh = "构建前自动保存工程内已修改文件"
+en = "Auto-save modified workspace files before build"
+
+[unsaved_skip_save]
+zh = "构建前不自动保存"
+en = "Do not auto-save before build"
+
+[stage_idle]
+zh = "空闲"
+en = "Idle"
+
+[stage_saving_unsaved]
+zh = "保存未保存文件"
+en = "Saving unsaved files"
+
+[stage_preflight]
+zh = "构建前检查"
+en = "Pre-build check"
+
+[stage_configure]
+zh = "CMake 配置"
+en = "CMake configure"
+
+[stage_file_api]
+zh = "解析 File API"
+en = "Parsing File API"
+
+[stage_build]
+zh = "编译与链接"
+en = "Compile & link"
+
+[stage_verify_output]
+zh = "校验 ELF 产物"
+en = "Verify ELF output"
+
+[stage_completed]
+zh = "已完成"
+en = "Completed"
+
+[failure_unsaved_save_failed]
+zh = "保存未保存文件失败"
+en = "Failed to save unsaved files"
+
+[failure_build_dir_busy]
+zh = "构建目录正忙（互斥保护）"
+en = "Build directory busy (exclusive lock)"
+
+[failure_build_dir_incompatible]
+zh = "构建目录配置不兼容"
+en = "Incompatible build directory configuration"
+
+[failure_configure_failed]
+zh = "CMake 配置失败"
+en = "CMake configure failed"
+
+[failure_compile_failed]
+zh = "编译失败"
+en = "Compilation failed"
+
+[failure_link_failed]
+zh = "链接失败"
+en = "Linking failed"
+
+[failure_artifact_verification_failed]
+zh = "产物 ELF 校验失败"
+en = "ELF artifact verification failed"
+
+[failure_artifact_snapshot_failed]
+zh = "产物快照/记录写入失败"
+en = "Failed to write artifact snapshot/record"
+
+[failure_cancelled]
+zh = "用户已取消"
+en = "Cancelled by user"
+
+[failure_timed_out]
+zh = "执行超时"
+en = "Execution timed out"
+
+[failure_spawn_failed]
+zh = "进程启动失败"
+en = "Failed to start process"
+
+[status_running]
+zh = "{stage}中..."
+en = "{stage}..."
+
+[status_succeeded]
+zh = "构建成功"
+en = "Build succeeded"
+
+[status_succeeded_with_warnings]
+zh = "构建成功（含警告）"
+en = "Build succeeded (with warnings)"
+
+[provider_cmake]
+zh = "CMake"
+en = "CMake"
+
+[provider_esp_idf]
+zh = "ESP-IDF"
+en = "ESP-IDF"
+
+[provider_keil_uvprojx]
+zh = "Keil µVision (.uvprojx)"
+en = "Keil µVision (.uvprojx)"
+
+[provider_makefile]
+zh = "Makefile"
+en = "Makefile"
+
+[keil_backend_uv4]
+zh = "UV4 -b 保真构建 (P0)"
+en = "UV4 -b Native Build (P0)"
+
+[keil_backend_derived_ninja]
+zh = "派生 Ninja 并发构建 (P1)"
+en = "Derived Ninja Concurrent Build (P1)"
+
+[status_cancelled]
+zh = "已取消（{stage}）"
+en = "Cancelled ({stage})"
+
+[status_timed_out]
+zh = "已超时（{stage}）"
+en = "Timed out ({stage})"
+
+[classify_cancelled]
+zh = "{stage}阶段被用户取消"
+en = "{stage} cancelled by user"
+
+[classify_timed_out]
+zh = "{stage}阶段执行超时并已回收进程树"
+en = "{stage} timed out and process tree was terminated"
+
+[classify_spawn_failed]
+zh = "{stage}阶段无法启动外部工具: {err}"
+en = "{stage} failed to launch external tool: {err}"
+
+[classify_terminated]
+zh = "{stage}阶段进程被异常终止"
+en = "{stage} process was terminated unexpectedly"
+
+[classify_configure_failed_code]
+zh = "CMake 配置失败（退出码 {code}）"
+en = "CMake configure failed (exit code {code})"
+
+[classify_configure_failed_detail]
+zh = "CMake 配置失败（退出码 {code}）: {snippet}"
+en = "CMake configure failed (exit code {code}): {snippet}"
+
+[classify_link_failed_detail]
+zh = "链接失败（退出码 {code}）: {line}"
+en = "Linking failed (exit code {code}): {line}"
+
+[classify_compile_failed_code]
+zh = "编译失败（退出码 {code}）"
+en = "Compilation failed (exit code {code})"
+
+[classify_compile_failed_detail]
+zh = "编译失败（退出码 {code}）: {line}"
+en = "Compilation failed (exit code {code}): {line}"

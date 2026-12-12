@@ -1,0 +1,113 @@
+# Quick-install controls and inline status feedback (`apps/pinara/src/panels/quick_install.rs`)
+
+[status_installing]
+zh = "安装中…"
+en = "Installing…"
+
+[cancel]
+zh = "取消"
+en = "Cancel"
+
+[cancel_tooltip]
+zh = "终止当前安装进程并回收子进程树"
+en = "Terminate the current installation process and clean up its process tree"
+
+[checking_sources]
+zh = "检测安装源…"
+en = "Checking sources…"
+
+[install_via_tooltip]
+zh = "通过 {manager} 安装：{command}"
+en = "Install via {manager}: {command}"
+
+[install_via_tooltip_with_note]
+zh = "通过 {manager} 安装：{command}\n{note}"
+en = "Install via {manager}: {command}\n{note}"
+
+[retry_install]
+zh = "重试安装"
+en = "Retry install"
+
+[quick_install]
+zh = "快捷安装"
+en = "Quick install"
+
+[more_options_tooltip]
+zh = "切换安装方式 / 复制命令 / 官网下载"
+en = "Switch install method / Copy command / Official download"
+
+[menu_install_target]
+zh = "安装 {target}"
+en = "Install {target}"
+
+[menu_copy_recommended_cmd]
+zh = "复制推荐安装命令"
+en = "Copy recommended install command"
+
+[copied_install_cmd]
+zh = "已复制安装命令"
+en = "Copied install command"
+
+[menu_open_official_download]
+zh = "打开官网下载页面"
+en = "Open official download page"
+
+[menu_redetect_managers]
+zh = "重新检测包管理器"
+en = "Re-detect package managers"
+
+[missing_managers_hint]
+zh = "未检测到 {managers}"
+en = "Not detected: {managers}"
+
+[install_guide]
+zh = "安装指引"
+en = "Install guide"
+
+[install_guide_tooltip]
+zh = "{hint}，点击复制命令或前往官网下载"
+en = "{hint}. Click to copy a command or open the official download page"
+
+[menu_copy_cmd]
+zh = "复制命令：{command}"
+en = "Copy command: {command}"
+
+[progress_with_line]
+zh = "正在通过 {manager} 安装 {package} · {line}"
+en = "Installing {package} via {manager} · {line}"
+
+[progress_starting]
+zh = "正在通过 {manager} 安装 {package}（请留意系统可能弹出的权限提示）…"
+en = "Installing {package} via {manager} (watch for any system permission prompts)…"
+
+[command_line]
+zh = "命令：{command}"
+en = "Command: {command}"
+
+[command_with_output]
+zh = "命令：{command}\n\n{output}"
+en = "Command: {command}\n\n{output}"
+
+[succeeded_tooltip]
+zh = "{summary}\n命令：{command}"
+en = "{summary}\nCommand: {command}"
+
+[failed_inline]
+zh = "{summary}：{detail}"
+en = "{summary}: {detail}"
+
+[failed_tooltip]
+zh = "{summary}\n命令：{command}\n详情：{detail}"
+en = "{summary}\nCommand: {command}\nDetails: {detail}"
+
+[cancelled_inline]
+zh = "已取消 {target} 安装"
+en = "Cancelled {target} installation"
+
+[cancelled_tooltip]
+zh = "已取消安装\n命令：{command}"
+en = "Installation cancelled\nCommand: {command}"
+
+[dismiss_tooltip]
+zh = "关闭提示"
+en = "Dismiss"

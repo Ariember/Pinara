@@ -1,0 +1,103 @@
+[status_unrecognized]
+zh = "诊断: 未识别失败 / ⚠ {warnings}"
+en = "Diagnostics: unrecognized failure / ⚠ {warnings}"
+
+[filter_source_all]
+zh = "全部来源 ({count})"
+en = "All Sources ({count})"
+
+[filter_source_build]
+zh = "构建 ({count})"
+en = "Build ({count})"
+
+[filter_phase_all]
+zh = "全部 ({count})"
+en = "All ({count})"
+
+[filter_phase_configure]
+zh = "配置 ({count})"
+en = "Configure ({count})"
+
+[filter_phase_compile]
+zh = "编译 ({count})"
+en = "Compile ({count})"
+
+[filter_phase_link]
+zh = "链接 ({count})"
+en = "Link ({count})"
+
+[filter_severity_all]
+zh = "全部级别"
+en = "All Levels"
+
+[filter_severity_error]
+zh = "错误 ({count})"
+en = "Errors ({count})"
+
+[filter_severity_warning]
+zh = "警告 ({count})"
+en = "Warnings ({count})"
+
+[filter_severity_note]
+zh = "备注 ({count})"
+en = "Notes ({count})"
+
+[btn_prev]
+zh = "上一条 (Shift+F8)"
+en = "Previous (Shift+F8)"
+
+[btn_next]
+zh = "下一条 (F8)"
+en = "Next (F8)"
+
+[btn_full_log]
+zh = "完整日志"
+en = "Full Log"
+
+[unrecognized_banner]
+zh = "⚠ 本次构建失败包含未能结构化解析的原始输出（不隐藏任何信息），请切换到「输出」查看完整原始日志。"
+en = "⚠ This build failure contains raw output that could not be parsed into structured diagnostics (nothing is hidden). Switch to Output to view the full log."
+
+[btn_open_raw_log]
+zh = "查看完整构建输出"
+en = "View Full Build Output"
+
+[empty_none]
+zh = "当前无结构化编译诊断。执行 CMake 配置或构建后，配置/编译/链接错误与警告将按来源分类展示在此。"
+en = "No structured diagnostics yet. After running CMake configure or build, configure/compile/link errors and warnings will be listed here by source."
+
+[empty_filtered]
+zh = "当前筛选条件下无匹配诊断（可切换到「全部」或「全部级别」查看）。"
+en = "No diagnostics match the current filter (switch to \"All\" or \"All Levels\" to view all)."
+
+[truncated_notice]
+zh = "... 视图仅渲染前 {max} 条（筛选结果共 {total} 条，已折叠其余 {hidden} 条；完整内容见「输出」）..."
+en = "... Showing first {max} of {total} filtered diagnostics ({hidden} hidden; see Output for the full log) ..."
+
+[severity_error]
+zh = "错误"
+en = "Error"
+
+[severity_warning]
+zh = "警告"
+en = "Warning"
+
+[severity_note]
+zh = "备注"
+en = "Note"
+
+[severity_info]
+zh = "信息"
+en = "Info"
+
+[missing_file_suffix]
+zh = "（文件不存在）"
+en = " (file not found)"
+
+[not_reported]
+zh = "未报告"
+en = "Not reported"
+
+[memory_overflow_meta]
+zh = "原始链接器溢出信息 | 区域: {region} | 段: {section} | 溢出: {overflow}"
+en = "Raw linker overflow | Region: {region} | Section: {section} | Overflow: {overflow}"

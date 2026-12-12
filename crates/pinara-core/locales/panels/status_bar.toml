@@ -1,0 +1,163 @@
+[readonly_disk_tooltip]
+zh = "文件在磁盘上为只读"
+en = "File is read-only on disk"
+
+[readonly_locked_tooltip]
+zh = "已锁定只读（点击解锁 · Ctrl+Alt+R）"
+en = "Locked read-only (click to unlock · Ctrl+Alt+R)"
+
+[readonly_unlocked_tooltip]
+zh = "点击锁定当前标签为只读 (Ctrl+Alt+R)"
+en = "Click to lock current tab as read-only (Ctrl+Alt+R)"
+
+[results_collapse]
+zh = "收起底部栏"
+en = "Hide bottom panel"
+
+[results_open]
+zh = "打开底部栏（输出）"
+en = "Show bottom panel (Output)"
+
+[terminal_tooltip_running]
+zh = "显示/隐藏终端 (Ctrl+` 或 Ctrl+Shift+L) · 运行中 {count} 个标签页"
+en = "Toggle Terminal (Ctrl+` or Ctrl+Shift+L) · {count} running"
+
+[terminal_tooltip]
+zh = "显示/隐藏终端 (Ctrl+` 或 Ctrl+Shift+L)"
+en = "Toggle Terminal (Ctrl+` or Ctrl+Shift+L)"
+
+[theme_to_light]
+zh = "切换到浅色主题"
+en = "Switch to Light Theme"
+
+[theme_to_dark]
+zh = "切换到深色主题"
+en = "Switch to Dark Theme"
+
+[settings_tooltip]
+zh = "设置 (Ctrl+,) · {summary}"
+en = "Settings (Ctrl+,) · {summary}"
+
+[trust_trusted_tooltip]
+zh = "工作区已信任（点击管理信任状态或切换为受限模式）"
+en = "Workspace is trusted (click to manage trust or switch to Restricted Mode)"
+
+[trust_restricted_label]
+zh = "受限模式"
+en = "Restricted"
+
+[trust_restricted_tooltip]
+zh = "工作区处于受限模式，已阻止 CMake 与 clangd（点击信任或管理）"
+en = "Workspace is in Restricted Mode; CMake and clangd are blocked (click to trust or manage)"
+
+[git_worktree_tooltip]
+zh = "切换 Git 工作树"
+en = "Switch Git worktree"
+
+[git_worktree_menu_title]
+zh = "Git 工作树"
+en = "Git Worktrees"
+
+[git_main_worktree]
+zh = "主工作树 ({branch})"
+en = "Main worktree ({branch})"
+
+[git_active_op]
+zh = " · 正在{op}"
+en = " · {op}..."
+
+[cursor_sel_chars]
+zh = "{line}:{col} (已选 {chars})"
+en = "{line}:{col} ({chars} selected)"
+
+[cursor_sel_lines_chars]
+zh = "{line}:{col} ({lines} 行, {chars} 字)"
+en = "{line}:{col} ({lines} lines, {chars} chars)"
+
+[cursor_tooltip]
+zh = "点击跳转到指定行 (Ctrl+G)"
+en = "Click to go to line (Ctrl+G)"
+
+[eol_tooltip]
+zh = "选择换行符（CRLF / LF）"
+en = "Select line ending (CRLF / LF)"
+
+[eol_menu_title]
+zh = "选择保存换行符"
+en = "Select Line Ending"
+
+[encoding_tooltip_untitled]
+zh = "选择临时文件保存时的目标编码"
+en = "Select target encoding for saving this untitled file"
+
+[encoding_tooltip]
+zh = "按编码重新加载，或无损转换保存编码"
+en = "Reopen with encoding or convert save encoding losslessly"
+
+[encoding_reopen_title]
+zh = "按指定编码重新加载 (Reopen)"
+en = "Reopen with Encoding"
+
+[encoding_reopen_item]
+zh = "以 {encoding} 重新加载"
+en = "Reopen with {encoding}"
+
+[encoding_convert_title]
+zh = "转换目标保存编码 (Convert)"
+en = "Save with Encoding (Convert)"
+
+[encoding_convert_item]
+zh = "转换为 {encoding} 保存"
+en = "Save as {encoding}"
+
+[indent_spaces_label]
+zh = "空格: {width}"
+en = "Spaces: {width}"
+
+[indent_tabs_label]
+zh = "制表符: {width}"
+en = "Tab Size: {width}"
+
+[indent_tooltip]
+zh = "切换缩进方式与制表符宽度"
+en = "Select indentation style and tab width"
+
+[indent_mode_title]
+zh = "缩进方式"
+en = "Indentation"
+
+[indent_use_spaces]
+zh = "使用空格缩进"
+en = "Indent Using Spaces"
+
+[indent_use_tabs]
+zh = "使用制表符 (Tab)"
+en = "Indent Using Tabs"
+
+[indent_width_title]
+zh = "制表符宽度"
+en = "Tab Width"
+
+[indent_width_item]
+zh = "{width} 个空格"
+en = "{width} spaces"
+
+[language_tooltip]
+zh = "切换当前文档语法高亮语言"
+en = "Select syntax highlighting language"
+
+[language_menu_title]
+zh = "选择语法高亮语言"
+en = "Select Language Mode"
+
+[language_auto]
+zh = "自动"
+en = "Auto"
+
+[device_probe_tooltip]
+zh = "当前目标芯片与调试探针：{detail}（点击打开烧录与设备面板）"
+en = "Active target chip & debug probe: {detail} (click to open Flash & Device panel)"
+
+[device_no_probe_short]
+zh = "无探针"
+en = "No Probe"

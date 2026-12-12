@@ -1,0 +1,347 @@
+[stdout_truncated]
+zh = "Git 标准输出不完整（读取中断或超过 {max} 字节上限），无法读取完整结果"
+en = "Git stdout is incomplete (read interrupted or exceeded the {max}-byte limit); unable to read the full result"
+
+[reset_soft]
+zh = "软重置"
+en = "Soft reset"
+
+[reset_mixed]
+zh = "混合重置"
+en = "Mixed reset"
+
+[reset_hard]
+zh = "硬重置"
+en = "Hard reset"
+
+[cancelled]
+zh = "Git 操作已取消"
+en = "Git operation cancelled"
+
+[command_timeout]
+zh = "Git 命令超时（{secs}s）"
+en = "Git command timed out ({secs}s)"
+
+[git_not_found]
+zh = "未检测到 Git 可执行文件，请在设置→Git 中配置路径或将其加入 PATH"
+en = "Git executable not found. Configure its path in Settings → Git or add it to PATH."
+
+[exit_code]
+zh = "退出码 {code}"
+en = "exit code {code}"
+
+[output_truncated_suffix]
+zh = " | Git 输出不完整（读取中断或超过输出上限）"
+en = " | Git output is incomplete (read interrupted or exceeded output limit)"
+
+[status_failed]
+zh = "读取 Git 状态失败：{detail}"
+en = "Failed to read Git status: {detail}"
+
+[init_failed]
+zh = "初始化仓库失败：{detail}"
+en = "Failed to initialize repository: {detail}"
+
+[init_done]
+zh = "已初始化 Git 仓库"
+en = "Initialized Git repository"
+
+[clone_url_empty]
+zh = "克隆地址不能为空"
+en = "Clone URL cannot be empty"
+
+[clone_failed]
+zh = "克隆仓库失败：{detail}"
+en = "Failed to clone repository: {detail}"
+
+[stage_failed]
+zh = "暂存失败：{detail}"
+en = "Failed to stage files: {detail}"
+
+[stage_all_failed]
+zh = "全部暂存失败：{detail}"
+en = "Failed to stage all changes: {detail}"
+
+[unstage_failed]
+zh = "取消暂存失败：{detail}"
+en = "Failed to unstage files: {detail}"
+
+[unstage_all_failed]
+zh = "取消全部暂存失败：{detail}"
+en = "Failed to unstage all changes: {detail}"
+
+[discard_path_is_dir]
+zh = "放弃更改失败：{path} 已变为目录，请刷新 Git 状态"
+en = "Failed to discard changes: {path} is now a directory; please refresh Git status"
+
+[discard_failed]
+zh = "放弃更改失败：{detail}"
+en = "Failed to discard changes: {detail}"
+
+[rollback_failed]
+zh = "回滚更改失败：{detail}"
+en = "Failed to roll back changes: {detail}"
+
+[commit_message_empty]
+zh = "请先填写提交信息"
+en = "Please enter a commit message first"
+
+[commit_paths_empty]
+zh = "请先勾选要提交的文件"
+en = "Please select files to commit first"
+
+[commit_failed]
+zh = "无法提交：{detail}"
+en = "Unable to commit: {detail}"
+
+[commit_done]
+zh = "提交完成"
+en = "Commit completed"
+
+[read_head_message_failed]
+zh = "读取上次提交信息失败：{detail}"
+en = "Failed to read the last commit message: {detail}"
+
+[undo_commit_failed]
+zh = "无法撤销提交：{detail}"
+en = "Unable to undo commit: {detail}"
+
+[checkout_failed]
+zh = "签出「{branch}」失败：{detail}"
+en = "Failed to check out '{branch}': {detail}"
+
+[branch_name_empty]
+zh = "分支名称不能为空"
+en = "Branch name cannot be empty"
+
+[create_branch_failed]
+zh = "新建分支「{branch}」失败：{detail}"
+en = "Failed to create branch '{branch}': {detail}"
+
+[delete_branch_failed]
+zh = "删除分支「{branch}」失败：{detail}"
+en = "Failed to delete branch '{branch}': {detail}"
+
+[new_branch_name_empty]
+zh = "新分支名不能为空"
+en = "New branch name cannot be empty"
+
+[rename_branch_failed]
+zh = "重命名分支失败：{detail}"
+en = "Failed to rename branch: {detail}"
+
+[merge_failed]
+zh = "合并「{branch}」失败：{detail}"
+en = "Failed to merge '{branch}': {detail}"
+
+[merge_done]
+zh = "已合并「{branch}」"
+en = "Merged '{branch}'"
+
+[rebase_failed]
+zh = "变基到「{target}」失败：{detail}"
+en = "Failed to rebase onto '{target}': {detail}"
+
+[rebase_done]
+zh = "已变基到「{target}」"
+en = "Rebased onto '{target}'"
+
+[op_continue_failed]
+zh = "继续{op}失败：{detail}"
+en = "Failed to continue {op}: {detail}"
+
+[op_continue_done]
+zh = "已继续{op}"
+en = "Continued {op}"
+
+[op_abort_failed]
+zh = "中止{op}失败：{detail}"
+en = "Failed to abort {op}: {detail}"
+
+[op_abort_done]
+zh = "已中止{op}"
+en = "Aborted {op}"
+
+[merge_skip_unsupported]
+zh = "合并操作不支持跳过提交"
+en = "Merge operations do not support skipping commits"
+
+[op_skip_failed]
+zh = "跳过提交失败：{detail}"
+en = "Failed to skip commit: {detail}"
+
+[op_skip_done]
+zh = "已跳过提交"
+en = "Skipped commit"
+
+[stash_push_failed]
+zh = "储藏更改失败：{detail}"
+en = "Failed to stash changes: {detail}"
+
+[stash_push_done]
+zh = "已储藏更改"
+en = "Stashed changes"
+
+[stash_apply_failed]
+zh = "应用储藏失败：{detail}"
+en = "Failed to apply stash: {detail}"
+
+[stash_pop_done]
+zh = "已应用并删除储藏"
+en = "Applied and dropped stash"
+
+[stash_apply_done]
+zh = "已应用储藏"
+en = "Applied stash"
+
+[stash_drop_failed]
+zh = "删除储藏失败：{detail}"
+en = "Failed to drop stash: {detail}"
+
+[stash_drop_done]
+zh = "已删除储藏"
+en = "Dropped stash"
+
+[stash_clear_failed]
+zh = "清空储藏失败：{detail}"
+en = "Failed to clear stashes: {detail}"
+
+[stash_clear_done]
+zh = "已删除所有储藏"
+en = "Cleared all stashes"
+
+[stash_files_failed]
+zh = "读取储藏文件列表失败：{detail}"
+en = "Failed to read stash file list: {detail}"
+
+[tag_name_empty]
+zh = "标签名不能为空"
+en = "Tag name cannot be empty"
+
+[create_tag_failed]
+zh = "新建标签「{tag}」失败：{detail}"
+en = "Failed to create tag '{tag}': {detail}"
+
+[create_tag_done]
+zh = "已新建标签「{tag}」"
+en = "Created tag '{tag}'"
+
+[delete_tag_failed]
+zh = "删除标签「{tag}」失败：{detail}"
+en = "Failed to delete tag '{tag}': {detail}"
+
+[delete_tag_done]
+zh = "已删除标签「{tag}」"
+en = "Deleted tag '{tag}'"
+
+[worktree_add_failed]
+zh = "新建工作树失败：{detail}"
+en = "Failed to add worktree: {detail}"
+
+[worktree_remove_failed]
+zh = "移除工作树失败：{detail}"
+en = "Failed to remove worktree: {detail}"
+
+[worktree_remove_done]
+zh = "已移除工作树"
+en = "Removed worktree"
+
+[worktree_prune_failed]
+zh = "清理失效工作树失败：{detail}"
+en = "Failed to prune stale worktrees: {detail}"
+
+[worktree_prune_done]
+zh = "已清理失效的工作树"
+en = "Pruned stale worktrees"
+
+[remote_add_failed]
+zh = "添加远程仓库失败：{detail}"
+en = "Failed to add remote repository: {detail}"
+
+[remote_add_done]
+zh = "已添加远程仓库「{name}」"
+en = "Added remote '{name}'"
+
+[remote_remove_failed]
+zh = "移除远程仓库失败：{detail}"
+en = "Failed to remove remote repository: {detail}"
+
+[remote_remove_done]
+zh = "已移除远程仓库「{name}」"
+en = "Removed remote '{name}'"
+
+[ignore_added]
+zh = "已将「{pattern}」加入 {target}"
+en = "Added '{pattern}' to {target}"
+
+[fetch_failed]
+zh = "获取远程更新失败：{detail}"
+en = "Failed to fetch remote updates: {detail}"
+
+[fetch_done]
+zh = "已获取远程更新"
+en = "Fetched remote updates"
+
+[pull_failed]
+zh = "拉取失败：{detail}"
+en = "Pull failed: {detail}"
+
+[pull_done]
+zh = "拉取完成"
+en = "Pull completed"
+
+[push_failed]
+zh = "推送失败：{detail}"
+en = "Push failed: {detail}"
+
+[push_done]
+zh = "推送完成"
+en = "Push completed"
+
+[publish_branch_failed]
+zh = "发布分支失败：{detail}"
+en = "Failed to publish branch: {detail}"
+
+[publish_branch_done]
+zh = "已发布分支「{branch}」到 {remote}"
+en = "Published branch '{branch}' to {remote}"
+
+[sync_done]
+zh = "已与上游同步"
+en = "Synced with upstream"
+
+[log_failed]
+zh = "读取提交日志失败：{detail}"
+en = "Failed to read commit log: {detail}"
+
+[cherry_pick_failed]
+zh = "拣选提交失败：{detail}"
+en = "Cherry-pick failed: {detail}"
+
+[cherry_pick_done]
+zh = "已拣选 {hash}"
+en = "Cherry-picked {hash}"
+
+[revert_failed]
+zh = "还原提交失败：{detail}"
+en = "Failed to revert commit: {detail}"
+
+[revert_done]
+zh = "已还原 {hash}"
+en = "Reverted {hash}"
+
+[reset_failed]
+zh = "{mode}失败：{detail}"
+en = "{mode} failed: {detail}"
+
+[reset_done]
+zh = "已{mode}到 {hash}"
+en = "{mode} to {hash}"
+
+[blame_failed]
+zh = "逐行追溯失败：{detail}"
+en = "Git blame failed: {detail}"
+
+[selection_history_failed]
+zh = "获取所选代码历史失败：{detail}"
+en = "Failed to load history for selection: {detail}"

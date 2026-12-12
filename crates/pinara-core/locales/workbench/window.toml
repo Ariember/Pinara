@@ -1,0 +1,483 @@
+[no_folder_open]
+zh = "未打开目录"
+en = "No folder open"
+
+[workspace_header_tooltip]
+zh = "{path}（点击切换工作区目录）"
+en = "{path} (Click to switch workspace folder)"
+
+[tree_counts]
+zh = "{files} 文件 · {dirs} 目录"
+en = "{files} files · {dirs} folders"
+
+[tooltip_new_file]
+zh = "新建文件"
+en = "New File"
+
+[tooltip_new_folder]
+zh = "新建目录"
+en = "New Folder"
+
+[tooltip_collapse_all]
+zh = "全部折叠"
+en = "Collapse All"
+
+[tooltip_refresh_tree]
+zh = "刷新目录"
+en = "Refresh Explorer"
+
+[tooltip_locate_active]
+zh = "定位当前文件"
+en = "Reveal Active File"
+
+[menu_new_file]
+zh = "新建文件…"
+en = "New File…"
+
+[menu_new_folder]
+zh = "新建目录…"
+en = "New Folder…"
+
+[menu_refresh_dir]
+zh = "刷新此目录"
+en = "Refresh Folder"
+
+[menu_open_in_tab]
+zh = "在标签中打开"
+en = "Open in Tab"
+
+[menu_view_git_diff_head]
+zh = "查看 Git 差异 (HEAD)"
+en = "View Git Diff (HEAD)"
+
+[menu_rename]
+zh = "重命名…"
+en = "Rename…"
+
+[menu_copy_rel_path]
+zh = "复制相对路径"
+en = "Copy Relative Path"
+
+[copied_path_notice]
+zh = "已复制路径: {path}"
+en = "Copied path: {path}"
+
+[menu_reveal_in_explorer]
+zh = "在资源管理器中显示"
+en = "Reveal in Explorer"
+
+[menu_delete]
+zh = "删除"
+en = "Delete"
+
+[empty_no_workspace_title]
+zh = "尚未打开工程目录"
+en = "No Folder Open"
+
+[empty_no_workspace_hint]
+zh = "打开一个 CMake 工程或普通源码目录"
+en = "Open a CMake project or source directory"
+
+[open_folder]
+zh = "打开目录"
+en = "Open Folder"
+
+[menu_open_project_file]
+zh = "打开工程文件 (.uvprojx / Makefile / CMakeLists.txt)…"
+en = "Open Project File (.uvprojx / Makefile / CMakeLists.txt)…"
+
+[open_folder_shortcut]
+zh = "打开目录 (Ctrl+Shift+O)"
+en = "Open Folder (Ctrl+Shift+O)"
+
+[open_file_shortcut]
+zh = "打开文件 (Ctrl+O)"
+en = "Open File (Ctrl+O)"
+
+[new_tab_shortcut]
+zh = "新建空白页 (Ctrl+N)"
+en = "New Tab (Ctrl+N)"
+
+[reopen_last_file]
+zh = "重开上次文件"
+en = "Reopen Last File"
+
+[tab_diff_label]
+zh = "{label} · 差异"
+en = "{label} · Diff"
+
+[menu_save]
+zh = "保存"
+en = "Save"
+
+[menu_save_as_dots]
+zh = "另存为..."
+en = "Save As..."
+
+[menu_save_as_ellipsis]
+zh = "另存为…"
+en = "Save As…"
+
+[menu_save_all]
+zh = "保存全部"
+en = "Save All"
+
+[menu_reload_from_disk]
+zh = "重新加载磁盘内容"
+en = "Reload from Disk"
+
+[menu_close_tab]
+zh = "关闭标签"
+en = "Close Tab"
+
+[menu_close_other_tabs]
+zh = "关闭其他标签"
+en = "Close Other Tabs"
+
+[menu_close_right_tabs]
+zh = "关闭右侧标签"
+en = "Close Tabs to the Right"
+
+[menu_close_all_tabs]
+zh = "关闭全部标签"
+en = "Close All Tabs"
+
+[tag_read_only]
+zh = "只读"
+en = "Read-only"
+
+[tag_non_utf8]
+zh = "非 UTF-8: 仅编辑兼容"
+en = "Non-UTF-8: edit compat"
+
+[tag_external_modified]
+zh = "外部已修改"
+en = "Modified externally"
+
+[tag_external_deleted]
+zh = "磁盘文件已删除"
+en = "Deleted on disk"
+
+[tag_unsaved]
+zh = "未保存"
+en = "Unsaved"
+
+[doc_version_meta]
+zh = "v{version} · 已保存 v{saved_version} · {bytes} B"
+en = "v{version} · saved v{saved_version} · {bytes} B"
+
+[disk_snapshot]
+zh = "磁盘快照"
+en = "Disk Snapshot"
+
+[close_preview]
+zh = "关闭预览"
+en = "Close Preview"
+
+[preview]
+zh = "预览"
+en = "Preview"
+
+[tooltip_toggle_markdown_preview]
+zh = "切换 Markdown 并排预览"
+en = "Toggle Markdown side-by-side preview"
+
+[workspace]
+zh = "工作区"
+en = "Workspace"
+
+[tooltip_format_doc]
+zh = "格式化当前文档 (Shift+Alt+F)"
+en = "Format Document (Shift+Alt+F)"
+
+[tooltip_untitled_not_saved]
+zh = "临时文件尚未保存到磁盘"
+en = "Untitled file has not been saved to disk"
+
+[tooltip_close_diff]
+zh = "关闭并排对比"
+en = "Close Side-by-Side Diff"
+
+[tooltip_diff_with_disk]
+zh = "与磁盘文件并排对比"
+en = "Compare Side-by-Side with Disk"
+
+[tooltip_reload_disk]
+zh = "重载磁盘"
+en = "Reload from Disk"
+
+[welcome_title]
+zh = "Pinara — 嵌入式 C/C++ 原生工作台"
+en = "Pinara — Native Embedded C/C++ Workbench"
+
+[welcome_subtitle]
+zh = "嵌入式 C/C++ 原生工作台"
+en = "Native Embedded C/C++ Workbench"
+
+[welcome_hint]
+zh = "从左侧文件树选择源码文件，或使用下方快捷操作"
+en = "Select a source file from the explorer, or choose an action below"
+
+[welcome_section_start]
+zh = "开始"
+en = "Start"
+
+[welcome_section_tools]
+zh = "快捷操作"
+en = "Quick Actions"
+
+[welcome_find_in_files]
+zh = "在文件中查找"
+en = "Find in Files"
+
+[welcome_cmake_build]
+zh = "CMake 构建"
+en = "CMake Build"
+
+[welcome_git_scm]
+zh = "源代码管理"
+en = "Source Control"
+
+[welcome_toggle_terminal]
+zh = "显示或隐藏终端"
+en = "Show or Hide Terminal"
+
+[welcome_serial_monitor]
+zh = "串口监视器"
+en = "Serial Monitor"
+
+[welcome_toggle_sidebar]
+zh = "显示或隐藏侧栏"
+en = "Show or Hide Sidebar"
+
+[welcome_settings]
+zh = "设置"
+en = "Settings"
+
+[tooltip_toggle_sidebar]
+zh = "显示/隐藏文件树 (Ctrl+B)"
+en = "Toggle Sidebar (Ctrl+B)"
+
+[tooltip_cmake_build]
+zh = "CMake 构建 (Ctrl+Shift+M)"
+en = "CMake Build (Ctrl+Shift+M)"
+
+[tooltip_cmake_build_badge]
+zh = "CMake 构建 · {badge} (Ctrl+Shift+M)"
+en = "CMake Build · {badge} (Ctrl+Shift+M)"
+
+[tooltip_files]
+zh = "文件"
+en = "Files"
+
+[tooltip_search]
+zh = "搜索"
+en = "Search"
+
+[tooltip_git_scm]
+zh = "Git 源代码管理 (Ctrl+Shift+G)"
+en = "Git Source Control (Ctrl+Shift+G)"
+
+[tooltip_more_actions]
+zh = "更多操作"
+en = "More Actions"
+
+[menu_new_untitled]
+zh = "新建空白页"
+en = "New Untitled File"
+
+[menu_open_file]
+zh = "打开文件"
+en = "Open File"
+
+[menu_format_document]
+zh = "格式化文档"
+en = "Format Document"
+
+[menu_find_in_file]
+zh = "文件内查找"
+en = "Find in File"
+
+[menu_go_to_line]
+zh = "跳转到指定行…"
+en = "Go to Line…"
+
+[menu_build]
+zh = "构建"
+en = "Build"
+
+[menu_stop_build]
+zh = "停止构建"
+en = "Stop Build"
+
+[menu_clear_line_marker]
+zh = "清除行标记"
+en = "Clear Line Marker"
+
+[menu_mark_current_line]
+zh = "标记当前行"
+en = "Mark Current Line"
+
+[menu_cancellable_demo]
+zh = "可取消进程测试"
+en = "Cancellable Process Test"
+
+[menu_cancel_process]
+zh = "取消进程"
+en = "Cancel Process"
+
+[tooltip_flash]
+zh = "烧录与校验"
+en = "Flash & Verify"
+
+[tooltip_debug]
+zh = "源码调试"
+en = "Source Debug"
+
+[tooltip_serial_monitor]
+zh = "串口监视器 (Ctrl+Shift+U)"
+en = "Serial Monitor (Ctrl+Shift+U)"
+
+[btn_cancel]
+zh = "取消"
+en = "Cancel"
+
+[btn_ignore]
+zh = "忽略"
+en = "Ignore"
+
+[btn_compare_diff]
+zh = "对比差异"
+en = "Compare Diff"
+
+[btn_reload_disk]
+zh = "重新加载磁盘"
+en = "Reload from Disk"
+
+[btn_force_overwrite]
+zh = "强制覆盖保存"
+en = "Force Overwrite"
+
+[btn_open_gbk]
+zh = "以 GBK 打开"
+en = "Open as GBK"
+
+[btn_open_gb18030]
+zh = "以 GB18030 打开"
+en = "Open as GB18030"
+
+[banner_decode_failed]
+zh = "编码解码失败（不猜测编码）：{err}"
+en = "Encoding decode failed (no auto-guessing): {err}"
+
+[btn_convert_utf8_save]
+zh = "转为 UTF-8 并保存"
+en = "Convert to UTF-8 & Save"
+
+[btn_save_as_utf8]
+zh = "以 UTF-8 另存为..."
+en = "Save As UTF-8..."
+
+[banner_lossy_encoding]
+zh = "无损编码保护：字符 '{ch}'（第 {line} 行第 {col} 列）无法无损编码为 {encoding}"
+en = "Lossless encoding guard: character '{ch}' (Ln {line}, Col {col}) cannot be losslessly encoded as {encoding}"
+
+[btn_normalize_crlf_save]
+zh = "规范化为 CRLF 并保存"
+en = "Normalize to CRLF & Save"
+
+[btn_normalize_lf_save]
+zh = "规范化为 LF 并保存"
+en = "Normalize to LF & Save"
+
+[banner_mixed_eol]
+zh = "检测到混合换行符（CRLF 与 LF），保存前请选择规范化方式："
+en = "Mixed line endings (CRLF and LF) detected. Choose how to normalize before saving:"
+
+[banner_external_conflict]
+zh = "保存冲突：磁盘文件已被外部程序修改（{path}），已保留磁盘与当前编辑内容"
+en = "Save conflict: disk file was modified externally ({path}). Both disk and editor contents are preserved."
+
+[btn_discard_and_reload_encoding]
+zh = "放弃更改并按 {encoding} 重载"
+en = "Discard & Reload as {encoding}"
+
+[banner_dirty_reopen_encoding]
+zh = "文件 {path} 有未保存修改，按 {encoding} 重新加载将丢失当前未保存内容："
+en = "File {path} has unsaved changes. Reloading as {encoding} will discard them:"
+
+[banner_external_modified]
+zh = "外部改动：{path} 已在磁盘变更，当前标签有未保存修改"
+en = "External change: {path} changed on disk while this tab has unsaved edits"
+
+[banner_external_modified_detail]
+zh = "外部改动：{path} 已在磁盘变更，当前标签有未保存修改（{detail}）"
+en = "External change: {path} changed on disk while this tab has unsaved edits ({detail})"
+
+[banner_external_deleted]
+zh = "文件缺失：{path} 已被外部删除或移动，当前编辑缓冲已保留在内存中"
+en = "File missing: {path} was deleted or moved externally. The editor buffer is preserved in memory."
+
+[btn_resave_original_path]
+zh = "重新保存到原路径"
+en = "Resave to Original Path"
+
+[list_separator]
+zh = "、"
+en = ", "
+
+[banner_delete_confirm]
+zh = "永久删除 {path} 及其全部内容？打开的缓冲区将保留，可另存为。"
+en = "Permanently delete {path} and all its contents? Open buffers will be kept so you can Save As."
+
+[banner_delete_unsaved_suffix]
+zh = " 未保存文件：{files}"
+en = " Unsaved files: {files}"
+
+[btn_delete_keep_buffers]
+zh = "永久删除，保留缓冲区"
+en = "Delete Permanently & Keep Buffers"
+
+[banner_close_window_confirm]
+zh = "窗口关闭确认：以下文件有未保存更改：{files}？（直接退出会丢失未保存更改）"
+en = "Confirm window close: save changes to {files}? (Exiting without saving will lose unsaved changes)"
+
+[banner_close_tabs_confirm]
+zh = "确认关闭未保存文件：{files}？（直接关闭会丢失未保存更改）"
+en = "Confirm closing unsaved files: {files}? (Closing without saving will lose unsaved changes)"
+
+[btn_save_and_exit]
+zh = "保存并退出"
+en = "Save & Exit"
+
+[btn_save_and_close]
+zh = "保存并关闭"
+en = "Save & Close"
+
+[btn_discard_and_exit]
+zh = "放弃更改并退出"
+en = "Discard & Exit"
+
+[btn_discard_and_close]
+zh = "放弃更改关闭"
+en = "Discard & Close"
+
+[breadcrumb_loading]
+zh = "正在读取目录…"
+en = "Loading folder…"
+
+[breadcrumb_empty_dir]
+zh = "此目录为空"
+en = "Empty folder"
+
+[breadcrumb_load_failed]
+zh = "无法读取目录：{err}"
+en = "Failed to read folder: {err}"
+
+[breadcrumb_truncated]
+zh = "仅显示前 {shown} / {total} 项"
+en = "Showing first {shown} of {total} items"
+
+[breadcrumb_parent_dir]
+zh = "返回上级目录"
+en = "Parent Folder"

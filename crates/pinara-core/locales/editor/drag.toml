@@ -1,0 +1,23 @@
+[path_count]
+zh = "每次可拖入 1 至 64 个文件，或一个文件夹。"
+en = "Drop 1–64 files or one folder at a time."
+
+[path_type]
+zh = "请单独拖入一个文件夹，或只拖入普通文件。此次未打开任何拖入的路径。"
+en = "Drop a folder on its own, or regular files together. Nothing from this drop was opened."
+
+[path_unavailable]
+zh = "无法读取拖入路径的信息，此次未打开任何拖入的路径。"
+en = "The dropped paths could not be inspected. Nothing from this drop was opened."
+
+[path_timeout]
+zh = "路径检查超时，此次拖入已取消。"
+en = "The path check timed out and the drop was cancelled."
+
+[path_cancelled]
+zh = "此次拖入已取消。"
+en = "The drop was cancelled."
+
+[path_busy]
+zh = "上一次路径检查仍在等待系统响应，请稍后重试。"
+en = "The previous path check is still waiting for the system. Try again later."

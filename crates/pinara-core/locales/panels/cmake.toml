@@ -1,0 +1,523 @@
+[configuring]
+zh = "配置中..."
+en = "Configuring..."
+
+[status_configuring]
+zh = "CMake: 配置中..."
+en = "CMake: Configuring..."
+
+[status_scanning]
+zh = "CMake: 扫描中..."
+en = "CMake: Scanning..."
+
+[status_preset_target]
+zh = "Preset: {preset} | 目标: {target}"
+en = "Preset: {preset} | Target: {target}"
+
+[status_preset_no_api]
+zh = "Preset: {preset} | 未配置 File API"
+en = "Preset: {preset} | File API not configured"
+
+[status_no_preset]
+zh = "CMake: 无 Preset"
+en = "CMake: No Preset"
+
+[status_unselected]
+zh = "CMake: 未选择"
+en = "CMake: Not selected"
+
+[module_disabled_title]
+zh = "CMake / 嵌入式模块已关闭"
+en = "CMake / Embedded Module Disabled"
+
+[module_disabled_hint]
+zh = "可在设置 → 模块中重新启用 CMake 与嵌入式构建支持"
+en = "Re-enable CMake and embedded build support in Settings → Modules"
+
+[btn_open_module_settings]
+zh = "打开模块设置"
+en = "Open Module Settings"
+
+[title]
+zh = "嵌入式工程与目标"
+en = "Embedded Project & Target"
+
+[empty_no_folder_title]
+zh = "尚未打开工程目录"
+en = "No Project Folder Open"
+
+[empty_no_folder_hint]
+zh = "打开包含 CMakeLists.txt 或 CMakePresets.json 的目录后，可在此选择 Preset、目标并执行配置与构建"
+en = "Open a folder containing CMakeLists.txt or CMakePresets.json to select a Preset, target, configure, and build"
+
+[btn_open_folder]
+zh = "打开目录"
+en = "Open Folder"
+
+[tooltip_open_folder]
+zh = "打开目录 (Ctrl+Shift+O)"
+en = "Open Folder (Ctrl+Shift+O)"
+
+[tag_unsaved]
+zh = "未保存"
+en = "Unsaved"
+
+[tooltip_save_project_cfg]
+zh = "保存选择到 .pinara/project.toml"
+en = "Save selection to .pinara/project.toml"
+
+[tooltip_open_build_output]
+zh = "打开构建输出面板"
+en = "Open Build Output panel"
+
+[tooltip_refresh_presets]
+zh = "重新读取 Presets（只读，不执行 CMake）"
+en = "Reload Presets (read-only, does not run CMake)"
+
+[scanning]
+zh = "扫描中..."
+en = "Scanning..."
+
+[no_preset]
+zh = "无 Preset"
+en = "No Preset"
+
+[select_preset]
+zh = "选择 Preset"
+en = "Select Preset"
+
+[unspecified]
+zh = "未指定"
+en = "Unspecified"
+
+[undefined]
+zh = "未定义"
+en = "Undefined"
+
+[preset_tooltip]
+zh = "生成器: {generator} | 构建目录: {build_dir}"
+en = "Generator: {generator} | Build dir: {build_dir}"
+
+[add_debug_preset]
+zh = "新增 Debug Preset…"
+en = "Add Debug Preset…"
+
+[add_release_preset]
+zh = "新增 Release Preset…"
+en = "Add Release Preset…"
+
+[build_provider]
+zh = "构建工具"
+en = "Build tool"
+
+[label_preset]
+zh = "Preset"
+en = "Preset"
+
+[target_after_configure]
+zh = "配置后可选"
+en = "Available after configure"
+
+[no_executable_targets]
+zh = "无可执行目标"
+en = "No executable targets"
+
+[target_artifact_tooltip]
+zh = "产物: {path}"
+en = "Artifact: {path}"
+
+[target_default_tooltip]
+zh = "可执行目标（来自 CMake File API）"
+en = "Executable target (from CMake File API)"
+
+[label_target]
+zh = "目标"
+en = "Target"
+
+[label_chip]
+zh = "芯片"
+en = "Chip"
+
+[label_probe]
+zh = "探针"
+en = "Probe"
+
+[chip_unselected]
+zh = "选择目标芯片…"
+en = "Select target chip…"
+
+[chip_tooltip]
+zh = "目标芯片规格写入 .pinara/project.toml（换插 ST-LINK / CMSIS-DAP 无需改工程）"
+en = "Target chip spec stored in .pinara/project.toml (hot-swap ST-LINK / CMSIS-DAP without editing project config)"
+
+[probe_tooltip]
+zh = "本机 USB 探针选择（多探针记忆保存在 .pinara/local.toml，点击打开烧录与探针面板）"
+en = "Local USB probe selection (remembered in .pinara/local.toml; click to open Flash & Probe panel)"
+
+[tooltip_trust_and_run]
+zh = "首次运行会信任工程并执行 CMake"
+en = "First run will trust this project and execute CMake"
+
+[tooltip_cmake_not_ready]
+zh = "CMake 未就绪，请先在设置 › 工具链中配置"
+en = "CMake is not ready; configure it in Settings › Toolchains"
+
+[btn_cancel_configure]
+zh = "取消配置"
+en = "Cancel"
+
+[btn_configure]
+zh = "配置"
+en = "Configure"
+
+[btn_trust_configure]
+zh = "信任并配置"
+en = "Trust & Configure"
+
+[btn_stop]
+zh = "停止"
+en = "Stop"
+
+[btn_build]
+zh = "构建"
+en = "Build"
+
+[tooltip_build]
+zh = "构建当前目标 (Ctrl+Shift+B)"
+en = "Build current target (Ctrl+Shift+B)"
+
+[btn_rebuild]
+zh = "清理重建"
+en = "Clean Rebuild"
+
+[tooltip_rebuild]
+zh = "执行 --clean-first 清理并重新构建"
+en = "Clean and rebuild with --clean-first"
+
+[pill_idle]
+zh = "空闲"
+en = "Idle"
+
+[pill_running]
+zh = "{stage}中..."
+en = "{stage}..."
+
+[pill_succeeded]
+zh = "构建成功"
+en = "Succeeded"
+
+[pill_succeeded_warnings]
+zh = "构建成功 (含警告)"
+en = "Succeeded (Warnings)"
+
+[pill_cancelled]
+zh = "已取消"
+en = "Cancelled"
+
+[pill_timed_out]
+zh = "超时"
+en = "Timed Out"
+
+[compile_db_ready]
+zh = "已就绪 ({count} 条)"
+en = "Ready ({count})"
+
+[compile_db_invalid]
+zh = "存在但不可用"
+en = "Present but unusable"
+
+[compile_db_missing]
+zh = "未生成"
+en = "Not generated"
+
+[label_build_status]
+zh = "构建状态"
+en = "Build Status"
+
+[label_workspace_trust]
+zh = "工作区信任"
+en = "Workspace Trust"
+
+[trust_trusted]
+zh = "已信任"
+en = "Trusted"
+
+[trust_readonly]
+zh = "只读（首次执行需信任）"
+en = "Read-only (trust on first run)"
+
+[label_generator]
+zh = "生成器"
+en = "Generator"
+
+[label_build_dir]
+zh = "构建目录"
+en = "Build Dir"
+
+[label_compile_db]
+zh = "编译数据库"
+en = "Compile DB"
+
+[label_artifact]
+zh = "目标产物"
+en = "Artifact"
+
+[alert_project_cfg_failed]
+zh = ".pinara/project.toml 读取失败（已保留原文件未覆盖）：{err}"
+en = "Failed to read .pinara/project.toml (original file preserved): {err}"
+
+[alert_configure_failed]
+zh = "CMake 配置失败（完整原始输出见底部日志面板）：{err}"
+en = "CMake configure failed (see Output panel for full log): {err}"
+
+[alert_file_api_warning]
+zh = "File API 回复校验告警：{err}"
+en = "File API reply validation warning: {err}"
+
+[alert_compiler_mismatch]
+zh = "编译器一致性差异：{detail}"
+en = "Compiler consistency mismatch: {detail}"
+
+[alert_presets_error]
+zh = "CMakePresets 错误 ({file}): {message}"
+en = "CMakePresets error ({file}): {message}"
+
+[draft_mode_merge]
+zh = "合并：保留 [{preserved}]，新增 [{added}]"
+en = "Merge: keep [{preserved}], add [{added}]"
+
+[draft_mode_new]
+zh = "新建，新增 [{added}]"
+en = "Create new, add [{added}]"
+
+[draft_header]
+zh = "待确认写入 {path}（{mode}）"
+en = "Confirm write to {path} ({mode})"
+
+[btn_cancel]
+zh = "取消"
+en = "Cancel"
+
+[btn_writing]
+zh = "写入中..."
+en = "Writing..."
+
+[btn_confirm_write]
+zh = "确认写入"
+en = "Write File"
+
+[btn_open_project_file]
+zh = "打开工程文件…"
+en = "Open Project File…"
+
+[tooltip_open_project_file]
+zh = "直接打开 .uvprojx、Makefile 或 CMakeLists.txt 工程描述文件"
+en = "Directly open a .uvprojx, Makefile, or CMakeLists.txt project file"
+
+[label_entry]
+zh = "入口"
+en = "Entry"
+
+[select_entry_placeholder]
+zh = "请显式选择构建入口…"
+en = "Select build entry…"
+
+[entry_tooltip]
+zh = "当前工作区激活的构建描述文件（持久化到 .pinara/project.toml）"
+en = "Active build project file for this workspace (persisted to .pinara/project.toml)"
+
+[ambiguous_entries_banner]
+zh = "检测到多个工程描述文件共存（{count} 个）。Pinara 不会静默猜测构建系统，请在上方「入口」显式选择并持久化。"
+en = "Multiple build project files ({count}) coexist. Pinara never guesses the build system silently; explicitly choose an Entry above."
+
+[status_ambiguous_entries]
+zh = "构建入口待选 ({count})"
+en = "Select Build Entry ({count})"
+
+[status_keil_target]
+zh = "Keil ({compiler}) | 目标: {target}"
+en = "Keil ({compiler}) | Target: {target}"
+
+[status_makefile_goal]
+zh = "Makefile | 目标: {goal}"
+en = "Makefile | Goal: {goal}"
+
+[label_backend]
+zh = "执行器"
+en = "Backend"
+
+[keil_backend_tooltip]
+zh = "P0 默认调用 UV4 -b 保真执行；P1 派生 Ninja 在纯编译目标下隔离并发加速（不满足准入时仅在启动前切换 UV4）"
+en = "P0 runs UV4 -b directly; P1 Derived Ninja accelerates pure compile/link targets in isolation (routes to UV4 only pre-flight)"
+
+[keil_select_target]
+zh = "选择 Keil Target"
+en = "Select Keil Target"
+
+[keil_target_lib_suffix]
+zh = " [静态库]"
+en = " [Static Lib]"
+
+[keil_target_tooltip]
+zh = "器件: {device} | 编译器: {compiler} | 产物: {artifact}"
+en = "Device: {device} | Compiler: {compiler} | Output: {artifact}"
+
+[keil_static_lib_notice]
+zh = "当前 Target 为静态库 (<CreateLib>1)，仅支持编译构建，已禁用烧录与源码调试。"
+en = "Active Target builds a static library (<CreateLib>1); build is supported, while Flash and Debug are disabled."
+
+[label_goal]
+zh = "Goal"
+en = "Goal"
+
+[makefile_goal_tooltip]
+zh = "GNU Make 构建目标（构建目录: {build_dir}）"
+en = "GNU Make build goal (build dir: {build_dir})"
+
+[local_paths_header]
+zh = "本机工具路径 (.pinara/local.toml)"
+en = "Local Tool Paths (.pinara/local.toml)"
+
+[local_paths_save_btn]
+zh = "保存本机路径"
+en = "Save Local Paths"
+
+[local_paths_pick_btn]
+zh = "浏览…"
+en = "Browse…"
+
+[local_paths_clear_btn]
+zh = "清除"
+en = "Clear"
+
+[local_paths_not_set]
+zh = "未设置（点击浏览选择）"
+en = "Not set (click Browse)"
+
+[local_paths_fallback_auto]
+zh = "已自动关联: {path}"
+en = "Auto-linked: {path}"
+
+[local_label_uv4]
+zh = "UV4.exe"
+en = "UV4.exe"
+
+[local_label_armclang]
+zh = "armclang"
+en = "armclang"
+
+[local_label_armcc]
+zh = "armcc"
+en = "armcc"
+
+[local_label_armlink]
+zh = "armlink"
+en = "armlink"
+
+[local_label_pack_root]
+zh = "Pack 目录"
+en = "Pack Root"
+
+[local_label_gnu_make]
+zh = "GNU Make"
+en = "GNU Make"
+
+[local_label_arm_gcc]
+zh = "ARM GCC"
+en = "ARM GCC"
+
+[local_label_ninja]
+zh = "Ninja"
+en = "Ninja"
+
+[label_provider]
+zh = "构建体系"
+en = "Provider"
+
+[label_target_kind]
+zh = "产物类型"
+en = "Output Kind"
+
+[target_kind_executable]
+zh = "可执行固件 (.axf / .elf)"
+en = "Executable Firmware (.axf / .elf)"
+
+[target_kind_static_lib]
+zh = "静态库 (.lib，禁烧录/调试)"
+en = "Static Library (.lib, no flash/debug)"
+
+[target_kind_utility_goal]
+zh = "辅助规则（无 .elf 固件，禁烧录/调试）"
+en = "Utility Goal (no .elf firmware, no flash/debug)"
+
+[makefile_non_elf_goal_notice]
+zh = "当前 Goal \"{goal}\" 未绑定 .elf 固件产物，仅执行 Make 规则，不生成可烧录/调试快照。"
+en = "Active Goal \"{goal}\" is not bound to an .elf firmware output; executes Make rule only without producing a flashable/debuggable snapshot."
+
+[makefile_goal_no_elf_short]
+zh = "无固件产物（辅助规则）"
+en = "No firmware output (utility goal)"
+
+[compile_db_derived_ready]
+zh = "{badge} ({count} 条)"
+en = "{badge} ({count})"
+
+[compile_db_generating]
+zh = "正在生成派生库..."
+en = "Generating derived DB..."
+
+[alert_keil_parse_failed]
+zh = ".uvprojx 解析失败：{err}"
+en = "Failed to parse .uvprojx: {err}"
+
+[alert_makefile_parse_failed]
+zh = "Makefile 解析失败：{err}"
+en = "Failed to parse Makefile: {err}"
+
+[label_toolchain]
+zh = "套件"
+en = "Suite"
+
+[toolchain_auto_label]
+zh = "自动 ({summary})"
+en = "Auto ({summary})"
+
+[toolchain_pinned_label]
+zh = "{id} ({ver})"
+en = "{id} ({ver})"
+
+[toolchain_pinned_missing_label]
+zh = "{id}（已缺失）"
+en = "{id} (Missing)"
+
+[toolchain_none_detected]
+zh = "未检测到匹配套件"
+en = "No matching suite detected"
+
+[toolchain_picker_tooltip]
+zh = "按目标选用编译器套件（本机绑定仅写入 .pinara/local.toml，CMake 切换套件自动隔离构建目录）"
+en = "Select compiler profile per target (saved locally in .pinara/local.toml; CMake isolates build directories per profile)"
+
+[toolchain_menu_auto]
+zh = "自动选用最佳套件"
+en = "Auto-select best profile"
+
+[toolchain_menu_open_settings]
+zh = "打开工具链与套件设置…"
+en = "Open Toolchain & Suite Settings…"
+
+[label_toolchain_verify]
+zh = "套件核验"
+en = "Suite Check"
+
+[toolchain_verify_ok]
+zh = "一致 ({profile})"
+en = "Matched ({profile})"
+
+[toolchain_verify_mismatch]
+zh = "存在差异 ⚠"
+en = "Mismatch ⚠"
+
+[alert_local_cfg_failed]
+zh = ".pinara/local.toml 读取失败（未覆盖原文件）：{err}"
+en = "Failed to read .pinara/local.toml (original file untouched): {err}"

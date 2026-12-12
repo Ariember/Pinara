@@ -1,0 +1,287 @@
+[new_branch_title]
+zh = "新建分支"
+en = "New Branch"
+
+[new_branch_sub_base]
+zh = "基于「{base}」创建并签出新分支"
+en = "Create and check out a new branch from \"{base}\""
+
+[new_branch_sub_head]
+zh = "基于当前 HEAD 创建并签出新分支"
+en = "Create and check out a new branch from current HEAD"
+
+[branch_name]
+zh = "分支名称"
+en = "Branch Name"
+
+[create]
+zh = "创建"
+en = "Create"
+
+[rename_branch_title]
+zh = "重命名分支"
+en = "Rename Branch"
+
+[rename_branch_sub]
+zh = "将本地分支「{old_name}」重命名为："
+en = "Rename local branch \"{old_name}\" to:"
+
+[new_branch_name]
+zh = "新分支名"
+en = "New Branch Name"
+
+[rename]
+zh = "重命名"
+en = "Rename"
+
+[new_worktree_title]
+zh = "新建工作树"
+en = "New Worktree"
+
+[new_worktree_sub_branch]
+zh = "在独立目录中签出分支「{branch}」"
+en = "Check out branch \"{branch}\" in a separate directory"
+
+[new_worktree_sub_default]
+zh = "指定工作树目录与分支名称（若分支不存在将自动新建）"
+en = "Specify worktree path and branch name (a new branch is created if it does not exist)"
+
+[worktree_target_dir]
+zh = "目标目录（绝对路径或相对当前目录）"
+en = "Target Directory (absolute or relative to repository)"
+
+[new_tag_title]
+zh = "新建标签"
+en = "New Tag"
+
+[new_tag_sub_oid]
+zh = "在提交 {oid} 上创建轻量标签"
+en = "Create a lightweight tag at commit {oid}"
+
+[new_tag_sub_head]
+zh = "在当前 HEAD 上创建轻量标签"
+en = "Create a lightweight tag at current HEAD"
+
+[tag_name]
+zh = "标签名称"
+en = "Tag Name"
+
+[clone_repo_title]
+zh = "克隆仓库"
+en = "Clone Repository"
+
+[clone_repo_sub]
+zh = "输入远程仓库地址与本地目标目录路径"
+en = "Enter remote repository URL and local target directory"
+
+[repo_url]
+zh = "仓库地址 (URL)"
+en = "Repository URL"
+
+[clone_target_dir]
+zh = "目标目录（留空则按仓库名创建在当前目录旁）"
+en = "Target Directory (leave blank to clone beside current workspace)"
+
+[clone]
+zh = "克隆"
+en = "Clone"
+
+[stash_push_title]
+zh = "储藏更改"
+en = "Stash Changes"
+
+[stash_push_sub_paths]
+zh = "将选中的 {count} 个文件更改暂存至储藏栈（可留空说明）"
+en = "Stash changes in {count} selected file(s) (message optional)"
+
+[stash_push_sub_all]
+zh = "将当前工作区全部未提交更改（含未跟踪文件）移至储藏栈"
+en = "Stash all uncommitted workspace changes (including untracked files)"
+
+[stash_message_optional]
+zh = "储藏说明（可选）"
+en = "Stash Message (optional)"
+
+[stash]
+zh = "储藏"
+en = "Stash"
+
+[add_remote_title]
+zh = "添加远程仓库"
+en = "Add Remote"
+
+[add_remote_sub]
+zh = "为当前仓库添加新的远程仓库地址"
+en = "Add a new remote repository URL to the current repository"
+
+[remote_name_example]
+zh = "名称（如 origin）"
+en = "Name (e.g. origin)"
+
+[remote_url]
+zh = "地址 (URL)"
+en = "URL"
+
+[add]
+zh = "添加"
+en = "Add"
+
+[log_path_filter_title]
+zh = "按路径筛选"
+en = "Filter by Path"
+
+[log_path_filter_sub]
+zh = "相对仓库根目录，例如 apps/pinara/src 或 *.c（留空清除筛选）"
+en = "Relative to repository root, e.g. apps/pinara/src or *.c (leave blank to clear)"
+
+[path]
+zh = "路径"
+en = "Path"
+
+[filter]
+zh = "筛选"
+en = "Filter"
+
+[confirm_force_delete_branch_title]
+zh = "分支「{branch}」尚未完全合并，仍要删除吗？"
+en = "Branch \"{branch}\" is not fully merged. Delete anyway?"
+
+[confirm_delete_branch_title]
+zh = "要删除分支「{branch}」吗？"
+en = "Delete branch \"{branch}\"?"
+
+[confirm_force_delete_branch_sub]
+zh = "仅属于此分支的提交可能丢失。"
+en = "Commits unique to this branch may be lost."
+
+[confirm_delete_branch_sub]
+zh = "仅删除本地分支，远程分支不受影响。"
+en = "Only the local branch will be deleted; remote branches are unaffected."
+
+[delete_anyway]
+zh = "仍要删除"
+en = "Delete Anyway"
+
+[delete]
+zh = "删除"
+en = "Delete"
+
+[confirm_hard_reset_title]
+zh = "要将「{branch}」硬重置到 {short_hash} 吗？"
+en = "Hard reset \"{branch}\" to {short_hash}?"
+
+[confirm_hard_reset_sub]
+zh = "工作区和暂存区中所有未提交的更改都将丢弃，此操作无法撤销。"
+en = "All uncommitted changes in the working tree and staging area will be discarded. This cannot be undone."
+
+[hard_reset]
+zh = "硬重置"
+en = "Hard Reset"
+
+[confirm_abort_title]
+zh = "要中止{op}吗？"
+en = "Abort {op}?"
+
+[confirm_abort_sub]
+zh = "工作区将恢复到操作开始前的状态，已解决的冲突将被丢弃。"
+en = "The working tree will be restored to its state before the operation; resolved conflicts will be discarded."
+
+[abort]
+zh = "中止"
+en = "Abort"
+
+[rollback]
+zh = "回滚"
+en = "Rollback"
+
+[delete_all_files]
+zh = "删除全部"
+en = "Delete All"
+
+[discard_detail]
+zh = "已跟踪的文件将恢复为上次提交时的内容。新增的暂存文件仅取消暂存，未跟踪的文件将被永久删除。"
+en = "Tracked files will be restored to their last commit. Staged additions will be unstaged and kept on disk. Untracked files will be permanently deleted."
+
+[delete_untracked_detail]
+zh = "此未跟踪文件将从磁盘永久删除且无法恢复。"
+en = "This untracked file will be permanently deleted from disk and cannot be recovered."
+
+[delete_all_untracked_detail]
+zh = "这 {count} 个未跟踪文件将从磁盘永久删除且无法恢复。"
+en = "These {count} untracked file(s) will be permanently deleted from disk and cannot be recovered."
+
+[discard_all_title]
+zh = "要回滚全部 {count} 个文件的更改吗？"
+en = "Rollback changes in all {count} file(s)?"
+
+[confirm_drop_stash_title]
+zh = "要删除储藏「{title}」吗？"
+en = "Drop stash \"{title}\"?"
+
+[confirm_drop_stash_sub]
+zh = "删除后，此储藏中的更改将无法恢复。"
+en = "Changes in this stash cannot be recovered after dropping."
+
+[confirm_drop_all_stashes_title]
+zh = "要删除这 {count} 条储藏吗？"
+en = "Drop all stashes ({count})?"
+
+[confirm_drop_all_stashes_sub]
+zh = "删除后，储藏中的更改将无法恢复。"
+en = "Stashed changes cannot be recovered after dropping."
+
+[delete_all]
+zh = "删除全部"
+en = "Drop All"
+
+[confirm_undo_commit_title]
+zh = "要撤销上次提交吗？"
+en = "Undo last commit?"
+
+[confirm_undo_commit_sub]
+zh = "「{subject}」中的更改将保留在暂存区，提交信息将放回输入框。"
+en = "Changes from \"{subject}\" will remain staged and the commit message will be restored to the input box."
+
+[undo_commit]
+zh = "撤销提交"
+en = "Undo Commit"
+
+[cancel]
+zh = "取消"
+en = "Cancel"
+
+[ph_new_branch]
+zh = "例如 feat/stm32-dma"
+en = "e.g. feat/stm32-dma"
+
+[ph_rename_branch]
+zh = "输入新分支名"
+en = "Enter new branch name"
+
+[ph_worktree_path]
+zh = "例如 ../pinara-wt"
+en = "e.g. ../pinara-wt"
+
+[ph_worktree_branch]
+zh = "例如 feat/worktree"
+en = "e.g. feat/worktree"
+
+[ph_new_tag]
+zh = "例如 v0.1.0"
+en = "e.g. v0.1.0"
+
+[ph_clone_url]
+zh = "https://example.com/repo.git 或 git@example.com:repo.git"
+en = "https://example.com/repo.git or git@example.com:repo.git"
+
+[ph_clone_dir]
+zh = "留空则自动取自仓库名"
+en = "Leave blank to use repository name"
+
+[ph_stash_msg]
+zh = "可选储藏说明"
+en = "Optional stash message"
+
+[ph_log_path_filter]
+zh = "例如 apps/pinara/src 或 *.c"
+en = "e.g. apps/pinara/src or *.c"
