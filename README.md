@@ -62,7 +62,7 @@ Open your own STM32 project and build it with debug symbols. These steps assume 
 
 ## Hardware support
 
-**Alpha.** Flashing, verification, and source-level debugging have been tested on an STM32F103 (64 KiB) with ST-LINK/V2. Before flashing, check that the board profile and firmware match your device.
+Flashing, verification, and source-level debugging have been tested on an STM32F103 (64 KiB) with ST-LINK/V2. Before flashing, check that the board profile and firmware match your device.
 
 ESP32 and ESP32-C3 builds have passed on Windows. ESP serial flashing, JTAG debugging, and USB-to-UART communication still need hardware verification. See the [hardware test notes](docs/archive/v02-system.md) and [open checks](docs/README.md) (in Chinese).
 

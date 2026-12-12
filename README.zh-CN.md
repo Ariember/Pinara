@@ -62,7 +62,7 @@ Pinara 使用本机工具。请按工程类型单独安装构建工具，代码�
 
 ## 硬件支持
 
-**当前为 Alpha 版。** STM32F103（64 KiB）搭配 ST-LINK/V2 已通过真板烧录、校验和源码调试验证。烧录前请核对板卡配置和固件是否与设备匹配。
+STM32F103（64 KiB）搭配 ST-LINK/V2 已通过真板烧录、校验和源码调试验证。烧录前请核对板卡配置和固件是否与设备匹配。
 
 ESP32 和 ESP32-C3 工程已在 Windows 上编译通过。ESP 串口烧录、JTAG 调试及 USB-UART 收发的硬件链路未验证。详见[联调记录](docs/archive/v02-system.md)和[待验项目](docs/README.md)。
 
