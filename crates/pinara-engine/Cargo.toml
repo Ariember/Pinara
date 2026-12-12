@@ -18,6 +18,8 @@ rusb = { version = "=0.9.4", features = ["vendored"] }
 pinara-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Reuse GPUI's locked async HTTP client for commit message generation.
+gpui-pre-reqwest = { version = "=0.12.15", default-features = false, features = ["rustls-tls-native-roots", "json"] }
 # Compare GitHub release tags with Cargo's version, including prerelease precedence.
 semver = "=1.0.28"
 # Isolate and clean up downloads on the same volume as the portable installation.

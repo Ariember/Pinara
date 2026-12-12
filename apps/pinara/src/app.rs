@@ -4461,6 +4461,7 @@ impl PinaraWorkbench {
         }
         if !self.settings_ui.open {
             self.settings_ui.return_focus = window.focused(cx);
+            self.settings_ui.sync_ai(window, cx);
         }
         self.settings_ui.sync_rulers(window, cx);
         self.settings_ui.sync_exclusions(window, cx);
@@ -4500,6 +4501,7 @@ impl PinaraWorkbench {
     pub fn close_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings_ui.open || self.tools_settings.open {
             self.settings_ui.open = false;
+            self.settings_ui.ai.clear_key_input(window, cx);
             self.custom_theme_ui.cancel();
             self.preference_transfer.cancel();
             self.settings_ui.recording = None;
@@ -4600,6 +4602,7 @@ impl PinaraWorkbench {
                         this.settings_ui.config_load_error = None;
                         this.settings_ui.last_save_error = None;
                         this.settings_ui.config = loaded.settings;
+                        this.settings_ui.sync_ai(window, cx);
                         if let Some(err) = this.settings_ui.exclusion_error() {
                             this.notices.error(pinara_core::tr!(
                                 "workbench.file_preferences.exclusion_error",
@@ -4654,7 +4657,7 @@ impl PinaraWorkbench {
         self.io_tasks.insert(io_id, task);
     }
 
-    fn ensure_app_settings_writable(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn ensure_app_settings_writable(&mut self, cx: &mut Context<Self>) -> bool {
         let message = if self.settings_ui.config_load_error.is_some() {
             pinara_core::tr!("settings.general.write_blocked_load_failed")
         } else if !self.settings_ui.config_loaded {
@@ -19828,6 +19831,11 @@ while ($true) {
                         s.word_wrap = true;
                         s.compact_folders = false;
                         s.unsaved_files_policy = UnsavedFilesPolicy::SkipSave;
+                        s.commit_ai = pinara_core::settings::CommitAiSettings {
+                            endpoint: pinara_core::settings::AiEndpoint::Responses,
+                            base_url: "http://localhost:11434/v1".into(),
+                            model: "local-model".into(),
+                        };
                     },
                     window,
                     cx,
@@ -19873,6 +19881,10 @@ while ($true) {
             assert_eq!(wb.settings_ui.config.tab_width, 2);
             assert!(wb.settings_ui.config.word_wrap);
             assert!(!wb.settings_ui.config.compact_folders);
+            let ai = &wb.settings_ui.config.commit_ai;
+            assert_eq!(ai.endpoint, pinara_core::settings::AiEndpoint::Responses);
+            assert_eq!(ai.base_url, "http://localhost:11434/v1");
+            assert_eq!(ai.model, "local-model");
             assert_eq!(
                 wb.settings_ui.config.unsaved_files_policy,
                 UnsavedFilesPolicy::SkipSave
@@ -20214,6 +20226,18 @@ while ($true) {
                 window.render_frame(cx);
             });
         }
+        // Without a provider the compose action opens Git settings and preserves the draft.
+        VisualTestContext::update(vcx, |window, cx| {
+            window.click("git-ai-generate", cx);
+            window.render_frame(cx);
+            workbench.update(cx, |wb, cx| {
+                assert!(wb.settings_ui.open);
+                assert_eq!(wb.settings_ui.active_page, SettingsPage::Git);
+                assert!(wb.git_panel.commit_input.read(cx).value().is_empty());
+                wb.close_settings_modal(window, cx);
+            });
+            window.render_frame(cx);
+        });
         // Exercise Git Log open (independent full-width bottom dock -> editor placement -> back),
         // verify dual-bottom-panel geometry (sidebar + center/terminal split above full-width Git dock),
         // staging/flat toggles, modal open/close, and history drawer collapse/expand inside Git view.

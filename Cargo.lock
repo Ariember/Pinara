@@ -5508,6 +5508,7 @@ version = "0.1.1"
 dependencies = [
  "dirs 6.0.0",
  "globset",
+ "gpui-pre-reqwest",
  "notify",
  "pinara-core",
  "regex",

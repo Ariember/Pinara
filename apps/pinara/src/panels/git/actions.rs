@@ -251,6 +251,7 @@ impl PinaraWorkbench {
     }
 
     pub(crate) fn git_toggle_amend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.git_panel.cancel_ai();
         let Some(repo_root) = self
             .git_panel
             .snapshot
@@ -351,6 +352,7 @@ impl PinaraWorkbench {
         };
 
         // Remember recent commit message (up to 10)
+        self.git_panel.cancel_ai();
         let trimmed_msg = message.trim().to_string();
         if !trimmed_msg.is_empty() {
             self.git_panel.recent_messages.retain(|m| m != &trimmed_msg);

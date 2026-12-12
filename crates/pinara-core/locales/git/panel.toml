@@ -1,3 +1,83 @@
+[ai_draft]
+zh = "请先清空当前草稿，再生成提交信息。"
+en = "Clear the current draft before generating a message."
+
+[ai_title]
+zh = "AI 提交信息"
+en = "AI commit messages"
+
+[ai_desc]
+zh = "点击生成时，会将待提交的差异（最多 32 KiB，未跟踪文件仅含文件名）发送至所选端点。请先检查敏感信息。"
+en = "Generate sends up to 32 KiB of pending changes to this endpoint, using names only for untracked files. Check for sensitive content first."
+
+[ai_endpoint]
+zh = "端点类型"
+en = "Endpoint type"
+
+[ai_key_hint]
+zh = "留空沿用该地址的密钥，本地服务可不填"
+en = "Leave blank to reuse this URL’s key or use a local service without one"
+
+[ai_save]
+zh = "保存配置"
+en = "Save settings"
+
+[ai_clear]
+zh = "删除密钥"
+en = "Delete key"
+
+[ai_removed]
+zh = "已删除密钥"
+en = "Key deleted"
+
+[ai_saved]
+zh = "已应用配置"
+en = "Settings applied"
+
+[ai_generate]
+zh = "AI 生成"
+en = "Generate"
+
+[ai_cancel]
+zh = "取消生成"
+en = "Cancel"
+
+[ai_tip]
+zh = "发送待提交差异到 {url} 并生成提交信息"
+en = "Send pending changes to {url} to generate a commit message"
+
+[ai_setup]
+zh = "打开 Git 设置以配置 AI 提交信息"
+en = "Configure AI commit messages in Git settings"
+
+[ai_model_required]
+zh = "请填写模型名称。"
+en = "Enter a model name."
+
+[ai_invalid_url]
+zh = "请填写 HTTPS 基础地址，勿包含登录信息、查询参数或片段。回环地址支持 HTTP。"
+en = "Enter an HTTPS base URL without credentials, query or fragment. Loopback addresses also support HTTP."
+
+[ai_key_error]
+zh = "无法使用系统凭据库中的 API Key，请在 Git 设置中检查密钥。"
+en = "Cannot use the API key in the system credential store. Check the key in Git settings."
+
+[ai_diff_error]
+zh = "无法读取待提交差异，请刷新 Git 状态。"
+en = "Could not read changes. Refresh Git status."
+
+[ai_network_error]
+zh = "无法连接 AI 端点或请求超时，请检查地址和网络。"
+en = "AI connection failed or timed out. Check the URL and network."
+
+[ai_response_error]
+zh = "AI 未返回有效的提交信息，请检查端点类型和模型。"
+en = "No valid commit message returned. Check the endpoint type and model."
+
+[ai_http_error]
+zh = "AI 请求失败（HTTP {code}），请检查端点、密钥和模型。"
+en = "AI request failed (HTTP {code}). Check the endpoint, key and model."
+
 [commit_msg_placeholder]
 zh = "提交信息（Ctrl+Enter 提交）"
 en = "Commit message (Ctrl+Enter to commit)"

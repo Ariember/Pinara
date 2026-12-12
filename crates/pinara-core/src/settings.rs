@@ -214,6 +214,33 @@ pub enum WorkspaceTrustResolution {
     NeedsPrompt,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AiEndpoint {
+    #[default]
+    ChatCompletions,
+    Responses,
+    AnthropicMessages,
+}
+
+/// API keys live exclusively in the platform credential store.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CommitAiSettings {
+    pub endpoint: AiEndpoint,
+    pub base_url: String,
+    pub model: String,
+}
+
+impl CommitAiSettings {
+    pub fn credential_target(&self) -> String {
+        format!(
+            "Pinara:commit-ai:{}",
+            self.base_url.trim().trim_end_matches('/')
+        )
+    }
+}
+
 /// User-level application settings persisted in `%APPDATA%\Pinara\config\settings.toml`.
 ///
 /// Pure domain schema with zero GPUI or I/O dependencies; every field maps to a live,
@@ -344,6 +371,7 @@ pub struct AppSettings {
     pub git_staging_area: bool,
     pub git_show_line_counts: bool,
     pub git_log_in_editor: bool,
+    pub commit_ai: CommitAiSettings,
 
     // Build & CMake (构建 — 嵌入式保留)
     pub unsaved_files_policy: UnsavedFilesPolicy,
@@ -483,6 +511,7 @@ impl Default for AppSettings {
             git_staging_area: false,
             git_show_line_counts: true,
             git_log_in_editor: false,
+            commit_ai: CommitAiSettings::default(),
             unsaved_files_policy: UnsavedFilesPolicy::SaveWorkspaceModified,
             build_parallel_jobs: 0,
             build_auto_scroll: true,

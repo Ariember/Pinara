@@ -1,3 +1,4 @@
+mod ai_commit;
 mod background;
 mod custom_theme;
 mod file_preferences;
@@ -282,6 +283,7 @@ pub enum SettingItem {
 
     // Git
     GitDetectedExecutable,
+    GitAiCommit,
     GitShowTreeStatus,
     GitStagingArea,
     GitShowLineCounts,
@@ -413,6 +415,7 @@ impl SettingItem {
         Self::TreeSortOrder,
         Self::FormatOnSave,
         Self::GitDetectedExecutable,
+        Self::GitAiCommit,
         Self::GitShowTreeStatus,
         Self::GitStagingArea,
         Self::GitShowLineCounts,
@@ -539,6 +542,7 @@ impl SettingItem {
                 SettingsPage::Format
             }
             Self::GitDetectedExecutable
+            | Self::GitAiCommit
             | Self::GitShowTreeStatus
             | Self::GitStagingArea
             | Self::GitShowLineCounts
@@ -660,6 +664,7 @@ impl SettingItem {
                 tr!("settings.general.group_on_save")
             }
             Self::GitDetectedExecutable => tr!("settings.general.group_git_env"),
+            Self::GitAiCommit => tr!("git.panel.ai_title"),
             Self::GitShowTreeStatus
             | Self::GitStagingArea
             | Self::GitShowLineCounts
@@ -795,6 +800,7 @@ impl SettingItem {
             Self::TreeSortOrder => tr!("settings.general.item_tree_sort_order_label"),
             Self::FormatOnSave => tr!("settings.general.item_format_on_save_label"),
             Self::GitDetectedExecutable => tr!("settings.general.item_git_exe_label"),
+            Self::GitAiCommit => tr!("git.panel.ai_title"),
             Self::GitShowTreeStatus => tr!("settings.general.item_git_tree_status_label"),
             Self::GitStagingArea => tr!("settings.general.item_git_staging_area_label"),
             Self::GitShowLineCounts => tr!("settings.general.item_git_line_counts_label"),
@@ -945,6 +951,7 @@ impl SettingItem {
             Self::TreeSortOrder => Some(tr!("settings.general.item_tree_sort_order_desc")),
             Self::FormatOnSave => Some(tr!("settings.general.item_format_on_save_desc")),
             Self::GitDetectedExecutable => Some(tr!("settings.general.item_git_exe_desc")),
+            Self::GitAiCommit => Some(tr!("git.panel.ai_desc")),
             Self::GitShowTreeStatus => Some(tr!("settings.general.item_git_tree_status_desc")),
             Self::GitStagingArea => Some(tr!("settings.general.item_git_staging_area_desc")),
             Self::GitShowLineCounts => Some(tr!("settings.general.item_git_line_counts_desc")),
@@ -988,6 +995,9 @@ impl SettingItem {
 
     fn extra_search_keywords(self) -> &'static str {
         match self {
+            Self::GitAiCommit => {
+                "API Key apikey Base URL baseurl model 模型 端点 OpenAI Anthropic Responses"
+            }
             Self::EditorCursorStyle | Self::TerminalCursorStyle => {
                 "光标 cursor bar block underline 竖线 方块 下划线 decscusr"
             }
@@ -1240,6 +1250,7 @@ pub struct SettingsModalState {
     pub(crate) recording: Option<shortcuts::Recording>,
     pub(crate) return_focus: Option<gpui_kit::FocusHandle>,
     pub terminal_custom_shell_input: Entity<InputState>,
+    pub(crate) ai: ai_commit::AiForm,
     pub ruler_input: Entity<InputState>,
     tree_exclude_input: Entity<gpui_kit::component::input::TextareaState>,
     pub font_picker_open: bool,
@@ -1354,6 +1365,7 @@ impl SettingsModalState {
             recording: None,
             return_focus: None,
             terminal_custom_shell_input,
+            ai: ai_commit::AiForm::new(window, cx),
             ruler_input,
             tree_exclude_input,
             font_picker_open: false,
@@ -3030,6 +3042,7 @@ fn render_item_row(
                 cx,
             )
         }
+        SettingItem::GitAiCommit => ai_commit::render(wb, cx),
         SettingItem::GitDetectedExecutable => {
             let detected = resolve_git_executable(cfg.git_path.as_deref());
             let detail = detected
@@ -4497,6 +4510,11 @@ fn render_git_page(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> A
         render_group(
             Some(tr!("settings.general.group_git_env")),
             vec![render_item_row(SettingItem::GitDetectedExecutable, wb, cx)],
+            cx,
+        ),
+        render_group(
+            Some(tr!("git.panel.ai_title")),
+            vec![render_item_row(SettingItem::GitAiCommit, wb, cx)],
             cx,
         ),
         render_group(

@@ -2663,7 +2663,14 @@ fn render_git_compose_card(
                                     .child(commit_main_btn)
                                     .children(push_beside_btn),
                             )
-                            .child(commit_menu_btn),
+                            .child(
+                                h_flex()
+                                    .items_center()
+                                    .when(snap.operation.is_none() && !git.amend, |row| {
+                                        row.child(super::ai_commit::button(wb, snap, busy, cx))
+                                    })
+                                    .child(commit_menu_btn),
+                            ),
                     ),
             )
             .into_any_element(),

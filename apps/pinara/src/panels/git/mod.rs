@@ -12,6 +12,7 @@
 //!   remote, path filter, and safety confirmations.
 
 mod actions;
+mod ai_commit;
 mod dialogs;
 mod graph;
 mod log;
@@ -260,6 +261,8 @@ pub struct GitPanelState {
 
     // Commit compose card
     pub commit_input: Entity<TextareaState>,
+    ai_cancel: Option<CancelToken>,
+    ai_task: Task<()>,
     pub amend: bool,
     pub sign_off: bool,
     pub no_verify: bool,
@@ -338,6 +341,7 @@ impl GitPanelState {
                         wb.git_commit_from_sidebar(false, false, window, cx);
                     }
                     InputEvent::Change => {
+                        wb.git_panel.cancel_ai();
                         cx.notify();
                     }
                     _ => {}
@@ -388,6 +392,8 @@ impl GitPanelState {
                 file_statuses: Rc::new(HashMap::new()),
                 dirty_dirs: Rc::new(HashSet::new()),
                 commit_input,
+                ai_cancel: None,
+                ai_task: Task::ready(()),
                 amend: false,
                 sign_off: false,
                 no_verify: false,
@@ -433,6 +439,7 @@ impl GitPanelState {
         self.cancel();
         self.refresh_pending = false;
         self.workspace_cancel.cancel();
+        self.cancel_ai();
         self.workspace_cancel = CancelToken::new();
         self.aux_task = Task::ready(());
         self.cancel_comparison();
@@ -590,6 +597,7 @@ impl GitPanelState {
 
 impl Drop for GitPanelState {
     fn drop(&mut self) {
+        self.cancel_ai();
         if let Some(cancel) = &self.comparison_cancel {
             cancel.cancel();
         }
