@@ -6,14 +6,32 @@ use pinara_engine::debug::{
 };
 
 use super::*;
+use crate::icons::PinaraIcon;
 use crate::ui;
 
 impl PinaraWorkbench {
+    fn debug_inspection_available(&self) -> bool {
+        self.results_tab == Some(ResultsTab::Debug)
+            && !self.cmake_project.project_config.build.is_esp_idf()
+    }
+
+    pub(crate) fn debug_inspection_expand_button(&self, cx: &mut Context<Self>) -> Option<Button> {
+        (self.debug_panel.inspection_collapsed && self.debug_inspection_available()).then(|| {
+            Button::new("debug-inspection-expand")
+                .ghost()
+                .xsmall()
+                .compact()
+                .label(tr!("devices.debug.expand_sidebar"))
+                .on_click(cx.listener(|wb, _, _, cx| {
+                    wb.debug_panel.inspection_collapsed = false;
+                    cx.notify();
+                }))
+        })
+    }
+
     #[inline(never)]
     pub(crate) fn render_debug_inspection(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.results_tab != Some(ResultsTab::Debug)
-            || self.cmake_project.project_config.build.is_esp_idf()
-        {
+        if self.debug_panel.inspection_collapsed || !self.debug_inspection_available() {
             return None;
         }
 
@@ -66,14 +84,7 @@ impl PinaraWorkbench {
                 .as_ref()
                 .is_some_and(|r| r.as_ref().is_ok_and(|s| !s.report.causes.is_empty()));
 
-        let mut bar = h_flex()
-            .w_full()
-            .px_1p5()
-            .py_1()
-            .gap_1()
-            .flex_wrap()
-            .border_b_1()
-            .border_color(cx.theme().border);
+        let mut bar = h_flex().flex_1().min_w_0().gap_1().flex_wrap();
 
         for (id, section, label) in [
             (
@@ -118,7 +129,27 @@ impl PinaraWorkbench {
             ));
         }
 
-        bar.into_any_element()
+        h_flex()
+            .w_full()
+            .items_start()
+            .px_1p5()
+            .py_1()
+            .gap_1()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(bar)
+            .child(
+                Button::new("debug-inspection-collapse")
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_COMPACT))
+                    .icon(PinaraIcon::ChevronRight)
+                    .tooltip(tr!("devices.debug.collapse_sidebar"))
+                    .on_click(cx.listener(|wb, _, _, cx| {
+                        wb.debug_panel.inspection_collapsed = true;
+                        cx.notify();
+                    })),
+            )
+            .into_any_element()
     }
 
     #[inline(never)]

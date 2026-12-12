@@ -753,25 +753,6 @@ fn render_terminal_session_tab_bar(
             )
         })
         .child(
-            Button::new("terminal-maximize")
-                .ghost()
-                .with_size(px(ui::ICON_BTN_COMPACT))
-                .icon(if tp.maximized {
-                    PinaraIcon::WindowRestore
-                } else {
-                    PinaraIcon::WindowMaximize
-                })
-                .tooltip(if tp.maximized {
-                    tr!("panels.terminal.restore")
-                } else {
-                    tr!("panels.terminal.maximize")
-                })
-                .on_click(cx.listener(|wb, _, _, cx| {
-                    wb.terminal_panel.maximized = !wb.terminal_panel.maximized;
-                    cx.notify();
-                })),
-        )
-        .child(
             Button::new("terminal-collapse")
                 .ghost()
                 .with_size(px(ui::ICON_BTN_COMPACT))

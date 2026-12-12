@@ -242,6 +242,14 @@ en = "Open ESP-IDF GDB terminal"
 zh = "构建并烧录工程、连接 JTAG 后，在集成终端中使用 GDB 命令调试。"
 en = "Build and flash the project, then connect JTAG and debug with GDB commands in the integrated terminal."
 
+[collapse_sidebar]
+zh = "收起调试侧栏"
+en = "Collapse Debug Sidebar"
+
+[expand_sidebar]
+zh = "展开调试侧栏"
+en = "Show Debug Sidebar"
+
 [tab_stack_watch]
 zh = "栈与观察"
 en = "Stack & Watch"

@@ -592,6 +592,7 @@ fn render_results_header(
         .border_color(cx.theme().border)
         .child(tabs)
         .child(div().flex_1())
+        .children(wb.debug_inspection_expand_button(cx))
         .when(tab == ResultsTab::GitHistory, |row| {
             row.child(
                 Button::new("git-log-placement-toggle")

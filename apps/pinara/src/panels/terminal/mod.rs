@@ -137,7 +137,6 @@ pub struct TerminalPanelState {
     pub shells_detecting: bool,
     pub detect_task: Task<()>,
     pub last_grid_size: TerminalSize,
-    pub maximized: bool,
     pub tab_scroll_handle: ScrollHandle,
 
     // Inline Find bar state
@@ -168,7 +167,6 @@ impl TerminalPanelState {
             shells_detecting: false,
             detect_task: Task::ready(()),
             last_grid_size: TerminalSize::DEFAULT,
-            maximized: false,
             tab_scroll_handle: ScrollHandle::new(),
             find_open: false,
             find_case_sensitive: false,

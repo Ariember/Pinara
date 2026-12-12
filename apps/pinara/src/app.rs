@@ -12052,11 +12052,7 @@ impl PinaraWorkbench {
         let open_h = if viewport_h > px(0.) {
             let available =
                 (viewport_h - results_occupied_h - px(180.)).max(px(MIN_BOTTOM_PANEL_HEIGHT));
-            if self.terminal_panel.maximized {
-                available
-            } else {
-                self.bottom_panel_height.min(available)
-            }
+            self.bottom_panel_height.min(available)
         } else {
             self.bottom_panel_height
         };
@@ -12105,7 +12101,6 @@ impl PinaraWorkbench {
                             .on_drag(BottomPanelResizeDrag, move |drag, _, _, cx| {
                                 cx.stop_propagation();
                                 view_drag.update(cx, |this, _| {
-                                    this.terminal_panel.maximized = false;
                                     this.dragging_bottom_panel = true;
                                 });
                                 cx.new(|_| drag.clone())
@@ -12113,7 +12108,6 @@ impl PinaraWorkbench {
                             .on_double_click(move |_, _, cx| {
                                 view_dbl.update(cx, |this, cx| {
                                     this.dragging_bottom_panel = false;
-                                    this.terminal_panel.maximized = false;
                                     this.bottom_panel_height = px(DEFAULT_BOTTOM_PANEL_HEIGHT);
                                     cx.notify();
                                 });

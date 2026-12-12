@@ -100,6 +100,7 @@ pub(super) struct DebugPanel {
     reason: String,
     navigate_on_open: Option<SourceLine>,
     inspection: Inspection,
+    inspection_collapsed: bool,
     mi_observer: Option<mpsc::UnboundedSender<String>>,
     error: String,
     suspended_serial: Option<SuspendedSerialLease>,

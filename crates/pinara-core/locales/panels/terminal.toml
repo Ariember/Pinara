@@ -238,14 +238,6 @@ en = "File not found from terminal link: {path}"
 zh = "拆分终端"
 en = "Split terminal"
 
-[maximize]
-zh = "最大化终端面板"
-en = "Maximize terminal panel"
-
-[restore]
-zh = "还原终端面板"
-en = "Restore terminal panel"
-
 [close_pane]
 zh = "关闭当前分屏"
 en = "Close focused pane"

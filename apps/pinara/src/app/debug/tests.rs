@@ -793,6 +793,10 @@ fn d2_03_04_05_workbench_watch_memory_svd_fault_and_running_freeze(cx: &mut Test
     let config_dir = dir.join("config");
     let (wb, vcx) = cx.add_window_view(|window, cx| {
         gpui_kit::init(cx);
+        gpui_kit::base::set_reduce_motion_preference(
+            gpui_kit::base::ReduceMotionPreference::Reduce,
+            cx,
+        );
         PinaraWorkbench::new_with_config(
             pinara_engine::EngineRuntime::new().unwrap(),
             Some(ws_dir.clone()),
@@ -996,6 +1000,13 @@ fn d2_03_04_05_workbench_watch_memory_svd_fault_and_running_freeze(cx: &mut Test
 
     // Exercise Memory 3-view switcher & bilingual rendering
     click(vcx, "debug-tab-memory");
+    click(vcx, "debug-inspection-collapse");
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("debug-inspection").is_none());
+        assert!(window.find("debug-continue").visible());
+    });
+    click(vcx, "debug-inspection-expand");
     click(vcx, "debug-mem-mode-word");
     click(vcx, "debug-mem-mode-ascii");
     click(vcx, "debug-mem-mode-hex");
