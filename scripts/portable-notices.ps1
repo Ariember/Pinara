@@ -71,6 +71,7 @@ other-platform dependencies are excluded.
     $texts = [Text.StringBuilder]::new()
     $embedded = @{
         'regex-syntax' = @('src/unicode_tables/LICENSE-UNICODE')
+        'ring' = @('src/polyfill/once_cell/LICENSE-APACHE', 'src/polyfill/once_cell/LICENSE-MIT', 'third_party/fiat/LICENSE')
         'tracing-core' = @('src/spin/LICENSE')
         'tree-sitter' = @('src/unicode/LICENSE', 'src/wasm-stdlib/libc/LICENSE')
     }

@@ -30,8 +30,12 @@ allow = [
     "CC0-1.0",
 ]
 
-# Explicitly reviewed weak-copyleft exceptions.
+# Explicitly reviewed package versions.
 exceptions = [
+    # TLS for AI commit requests. Include the upstream notices in both distributions.
+    { allow = ["ISC"], crate = "ring@0.17.14" },
+    { allow = ["ISC"], crate = "rustls-webpki@0.103.17" },
+    { allow = ["ISC"], crate = "untrusted@0.9.0" },
     # Preserve the MPL notice and supply the matching option-ext sources.
     { allow = ["MPL-2.0"], crate = "option-ext@0.2.0" },
 ]
