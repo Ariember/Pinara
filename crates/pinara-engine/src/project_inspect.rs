@@ -49,6 +49,8 @@ pub struct WorkspaceProjectInspection {
     pub selected_makefile_goal: Option<String>,
     /// Existing `.pinara/derived/<slug>/compile_commands.json` already on disk, if any.
     pub cached_derived_compile_db: Option<DerivedCompileCommandsSnapshot>,
+    /// Existing database usable by the editor alone, without a File API reply.
+    pub editor_compile_db: Option<pinara_core::CmakeCompileCommandsStatus>,
 }
 
 /// Performs a strictly read-only multi-provider workspace inspection:
@@ -366,7 +368,38 @@ async fn inspect_workspace_project_internal(
         }
     }
 
+    let mut editor_compile_db = None;
+    if cmake.cached_file_api.is_none()
+        && !ambiguous_entries
+        && !entry_selection_missing
+        && !matches!(
+            active_entry.as_ref().map(|e| e.provider),
+            Some(BuildProviderKind::KeilUvprojx | BuildProviderKind::Makefile)
+        )
+    {
+        // IDE-specific build directories may differ from the one used by idf.py.
+        let build = clean_ws.join("build");
+        let selected = cmake.effective_build_dir.as_deref();
+        for dir in selected.into_iter().chain(
+            [clean_ws.as_path(), build.as_path()]
+                .into_iter()
+                .filter(|dir| Some(*dir) != selected),
+        ) {
+            if cancel.is_cancelled() {
+                return Err(PinaraError::Cancelled(
+                    pinara_core::tr!("engine.cmake.scan_cancelled").to_string(),
+                ));
+            }
+            let db = inspect_compile_commands_sync(dir);
+            if db.is_ready_for_clangd() {
+                editor_compile_db = Some(db);
+                break;
+            }
+        }
+    }
+
     Ok(WorkspaceProjectInspection {
+        editor_compile_db,
         workspace_root: clean_ws,
         project_config,
         project_config_existed,

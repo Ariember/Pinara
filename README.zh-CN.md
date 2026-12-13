@@ -29,6 +29,8 @@ Pinara 是一款面向 **Windows 11 x64** 的原生嵌入式 IDE，使用 Rust �
 
 Pinara 使用本机工具。请按工程类型单独安装构建工具，代码补全和跳转还需要 **clangd**。
 
+单独打开本地 C/C++ 文件即可使用基础语言服务。信任工作区后，Pinara 优先使用已配置的工程目标。没有 CMake File API 回复时，Pinara 会依次检查当前构建目录、工程根目录和 `build` 下的 `compile_commands.json`。例如，ESP-IDF 工程可以直接复用 `idf.py` 生成的编译数据库。点击状态栏的语言服务图标可查看当前使用的目录。基础模式下，部分工程头文件和宏可能无法解析。
+
 | 工程类型 | 构建工具 |
 | --- | --- |
 | STM32 CMake 或 CubeMX Makefile | Arm GNU Toolchain 和 Ninja，CMake 工程另需 CMake |

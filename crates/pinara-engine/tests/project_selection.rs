@@ -26,6 +26,65 @@ async fn inspect(root: &Path, entry: Option<DiscoveredProjectEntry>) -> Workspac
 }
 
 #[tokio::test]
+async fn editor_database_is_independent_of_file_api_and_never_grants_trust() {
+    use pinara_core::{
+        LspBindingPlan, WorkspaceTrustState, lsp_features::plan_editor_clangd_binding,
+    };
+
+    let root = workspace("editor-db");
+    let build = root.join("build");
+    std::fs::create_dir(&build).unwrap();
+    let exe = root.join("bin/clangd");
+    let plan = |trust, db| plan_editor_clangd_binding(&root, trust, Some(&exe), db);
+    let trusted = Some(WorkspaceTrustState::Trusted);
+    let commands = r#"[{"directory":".","file":"main.c","arguments":["cc","-c","main.c"]}]"#;
+    std::fs::write(build.join("compile_commands.json"), commands).unwrap();
+    std::fs::write(root.join("compile_commands.json"), "[]").unwrap();
+    let info = inspect(&root, None).await;
+    assert!(info.cmake.cached_file_api.is_none());
+    let db = info.editor_compile_db.as_ref();
+    let LspBindingPlan::Ready(bound) = plan(trusted, db) else {
+        panic!("editor database")
+    };
+    assert_eq!(bound.config.compile_commands_dir.as_ref(), Some(&build));
+    assert_eq!(bound.compile_commands_entry_count, 1);
+    assert!(bound.query_drivers.is_empty());
+    assert!(matches!(plan(Some(WorkspaceTrustState::Untrusted), db),
+        LspBindingPlan::Unavailable(reason) if reason.requires_trust));
+    let LspBindingPlan::Ready(loose) = plan(None, db) else {
+        panic!("loose file")
+    };
+    assert!(loose.compile_commands_dir.is_none());
+    assert!(!loose.config.background_index);
+    assert!(
+        loose
+            .config
+            .into_process_config()
+            .unwrap()
+            .args
+            .iter()
+            .any(|a| a == "--enable-config=false")
+    );
+
+    std::fs::write(root.join("compile_commands.json"), commands).unwrap();
+    let next = inspect(&root, None).await;
+    assert_eq!(
+        next.editor_compile_db.unwrap().path,
+        root.join("compile_commands.json")
+    );
+    std::fs::write(root.join("compile_commands.json"), "invalid").unwrap();
+    std::fs::write(build.join("compile_commands.json"), "[]").unwrap();
+    let empty = inspect(&root, None).await;
+    assert!(empty.editor_compile_db.is_none());
+    let LspBindingPlan::Ready(basic) = plan(trusted, None) else {
+        panic!("basic mode")
+    };
+    assert_ne!(basic.target_key, bound.target_key);
+    assert!(basic.compile_commands_dir.is_none());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn readonly_inspection_keeps_the_default_project_entry_implicit() {
     let root = workspace("implicit-entry");
     std::fs::create_dir_all(root.join(".pinara")).unwrap();

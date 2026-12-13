@@ -1,10 +1,10 @@
 [untrusted_or_no_cmake]
-zh = "尚未打开已信任的 CMake 工程（当前仅提供 tree-sitter 语法高亮）"
-en = "No trusted CMake project open (tree-sitter syntax highlighting only)"
+zh = "打开本地 C/C++ 文件或信任工作区后可启动 clangd"
+en = "Open a local C/C++ file or trust a workspace to start clangd"
 
 [workspace_switched]
-zh = "工作区已切换，等待 CMake File API 与编译数据库检查（当前语法高亮可用）"
-en = "Workspace switched; waiting for CMake File API and compilation database check (syntax highlighting available)"
+zh = "工作区已切换，正在检查语言服务配置"
+en = "Workspace switched. Checking language server settings"
 
 [tooltip_syntax_only]
 zh = "当前仅提供语法高亮，点击查看语言服务状态"
@@ -23,8 +23,20 @@ zh = "clangd 正在后台索引编译数据库..."
 en = "clangd is indexing the compilation database in the background..."
 
 [default_dir]
-zh = "默认"
-en = "Default"
+zh = "未绑定，使用基础模式"
+en = "none, basic mode"
+
+[basic_ready]
+zh = "基础语言服务就绪"
+en = "Basic LSP ready"
+
+[basic_detail]
+zh = "未绑定编译数据库，工程头文件和宏可能解析不完整"
+en = "No compilation database bound. Project headers and macros may not resolve"
+
+[editor_database]
+zh = "已加载 {dir} 下的 compile_commands.json（{count} 条），未绑定构建目标"
+en = "Using compile_commands.json in {dir} ({count} entries), no build target bound"
 
 [tooltip_ready]
 zh = "{server} 就绪（编码 {encoding}，编译数据库: {dir}）"
@@ -75,8 +87,8 @@ zh = "启动/重启语言服务"
 en = "Start/Restart LSP"
 
 [tooltip_restart]
-zh = "按当前 CMake Preset 与 compile_commands.json 启动或重启 clangd（保留未保存编辑）"
-en = "Start or restart clangd using the current CMake Preset and compile_commands.json (preserves unsaved edits)"
+zh = "启动或重启 clangd，优先使用工程编译参数，保留未保存的编辑"
+en = "Start or restart clangd with available project flags, keeping unsaved edits"
 
 [btn_stop]
 zh = "停止语言服务"

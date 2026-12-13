@@ -929,7 +929,8 @@ pub struct LspBindingReady {
     pub target_key: String,
     pub preset_name: Option<String>,
     pub target_name: Option<String>,
-    pub compile_commands_dir: PathBuf,
+    /// Absent when clangd is providing basic editing without a project database.
+    pub compile_commands_dir: Option<PathBuf>,
     pub compile_commands_entry_count: usize,
     pub conflicting_files: Vec<String>,
     pub query_drivers: Vec<PathBuf>,
@@ -965,6 +966,81 @@ pub enum LspBindingPlan {
     Unavailable(LspBindingUnavailable),
 }
 
+fn checked_clangd(
+    trust: WorkspaceTrustState,
+    executable: Option<&Path>,
+) -> Result<&Path, LspBindingUnavailable> {
+    if trust != WorkspaceTrustState::Trusted {
+        return Err(LspBindingUnavailable {
+            reason: crate::tr!("core.lsp.binding_untrusted_reason").to_string(),
+            actionable_hint: Some(crate::tr!("core.lsp.binding_untrusted_hint").to_string()),
+            requires_trust: true,
+            missing_clangd: false,
+            missing_compile_commands: false,
+        });
+    }
+
+    let Some(clangd_exe) = executable else {
+        return Err(LspBindingUnavailable {
+            reason: crate::tr!("core.lsp.binding_missing_clangd_reason").to_string(),
+            actionable_hint: Some(crate::tr!("core.lsp.binding_missing_clangd_hint").to_string()),
+            requires_trust: false,
+            missing_clangd: true,
+            missing_compile_commands: false,
+        });
+    };
+    Ok(clangd_exe)
+}
+
+/// Start without a configured build target. No compiler is inferred or executed from a database.
+/// A missing workspace denotes individually opened local files, never a restricted folder.
+pub fn plan_editor_clangd_binding(
+    root: &Path,
+    workspace: Option<WorkspaceTrustState>,
+    executable: Option<&Path>,
+    database: Option<&CmakeCompileCommandsStatus>,
+) -> LspBindingPlan {
+    let exe = match checked_clangd(
+        workspace.unwrap_or(WorkspaceTrustState::Trusted),
+        executable,
+    ) {
+        Ok(exe) => exe,
+        Err(reason) => return LspBindingPlan::Unavailable(reason),
+    };
+    let mut config = ClangdLaunchConfig::new(exe, root);
+    let db = database.filter(|db| workspace.is_some() && db.is_ready_for_clangd());
+    let dir = db
+        .and_then(|db| db.path.parent())
+        .map(strip_windows_verbatim_prefix);
+    config.compile_commands_dir = dir.clone();
+    if workspace.is_none() {
+        // A loose file does not grant trust to neighboring .clangd files or build directories.
+        config.extra_args.push("--enable-config=false".into());
+        config.background_index = false;
+        config.compile_commands_dir = exe.parent().map(strip_windows_verbatim_prefix);
+    }
+    let target_key = format!(
+        "editor|clangd={}|root={}|db={}",
+        FilePathKey::from_path(exe).as_str(),
+        FilePathKey::from_path(root).as_str(),
+        dir.as_deref()
+            .map(FilePathKey::from_path)
+            .as_ref()
+            .map_or("", FilePathKey::as_str),
+    );
+    LspBindingPlan::Ready(Box::new(LspBindingReady {
+        config,
+        target_key,
+        preset_name: None,
+        target_name: None,
+        compile_commands_dir: dir,
+        compile_commands_entry_count: db.map_or(0, |db| db.entry_count),
+        conflicting_files: db.map_or_else(Vec::new, |db| db.conflicting_files.clone()),
+        query_drivers: Vec::new(),
+        derived_origin: None,
+    }))
+}
+
 /// Evaluates whether the active workspace & CMake File API snapshot satisfy Pinara Section 6.2
 /// rules to start/rebind `clangd`:
 /// - Never executes `clangd` / `--query-driver` on an untrusted workspace;
@@ -981,24 +1057,9 @@ pub fn plan_clangd_binding(
     selected_preset: Option<&str>,
     selected_target: Option<&str>,
 ) -> LspBindingPlan {
-    if trust_state != WorkspaceTrustState::Trusted {
-        return LspBindingPlan::Unavailable(LspBindingUnavailable {
-            reason: crate::tr!("core.lsp.binding_untrusted_reason").to_string(),
-            actionable_hint: Some(crate::tr!("core.lsp.binding_untrusted_hint").to_string()),
-            requires_trust: true,
-            missing_clangd: false,
-            missing_compile_commands: false,
-        });
-    }
-
-    let Some(clangd_exe) = clangd_executable else {
-        return LspBindingPlan::Unavailable(LspBindingUnavailable {
-            reason: crate::tr!("core.lsp.binding_missing_clangd_reason").to_string(),
-            actionable_hint: Some(crate::tr!("core.lsp.binding_missing_clangd_hint").to_string()),
-            requires_trust: false,
-            missing_clangd: true,
-            missing_compile_commands: false,
-        });
+    let clangd_exe = match checked_clangd(trust_state, clangd_executable) {
+        Ok(exe) => exe,
+        Err(reason) => return LspBindingPlan::Unavailable(reason),
     };
 
     let Some(snapshot) = file_api else {
@@ -1106,7 +1167,7 @@ pub fn plan_clangd_binding(
             .map(ToOwned::to_owned)
             .or_else(|| snapshot.configure_preset.clone()),
         target_name: resolved_target,
-        compile_commands_dir: build_dir,
+        compile_commands_dir: Some(build_dir),
         compile_commands_entry_count: snapshot.compile_commands.entry_count,
         conflicting_files: snapshot.compile_commands.conflicting_files.clone(),
         query_drivers,
@@ -1126,24 +1187,9 @@ pub fn plan_derived_clangd_binding(
     derived: Option<&DerivedCompileCommandsSnapshot>,
     active_identity: Option<&BuildTargetIdentity>,
 ) -> LspBindingPlan {
-    if trust_state != WorkspaceTrustState::Trusted {
-        return LspBindingPlan::Unavailable(LspBindingUnavailable {
-            reason: crate::tr!("core.lsp.binding_untrusted_reason").to_string(),
-            actionable_hint: Some(crate::tr!("core.lsp.binding_untrusted_hint").to_string()),
-            requires_trust: true,
-            missing_clangd: false,
-            missing_compile_commands: false,
-        });
-    }
-
-    let Some(clangd_exe) = clangd_executable else {
-        return LspBindingPlan::Unavailable(LspBindingUnavailable {
-            reason: crate::tr!("core.lsp.binding_missing_clangd_reason").to_string(),
-            actionable_hint: Some(crate::tr!("core.lsp.binding_missing_clangd_hint").to_string()),
-            requires_trust: false,
-            missing_clangd: true,
-            missing_compile_commands: false,
-        });
+    let clangd_exe = match checked_clangd(trust_state, clangd_executable) {
+        Ok(exe) => exe,
+        Err(reason) => return LspBindingPlan::Unavailable(reason),
     };
 
     let Some(snap) = derived else {
@@ -1234,7 +1280,7 @@ pub fn plan_derived_clangd_binding(
         target_key,
         preset_name: Some(snap.target_identity.provider.short_badge().to_string()),
         target_name: Some(snap.target_identity.target_key.clone()),
-        compile_commands_dir: derived_dir,
+        compile_commands_dir: Some(derived_dir),
         compile_commands_entry_count: snap.compile_commands.entry_count,
         conflicting_files: snap.compile_commands.conflicting_files.clone(),
         query_drivers,
@@ -1549,7 +1595,10 @@ mod tests {
             Some("app.elf"),
         ) {
             LspBindingPlan::Ready(ready) => {
-                assert_eq!(ready.compile_commands_dir, ws.join("build").join("debug"));
+                assert_eq!(
+                    ready.compile_commands_dir,
+                    Some(ws.join("build").join("debug"))
+                );
                 assert_eq!(ready.conflicting_files, vec!["shared.c".to_string()]);
                 assert_eq!(ready.query_drivers.len(), 1);
                 let proc_cfg = ready

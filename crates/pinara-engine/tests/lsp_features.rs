@@ -595,6 +595,86 @@ async fn service_congestion_preserves_document_lifetimes_latest_text_and_wire_or
 }
 
 #[tokio::test]
+#[ignore = "requires PINARA_CLANGD and PINARA_ESP_SOURCE under an ESP-IDF project's main directory"]
+async fn real_clangd_uses_existing_idf_database_without_file_api() {
+    use pinara_core::{
+        LspBindingPlan, WorkspaceTrustState, lsp_features::plan_editor_clangd_binding,
+    };
+    use pinara_engine::project_inspect::inspect_workspace_project_readonly;
+
+    let path = PathBuf::from(std::env::var_os("PINARA_ESP_SOURCE").unwrap());
+    let root = path.parent().unwrap().parent().unwrap().to_path_buf();
+    let clangd = PathBuf::from(std::env::var_os("PINARA_CLANGD").unwrap());
+    let info = inspect_workspace_project_readonly(root.clone(), None, None, CancelToken::new())
+        .await
+        .unwrap();
+    assert!(info.project_config.build.is_esp_idf());
+    assert!(info.cmake.cached_file_api.is_none());
+    let LspBindingPlan::Ready(mut ready) = plan_editor_clangd_binding(
+        &root,
+        Some(WorkspaceTrustState::Trusted),
+        Some(&clangd),
+        info.editor_compile_db.as_ref(),
+    ) else {
+        panic!("expected to bind the existing ESP-IDF database")
+    };
+    assert_eq!(ready.config.compile_commands_dir, Some(root.join("build")));
+    ready.config.background_index = false;
+    let source = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("\r\n", "\n");
+    let (line, col) = source
+        .lines()
+        .enumerate()
+        .find_map(|(line, text)| text.find("FreeRTOS.h").map(|col| (line, col)))
+        .expect("include FreeRTOS.h");
+    let (service, mut events) = LspService::spawn(&tokio::runtime::Handle::current());
+    let id = DocumentId(1);
+    service.open_document(LspOpenDocument {
+        document_id: id,
+        path,
+        encoding: TextEncoding::Utf8 { bom: false },
+        document_version: 1,
+        text: source,
+        language_id_override: None,
+    });
+    service.start_session(LspStartSessionRequest {
+        session_id: LspSessionId(1),
+        workspace_id: WorkspaceId(1),
+        workspace_epoch: WorkspaceEpoch(1),
+        workspace_root: root,
+        config: ready.config.into_process_config().unwrap(),
+        target_key: Some(ready.target_key),
+        preferred_encodings: vec![LspPositionEncoding::Utf16],
+    });
+    let timeout = Duration::from_secs(20);
+    recv_matching(&mut events, timeout, |event| match event {
+        LspServiceEvent::DiagnosticsPublished { params, .. } if params.version == Some(1) => {
+            Some(())
+        }
+        _ => None,
+    })
+    .await;
+    let definitions = service
+        .request_definition(
+            id,
+            LspPosition::new(line as u32, col as u32),
+            Some(timeout),
+            None,
+        )
+        .await
+        .unwrap();
+    service.stop_session().await;
+    let LspFeatureOutcome::Fresh { value, .. } = definitions else {
+        panic!("stale response")
+    };
+    assert!(value.iter().any(|loc| {
+        pinara_core::file_uri_to_path(&loc.target_uri)
+            .is_some_and(|p| p.ends_with("FreeRTOS.h") && p.is_file())
+    }));
+}
+
+#[tokio::test]
 #[ignore = "requires real clangd, Arm GCC and the configured STM32F103 Debug fixture"]
 async fn real_clangd_uses_stm32_compile_commands() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

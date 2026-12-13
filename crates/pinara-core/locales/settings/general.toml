@@ -692,8 +692,8 @@ zh = "自动启动语言服务器"
 en = "Auto-start language server"
 
 [item_lsp_auto_start_desc]
-zh = "打开已信任的 CMake 工程并就绪编译数据库时自动启动 clangd"
-en = "Automatically start clangd when a trusted CMake project has a ready compile database"
+zh = "打开本地 C/C++ 文件或已信任的工作区时自动启动 clangd，优先使用已有编译数据库"
+en = "Start clangd for local C/C++ files or trusted workspaces, using an existing compilation database when available"
 
 [item_lsp_status_summary_label]
 zh = "当前服务状态"

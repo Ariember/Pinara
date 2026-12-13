@@ -367,8 +367,8 @@ zh = "已停止语言服务（当前语法高亮可用）"
 en = "Language server stopped (syntax highlighting remains available)"
 
 [lsp_no_workspace_reason]
-zh = "尚未打开工程目录（当前仅提供 tree-sitter 语法高亮）"
-en = "No workspace folder open (tree-sitter syntax highlighting only)"
+zh = "请打开本地 C/C++ 文件或工作区以启动语言服务"
+en = "Open a local C/C++ file or a workspace to start the language server"
 
 [lsp_start_failed_notice]
 zh = "无法启动语言服务：{reason}"

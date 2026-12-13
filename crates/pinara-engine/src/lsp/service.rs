@@ -958,8 +958,20 @@ async fn handle_actor_command_inner(
                     let mut synchronizer =
                         LspDocumentSynchronizer::new(client, &summary, req.target_key.clone());
                     let mut resynced = 0usize;
-                    let docs_to_open: Vec<LspOpenDocument> =
-                        tracked_open_docs.values().cloned().collect();
+                    // Folder switches retain tabs. Replay only this workspace's committed
+                    // buffers, including unsaved changes. Workspace zero is loose-file mode.
+                    let docs_to_open: Vec<LspOpenDocument> = tracked_open_docs
+                        .values()
+                        .filter(|doc| {
+                            req.workspace_id == WorkspaceId(0)
+                                || pinara_core::workspace::relative_path_components(
+                                    &req.workspace_root,
+                                    &doc.path,
+                                )
+                                .is_some()
+                        })
+                        .cloned()
+                        .collect();
                     for doc in docs_to_open {
                         match synchronizer.open_document(doc).await {
                             Ok(LspDocumentSyncState::Synced { .. }) => {

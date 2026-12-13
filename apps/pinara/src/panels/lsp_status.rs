@@ -41,6 +41,7 @@ pub struct LspWorkbenchState {
     pub bound_preset: Option<String>,
     pub bound_target: Option<String>,
     pub bound_compile_commands_dir: Option<PathBuf>,
+    pub editor_compile_db: Option<pinara_core::CmakeCompileCommandsStatus>,
     pub compile_commands_entry_count: usize,
     pub conflicting_files: Vec<String>,
     pub query_drivers: Vec<PathBuf>,
@@ -74,6 +75,7 @@ impl LspWorkbenchState {
             bound_preset: None,
             bound_target: None,
             bound_compile_commands_dir: None,
+            editor_compile_db: None,
             compile_commands_entry_count: 0,
             conflicting_files: Vec::new(),
             query_drivers: Vec::new(),
@@ -117,7 +119,9 @@ impl LspWorkbenchState {
     }
 
     pub fn reset_for_workspace(&mut self) {
-        self.service.reset_for_workspace_nowait();
+        // Tabs survive folder switches. Keep the actor's committed buffers for scoped replay.
+        self.service.stop_session_nowait();
+        self.editor_compile_db = None;
         self.clear_binding();
         self.status_open = false;
         self.unavailable_reason = Some(tr!("panels.lsp.workspace_switched").to_string());
@@ -239,7 +243,15 @@ fn render_lsp_toolbar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -
         LspLifecycleStatus::Indexing => {
             Tag::info().small().child(tr!("panels.lsp.status_indexing"))
         }
-        LspLifecycleStatus::Ready => Tag::success().small().child(tr!("panels.lsp.status_ready")),
+        LspLifecycleStatus::Ready => {
+            Tag::success()
+                .small()
+                .child(if lsp.bound_compile_commands_dir.is_none() {
+                    tr!("panels.lsp.basic_ready")
+                } else {
+                    tr!("panels.lsp.status_ready")
+                })
+        }
         LspLifecycleStatus::ShuttingDown => Tag::warning()
             .small()
             .child(tr!("panels.lsp.status_shutting_down")),
@@ -360,7 +372,16 @@ fn render_lsp_binding_summary(
     let muted_fg = cx.theme().muted_foreground;
     let warning_fg = cx.theme().warning;
 
-    let binding_line = if let Some(dir) = &lsp.bound_compile_commands_dir {
+    let binding_line = if let Some(dir) = &lsp.bound_compile_commands_dir
+        && lsp.bound_preset.is_none()
+        && lsp.derived_origin.is_none()
+    {
+        tr!(
+            "panels.lsp.editor_database",
+            dir = dir.display(),
+            count = lsp.compile_commands_entry_count
+        )
+    } else if let Some(dir) = &lsp.bound_compile_commands_dir {
         let preset = lsp.bound_preset.as_deref().unwrap_or("-");
         let target = lsp.bound_target.as_deref().unwrap_or("-");
         let drivers = if lsp.query_drivers.is_empty() {
@@ -380,6 +401,8 @@ fn render_lsp_binding_summary(
             target = target,
             drivers = drivers
         )
+    } else if lsp.status.is_active() {
+        tr!("panels.lsp.basic_detail").to_string()
     } else if let Some(reason) = &lsp.unavailable_reason {
         if let Some(hint) = &lsp.actionable_hint {
             tr!("panels.lsp.reason_with_hint", reason = reason, hint = hint)

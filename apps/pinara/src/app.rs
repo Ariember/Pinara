@@ -995,8 +995,8 @@ impl PinaraWorkbench {
                         this.load_local_device_context(normalized_root.clone(), cx);
                         this.record_recent_folder(&normalized_root, cx);
                         cx.emit(WorkspaceOpened(normalized_root));
-                        this.evaluate_workspace_trust_if_ready(window, cx);
                         this.refresh_cmake_workspace_readonly(window, cx);
+                        this.evaluate_workspace_trust_if_ready(window, cx);
                     }
                     Err(pinara_core::PinaraError::Cancelled(_)) => {}
                     Err(err) => {
@@ -2211,6 +2211,11 @@ impl PinaraWorkbench {
                             .open_or_activate(assigned_id, path_ref.clone());
                         this.complete_pane_preview(&original_path, Some(assigned_id), window, cx);
                         this.lsp_state.service.open_document(open_doc_for_lsp);
+                        if this.workspace.is_none()
+                            && pinara_core::lsp_language_id_for_path(&path_ref).is_some()
+                        {
+                            this.reconcile_lsp_session(false, cx);
+                        }
                         if let Some(watcher) = &this.file_watcher {
                             watcher.watch_document(path_ref.clone(), initial_fp);
                         }
@@ -3308,6 +3313,9 @@ impl PinaraWorkbench {
                                 this.mark_document_changed(&new_path);
                             }
                             this.record_recent_file(saved_doc_id, window, cx);
+                            if this.workspace.is_none() {
+                                this.reconcile_lsp_session(false, cx);
+                            }
                             if close_after_save && is_clean {
                                 should_close = true;
                             } else if !is_clean {
@@ -3659,6 +3667,11 @@ impl PinaraWorkbench {
             }
             if !removed.is_untitled {
                 self.lsp_state.service.close_document(doc_id);
+                if self.workspace.is_none()
+                    && pinara_core::lsp_language_id_for_path(&removed.path).is_some()
+                {
+                    self.reconcile_lsp_session(false, cx);
+                }
                 if let Some(watcher) = &self.file_watcher {
                     watcher.unwatch_document(removed.path.clone());
                 }
@@ -4704,6 +4717,9 @@ impl PinaraWorkbench {
                     }
                 }
                 this.evaluate_workspace_trust_if_ready(window, cx);
+                if this.workspace.is_none() && !this.tabs.is_empty() {
+                    this.reconcile_lsp_session(false, cx);
+                }
                 cx.notify();
             });
         });
@@ -4768,7 +4784,9 @@ impl PinaraWorkbench {
                 self.reset_workspace_git(window, cx);
             }
         }
-        if self.settings_ui.config.lsp_auto_start && !previous.lsp_auto_start {
+        if (self.settings_ui.config.lsp_auto_start && !previous.lsp_auto_start)
+            || self.settings_ui.config.lsp_module_enabled != previous.lsp_module_enabled
+        {
             self.reconcile_lsp_session(false, cx);
         }
         if self.settings_ui.config.format_commands != previous.format_commands {
@@ -6825,6 +6843,7 @@ impl PinaraWorkbench {
                         this.cmake_project.selected_makefile_goal = info.selected_makefile_goal;
 
                         this.cmake_project.derived_compile_db = info.cached_derived_compile_db;
+                        this.lsp_state.editor_compile_db = info.editor_compile_db;
                         this.cmake_project.derived_db_error = None;
 
                         let preserve_unsaved_device_sections = !info.project_config_existed
@@ -6948,6 +6967,7 @@ impl PinaraWorkbench {
                             "workbench.build.cmake_readonly_scan_failed",
                             err = err
                         ));
+                        this.reconcile_lsp_session(false, cx);
                     }
                 }
                 cx.notify();
@@ -9638,11 +9658,45 @@ impl PinaraWorkbench {
         cx.notify();
     }
 
-    /// Evaluates Pinara Section 6.2 compile-configuration consistency rules and starts,
-    /// restarts, or cleanly detaches `clangd` according to active workspace trust, CMake File API
-    /// snapshot, `compile_commands.json`, and confirmed compiler `--query-driver` paths.
+    fn loose_file_lsp_root(&self) -> Option<PathBuf> {
+        self.tabs
+            .iter()
+            .filter_map(|(id, tab)| {
+                if tab.meta.is_untitled || self.ssh.files.contains_key(id) {
+                    return None;
+                }
+                pinara_core::lsp_language_id_for_path(&tab.meta.path)?;
+                tab.meta.path.parent()
+            })
+            .min()
+            .map(Path::to_path_buf)
+    }
+
+    /// Prefer a configured build, then an existing database, then basic editor support.
     pub fn reconcile_lsp_session(&mut self, force_restart: bool, cx: &mut Context<Self>) {
-        let Some(workspace) = self.workspace.as_ref() else {
+        if !force_restart && !self.settings_ui.config_loaded {
+            return;
+        }
+        // The initial scan can supply a database or a configured target. Wait for it
+        // before auto-starting so that a trusted folder only starts one process.
+        if !force_restart
+            && self.cmake_project.inspecting
+            && self.cmake_project.trust_state.is_trusted()
+            && self.lsp_state.active_session_id.is_none()
+        {
+            return;
+        }
+        let scope = self
+            .workspace
+            .as_ref()
+            .map(|ws| (ws.workspace_id, ws.root_path.clone()))
+            .or_else(|| {
+                self.loose_file_lsp_root()
+                    .map(|root| (WorkspaceId(0), root))
+            });
+        let Some((workspace_id, workspace_root)) =
+            scope.filter(|_| self.settings_ui.config.lsp_module_enabled)
+        else {
             self.lsp_state.service.stop_session_nowait();
             self.lsp_state.clear_binding();
             self.lsp_state.unavailable_reason =
@@ -9653,9 +9707,7 @@ impl PinaraWorkbench {
             return;
         };
 
-        let workspace_id = workspace.workspace_id;
         let workspace_epoch = self.workspace_epoch;
-        let workspace_root = workspace.root_path.clone();
 
         #[cfg(test)]
         if let Some(override_cfg) = self.lsp_state.test_process_override.clone() {
@@ -9743,7 +9795,14 @@ impl PinaraWorkbench {
 
         let clangd_exe = self.ready_tool_path(ToolKind::Clangd);
         let active_identity = self.active_build_target_identity();
-        let plan = if self.cmake_project.ambiguous_entries {
+        let plan = if self.workspace.is_none() {
+            pinara_core::lsp_features::plan_editor_clangd_binding(
+                &workspace_root,
+                None,
+                clangd_exe.as_deref(),
+                None,
+            )
+        } else if self.cmake_project.ambiguous_entries {
             LspBindingPlan::Unavailable(LspBindingUnavailable {
                 reason: pinara_core::tr!("workbench.build.build_ambiguous_entry_blocked")
                     .to_string(),
@@ -9774,6 +9833,24 @@ impl PinaraWorkbench {
                             active_identity.as_ref(),
                         )
                     }
+                }
+                Some(BuildProviderKind::Cmake | BuildProviderKind::EspIdf) | None
+                    if self.cmake_project.file_api.as_ref().is_none_or(|snapshot| {
+                        !snapshot.compile_commands.is_ready_for_clangd()
+                    }) =>
+                {
+                    let db = self.lsp_state.editor_compile_db.as_ref().filter(|db| {
+                        let dir = db.path.parent();
+                        dir == self.cmake_project.effective_build_dir.as_deref()
+                            || dir == Some(workspace_root.as_path())
+                            || dir == Some(workspace_root.join("build").as_path())
+                    });
+                    pinara_core::lsp_features::plan_editor_clangd_binding(
+                        &workspace_root,
+                        Some(self.cmake_project.trust_state),
+                        clangd_exe.as_deref(),
+                        db,
+                    )
                 }
                 Some(BuildProviderKind::Cmake | BuildProviderKind::EspIdf) | None => {
                     let arm_gcc_exe = if self.cmake_project.project_config.build.is_esp_idf() {
@@ -9812,7 +9889,10 @@ impl PinaraWorkbench {
                 }
             }
             LspBindingPlan::Ready(ready) => {
-                if !force_restart && !self.settings_ui.config.lsp_auto_start {
+                if !force_restart
+                    && !self.settings_ui.config.lsp_auto_start
+                    && !self.lsp_state.status.is_active()
+                {
                     self.lsp_state.unavailable_reason = Some(
                         pinara_core::tr!("workbench.build.lsp_autostart_disabled_reason")
                             .to_string(),
@@ -9848,8 +9928,7 @@ impl PinaraWorkbench {
                 self.lsp_state.bound_target_key = Some(ready.target_key.clone());
                 self.lsp_state.bound_preset = ready.preset_name.clone();
                 self.lsp_state.bound_target = ready.target_name.clone();
-                self.lsp_state.bound_compile_commands_dir =
-                    Some(ready.compile_commands_dir.clone());
+                self.lsp_state.bound_compile_commands_dir = ready.compile_commands_dir;
                 self.lsp_state.compile_commands_entry_count = ready.compile_commands_entry_count;
                 self.lsp_state.conflicting_files = ready.conflicting_files.clone();
                 self.lsp_state.query_drivers = ready.query_drivers.clone();
@@ -19747,6 +19826,95 @@ while ($true) {
     }
 
     #[gpui_kit::test]
+    #[ignore = "requires an installed clangd"]
+    fn l03_editor_clangd_without_file_api(cx: &mut TestAppContext) {
+        cx.background_executor.allow_parking();
+        let dir = unique_test_dir("lsp-editor");
+        let project = dir.join("project");
+        let build = project.join("build");
+        std::fs::create_dir_all(&build).unwrap();
+        let source = project.join("main.c");
+        std::fs::write(&source, "int main(void) { return 0; }\n").unwrap();
+        std::fs::write(
+            project.join("CMakeLists.txt"),
+            "include($ENV{IDF_PATH}/tools/cmake/project.cmake)\nproject(example)\n",
+        )
+        .unwrap();
+        let commands = serde_json::json!([{
+            "directory": project, "file": source,
+            "arguments": ["clang", "-DPINARA_PROJECT=1", "-c", "main.c"]
+        }]);
+        std::fs::write(build.join("compile_commands.json"), commands.to_string()).unwrap();
+        let (workbench, vcx) = cx.add_window_view(|window, cx| {
+            gpui_kit::init(cx);
+            PinaraWorkbench::new_with_config(
+                EngineRuntime::new().unwrap(),
+                None,
+                Some(source.clone()),
+                test_config(&dir),
+                window,
+                cx,
+            )
+        });
+        pump_until(vcx, 1500, |cx| {
+            workbench.read_with(cx, |wb, _| {
+                wb.lsp_state.status == LspLifecycleStatus::Ready && wb.document_meta().is_some()
+            })
+        });
+        VisualTestContext::update(vcx, |window, cx| {
+            workbench.update(cx, |wb, cx| {
+                assert!(wb.lsp_state.bound_compile_commands_dir.is_none());
+                wb.editor_adapter().apply_formatted_text(
+                    "#ifndef PINARA_PROJECT\n#error missing_flags\n#endif\nint n = unknown_symbol;\n".into(),
+                    window, cx);
+            });
+        });
+        pump_until(vcx, 600, |cx| {
+            workbench.read_with(cx, |wb, _| wb.clangd_diagnostic_count() >= 2)
+        });
+        VisualTestContext::update(vcx, |window, cx| {
+            workbench.update(cx, |wb, cx| wb.open_folder(project.clone(), window, cx));
+        });
+        pump_until(vcx, 600, |cx| {
+            workbench.read_with(cx, |wb, _| {
+                wb.is_workspace_trust_modal_open()
+                    && wb.cmake_preset_catalog().is_some()
+                    && !wb.is_cmake_inspecting()
+            })
+        });
+        VisualTestContext::update(vcx, |window, cx| {
+            workbench.update(cx, |wb, cx| {
+                assert!(!wb.lsp_state.status.is_active());
+                assert!(wb.cmake_file_api_snapshot().is_none());
+                assert!(wb.cmake_project.project_config.build.is_esp_idf());
+                wb.settings_ui.config.lsp_auto_start = false;
+                wb.apply_workspace_trust_choice(WorkspaceTrustState::Trusted, false, window, cx);
+                assert!(!wb.lsp_state.status.is_active());
+                wb.restart_lsp_server(cx);
+            });
+        });
+        pump_until(vcx, 900, |cx| {
+            workbench.read_with(cx, |wb, _| {
+                wb.lsp_state.status == LspLifecycleStatus::Ready
+                    && wb.clangd_diagnostic_count() == 1
+            })
+        });
+        workbench.read_with(vcx, |wb, _| {
+            assert_eq!(wb.lsp_state.bound_compile_commands_dir, Some(build));
+            assert_eq!(wb.lsp_state.resynced_documents, 1);
+            assert!(wb.document_meta().unwrap().is_dirty());
+            assert!(wb.lsp_state.query_drivers.is_empty());
+        });
+        VisualTestContext::update(vcx, |window, cx| {
+            workbench.update(cx, |wb, cx| {
+                wb.apply_workspace_trust_choice(WorkspaceTrustState::Untrusted, false, window, cx);
+                assert!(!wb.lsp_state.status.is_active());
+                assert_eq!(wb.clangd_diagnostic_count(), 0);
+            });
+        });
+    }
+
+    #[gpui_kit::test]
     fn l03_stm32_fixture_cmake_compile_commands_clangd_binding_plan(cx: &mut TestAppContext) {
         use pinara_core::{describe_header_inference, plan_clangd_binding};
 
@@ -19820,7 +19988,7 @@ while ($true) {
             );
             match plan {
                 LspBindingPlan::Ready(ready) => {
-                    assert_eq!(ready.compile_commands_dir, snap.build_dir);
+                    assert_eq!(ready.compile_commands_dir.as_ref(), Some(&snap.build_dir));
                     assert!(ready.compile_commands_entry_count >= 1);
                     assert!(!ready.query_drivers.is_empty());
                     let proc_cfg = ready
@@ -19843,7 +20011,7 @@ while ($true) {
                         &ws_dir.join("Inc").join("board.h"),
                         ready.preset_name.as_deref(),
                         ready.target_name.as_deref(),
-                        Some(&ready.compile_commands_dir),
+                        ready.compile_commands_dir.as_deref(),
                         &ready.conflicting_files,
                     )
                     .expect("header inference note");
