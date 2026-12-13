@@ -3,12 +3,14 @@ use std::path::PathBuf;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _,
     button::{Button, ButtonVariants as _},
-    h_flex, v_flex,
+    h_flex,
+    tooltip::Tooltip,
+    v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _,
-    Task, div, px,
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Task, div, px,
 };
 #[cfg(test)]
 use pinara_core::LspProcessConfig;
@@ -212,6 +214,17 @@ pub fn render_lsp_status_button(
         .into_any_element()
 }
 
+fn lsp_detail(id: &'static str, text: String) -> impl IntoElement {
+    div()
+        .id(id)
+        .min_w_0()
+        .max_w_full()
+        .truncate()
+        .text_xs()
+        .child(text.clone())
+        .tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
+}
+
 #[inline(never)]
 fn render_lsp_toolbar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -> AnyElement {
     let lsp = &wb.lsp_state;
@@ -261,6 +274,8 @@ fn render_lsp_toolbar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -
         .border_color(border_color)
         .child(
             h_flex()
+                .min_w_0()
+                .max_w_full()
                 .gap_2()
                 .items_center()
                 .child(status_tag)
@@ -275,19 +290,23 @@ fn render_lsp_toolbar(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>) -
                         .unwrap_or_default();
                     let server = format!("{name}{ver}");
                     let encoding = lsp.position_encoding.as_lsp_str().to_uppercase();
-                    row.child(div().text_xs().child(tr!(
+                    let meta = tr!(
                         "panels.lsp.server_meta",
                         server = server,
                         encoding = encoding,
                         count = lsp.resynced_documents
-                    )))
+                    );
+                    row.child(lsp_detail("lsp-server-meta", meta))
                 })
                 .when_some(lsp.indexing_message.as_ref(), |row, msg| {
                     row.child(
                         div()
-                            .text_xs()
+                            .min_w_0()
                             .text_color(cx.theme().info)
-                            .child(tr!("panels.lsp.progress", message = msg)),
+                            .child(lsp_detail(
+                                "lsp-progress",
+                                tr!("panels.lsp.progress", message = msg),
+                            )),
                     )
                 }),
         )
@@ -396,7 +415,12 @@ fn render_lsp_binding_summary(
         .border_b_1()
         .border_color(border_color)
         .text_xs()
-        .child(div().text_color(muted_fg).child(binding_line))
+        .child(
+            div()
+                .min_w_0()
+                .text_color(muted_fg)
+                .child(lsp_detail("lsp-binding", binding_line)),
+        )
         .when_some(lsp.derived_origin, |col, origin| {
             col.child(
                 h_flex()
