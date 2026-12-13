@@ -34,6 +34,118 @@ en = "Show project graph"
 zh = "查看调用链"
 en = "Show call hierarchy"
 
+[flow]
+zh = "控制流"
+en = "Control flow"
+
+[flow_open]
+zh = "查看函数内部控制流 (F)"
+en = "Show control flow inside this function (F)"
+
+[flow_back]
+zh = "返回上一个图谱 (Esc)"
+en = "Return to the previous graph (Esc)"
+
+[flow_summary]
+zh = "{name} · {file} · {count} 个节点"
+en = "{name} · {file} · {count} nodes"
+
+[flow_hint]
+zh = "按当前构建参数显示语句间的静态控制流。表达式视为一个整体，未追踪运行时路径。单击箭头可定位后继，双击节点可打开源码。"
+en = "Static flow between statements for this build. Expressions stay intact. No runtime tracing. Click a wire to follow it or double-click a node to open the source."
+
+[flow_loading]
+zh = "正在分析 {name} 的控制流…"
+en = "Analyzing control flow in {name}…"
+
+[flow_entry]
+zh = "入口"
+en = "Entry"
+
+[flow_exit]
+zh = "出口"
+en = "Exit"
+
+[flow_condition]
+zh = "条件"
+en = "Condition"
+
+[flow_loop]
+zh = "循环"
+en = "Loop"
+
+[flow_case]
+zh = "分支"
+en = "Branch"
+
+[flow_statement]
+zh = "语句"
+en = "Statement"
+
+[flow_jump]
+zh = "跳转"
+en = "Jump"
+
+[flow_return]
+zh = "返回"
+en = "Return"
+
+[flow_label]
+zh = "标签"
+en = "Label"
+
+[flow_macro]
+zh = "宏展开，定位到调用处"
+en = "Macro expansion, opens at the invocation"
+
+[flow_true]
+zh = "真"
+en = "True"
+
+[flow_false]
+zh = "假"
+en = "False"
+
+[flow_no_match]
+zh = "未匹配"
+en = "No match"
+
+[flow_next]
+zh = "下一步"
+en = "Next"
+
+[flow_search]
+zh = "查找语句"
+en = "Find statement"
+
+[flow_center]
+zh = "居中选中语句"
+en = "Center selected statement"
+
+[flow_pick]
+zh = "选择语句或点击箭头查看下一步"
+en = "Select a statement or click a wire to follow it"
+
+[flow_unavailable]
+zh = "当前语言服务不支持 clangd 的 textDocument/ast 查询"
+en = "This language server does not support clangd’s textDocument/ast request."
+
+[flow_no_body]
+zh = "未找到唯一的函数定义。请检查索引，或从定义处查看控制流"
+en = "No unique function definition found. Check indexing or open control flow at the definition."
+
+[flow_invalid]
+zh = "clangd 返回的 AST 与源码不匹配，请检查源码并刷新图谱"
+en = "The clangd AST does not match the source. Check the file and refresh the graph."
+
+[flow_unsupported]
+zh = "函数包含暂不支持的控制语句或宏展开，请打开源码查看"
+en = "This function contains an unsupported control statement or macro expansion. Open the source to inspect it."
+
+[flow_limit]
+zh = "函数超过 {limit} 个节点或嵌套过深，请打开源码查看"
+en = "This function exceeds {limit} nodes or is nested too deeply. Open the source to inspect it."
+
 [return]
 zh = "返回代码图谱"
 en = "Return to code graph"

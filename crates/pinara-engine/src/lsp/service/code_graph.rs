@@ -7,13 +7,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use pinara_core::code_graph::{
-    CallDirection, CallItem, CallNeighbor, CodeGraph, FunctionPosition, GraphLayout, GraphView,
-    parse_call_items, parse_call_neighbors, parse_function_positions,
+    CallDirection, CallItem, CallNeighbor, CodeGraph, ControlFlow, FlowError, FunctionPosition,
+    GraphLayout, GraphView, MAX_FLOW_NODES, parse_call_items, parse_call_neighbors,
+    parse_function_positions,
 };
 use pinara_core::{
     DocumentId, FileEntryKind, FilePathKey, JsonRpcError, LspDocumentSyncState, LspError,
     LspOpenDocument, LspPosition, LspRequestKind, LspSessionId, TextEncoding,
-    build_definition_params, relative_path_components, strip_windows_verbatim_prefix, tr,
+    build_definition_params, parse_definition_response, relative_path_components,
+    strip_windows_verbatim_prefix, tr,
 };
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -28,7 +30,8 @@ use crate::workspace::{DirectoryScanOptions, scan_directory_shallow};
 
 const MAX_FILES: usize = 512;
 const MAX_FUNCTIONS: usize = 4096;
-const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+pub(super) const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+const FLOW_TIMEOUT: Duration = Duration::from_secs(10);
 const SCAN_TIMEOUT: Duration = Duration::from_secs(120);
 
 fn unavailable(message: &str) -> LspError {
@@ -213,7 +216,7 @@ impl CodeGraphQuery {
         id: DocumentId,
         kind: LspRequestKind,
         method: &'static str,
-        params: impl FnOnce(&str) -> Value + Send + 'static,
+        params: impl FnOnce(&str, &str) -> Value + Send + 'static,
         cancel: &CancelToken,
     ) -> Result<Value, LspError> {
         let result = self
@@ -254,7 +257,7 @@ impl CodeGraphQuery {
                 id,
                 LspRequestKind::PrepareCallHierarchy,
                 "textDocument/prepareCallHierarchy",
-                move |uri| build_definition_params(uri, position),
+                move |uri, _| build_definition_params(uri, position),
                 cancel,
             )
             .await?;
@@ -272,7 +275,7 @@ impl CodeGraphQuery {
                 doc.id,
                 LspRequestKind::DocumentSymbols,
                 "textDocument/documentSymbol",
-                |uri| json!({"textDocument": {"uri": uri}}),
+                |uri, _| json!({"textDocument": {"uri": uri}}),
                 cancel,
             )
             .await?;
@@ -295,7 +298,7 @@ impl CodeGraphQuery {
             }
         };
         let value = self
-            .request(id, kind, method, move |_| item.params(), cancel)
+            .request(id, kind, method, move |_, _| item.params(), cancel)
             .await?;
         parse_call_neighbors(&value, direction)
     }
@@ -317,6 +320,120 @@ impl CodeGraphQuery {
             }
         };
         self.calls(id, item, direction, cancel).await
+    }
+
+    /// Inspect the selected declaration first. clangd's definition command
+    /// can toggle from a definition back to its prototype, so only follow it
+    /// when the original AST does not contain a body.
+    pub async fn control_flow(
+        &self,
+        item: &CallItem,
+        cancel: &CancelToken,
+    ) -> Result<FunctionFlow, LspError> {
+        let deadline = Instant::now() + FLOW_TIMEOUT;
+        let timeout = || LspError::Timeout {
+            method: "textDocument/ast".into(),
+            timeout_ms: FLOW_TIMEOUT.as_millis() as u64,
+        };
+        let analyze = async {
+            let snapshot = self.service.snapshot();
+            if snapshot.session_id != Some(self.session) {
+                return Err(stale());
+            }
+            if !snapshot.features.ast_supported {
+                return Err(unavailable(tr!("code_graph.flow_unavailable")));
+            }
+            let mut path = item.path.clone();
+            let mut selection = item.selection;
+            let mut followed = false;
+            loop {
+                let document = self.document(&path).await?;
+                // Take the source on the actor, in the same turn as the request
+                // stamp. A disk reread could undo edits or mix two versions.
+                let (send, source) = oneshot::channel();
+                let ast = self
+                    .request(
+                        document.id,
+                        LspRequestKind::Ast,
+                        "textDocument/ast",
+                        move |uri, text| {
+                            let _ = send.send(text.to_owned());
+                            json!({"textDocument": {"uri": uri}, "range": selection})
+                        },
+                        cancel,
+                    )
+                    .await?;
+                let source = source.await.map_err(|_| stale())?;
+                let result = ControlFlow::from_ast(
+                    &ast,
+                    selection,
+                    &source,
+                    snapshot.position_encoding,
+                    || cancel.is_cancelled() || Instant::now() >= deadline,
+                );
+                match result {
+                    Ok(graph) => {
+                        let layout = graph.layout();
+                        return Ok(FunctionFlow {
+                            path,
+                            graph,
+                            layout,
+                        });
+                    }
+                    Err(FlowError::NoBody)
+                        if !followed && snapshot.features.definition_supported => {}
+                    Err(FlowError::NoBody) => {
+                        return Err(unavailable(tr!("code_graph.flow_no_body")));
+                    }
+                    Err(FlowError::Unsupported) => {
+                        return Err(unavailable(tr!("code_graph.flow_unsupported")));
+                    }
+                    Err(FlowError::Invalid) => {
+                        return Err(LspError::InvalidMessage {
+                            message: tr!("code_graph.flow_invalid").into(),
+                        });
+                    }
+                    Err(FlowError::Limit) => {
+                        return Err(unavailable(&tr!(
+                            "code_graph.flow_limit",
+                            limit = MAX_FLOW_NODES
+                        )));
+                    }
+                    Err(FlowError::Interrupted) if cancel.is_cancelled() => return Err(cancelled()),
+                    Err(FlowError::Interrupted) => return Err(timeout()),
+                }
+                let value = self
+                    .request(
+                        document.id,
+                        LspRequestKind::Definition,
+                        "textDocument/definition",
+                        move |uri, _| build_definition_params(uri, selection.start),
+                        cancel,
+                    )
+                    .await?;
+                let mut links = parse_definition_response(&value)?;
+                let Some(target) = links.pop().filter(|_| links.is_empty()) else {
+                    return Err(unavailable(tr!("code_graph.flow_no_body")));
+                };
+                path = target
+                    .target_path
+                    .filter(|p| pinara_core::code_graph::is_local_graph_path(p))
+                    .map(|p| pinara_core::normalize_lexical_path(&p))
+                    .ok_or_else(|| unavailable(tr!("code_graph.outside")))?;
+                selection = target.target_selection_range;
+                if selection.start >= selection.end
+                    || (selection == item.selection && path == item.path)
+                {
+                    return Err(unavailable(tr!("code_graph.flow_no_body")));
+                }
+                followed = true;
+            }
+        };
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => Err(cancelled()),
+            result = tokio::time::timeout_at(deadline, analyze) => result.unwrap_or_else(|_| Err(timeout())),
+        }
     }
 
     pub async fn project(
@@ -496,6 +613,13 @@ fn recoverable(error: &LspError) -> bool {
 pub enum GraphProgress {
     Sources(usize, usize),
     Relations(usize, usize),
+}
+
+#[derive(Debug)]
+pub struct FunctionFlow {
+    pub path: PathBuf,
+    pub graph: ControlFlow,
+    pub layout: GraphLayout,
 }
 
 #[derive(Debug)]

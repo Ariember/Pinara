@@ -90,6 +90,11 @@ async fn code_graph_missing_capability_and_one_sided_server() {
     ));
     let features = service.snapshot().features;
     assert!(!features.outgoing_calls_supported && features.incoming_calls_supported);
+    assert!(!features.ast_supported);
+    assert!(matches!(
+        query.control_flow(&item, &token).await,
+        Err(LspError::InvalidConfig { .. })
+    ));
     assert!(
         query
             .neighbors(&anchor, item.clone(), Incoming, &token)
@@ -362,6 +367,269 @@ async fn code_graph_project_closed_files_live_text_and_target_macros() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[tokio::test]
+#[ignore = "requires PINARA_CLANGD with textDocument/ast"]
+async fn code_graph_flow_uses_synced_definitions_and_real_statement_ranges() {
+    use pinara_core::code_graph::{FlowBranch, FlowKind};
+    let root = unique_temp_dir("flow 中文");
+    let caller = root.join("api.c");
+    let file = root.join("logic.c");
+    let prototype = "int process(int x);";
+    let text = r#"int process(int x) {
+    /*😀*/ if (x < 0) return -1;
+    for (int i = 0; i < x; ++i) {
+        switch (i) {
+        case 0: continue;
+        case 1: x++;
+        case 2: break;
+        default: goto out;
+        }
+        if (x > 9) break;
+    }
+    do { --x; } while (x > 1);
+out:
+    return x;
+    x = 42;
+}"#;
+    std::fs::write(&file, "int process(int x) {return 999;}").unwrap();
+    for encoding in [LspPositionEncoding::Utf16, LspPositionEncoding::Utf8] {
+        let (service, _events) = start(&root, real_config(&root), encoding).await;
+        assert!(service.snapshot().features.ast_supported);
+        let query = service.code_graph(LspSessionId(1));
+        let cancel = CancelToken::new();
+        open(&service, file.clone(), 1, text);
+        open(&service, caller.clone(), 2, prototype);
+        let symbol = query
+            .prepare(DocumentId(2), LspPosition::new(0, 4), &cancel)
+            .await
+            .unwrap()
+            .remove(0);
+        let result = query.control_flow(&symbol, &cancel).await.unwrap();
+        assert_eq!(result.path, file);
+        let graph = &result.graph;
+        let id = |s: &str| {
+            graph
+                .nodes
+                .iter()
+                .position(|n| n.text == s)
+                .unwrap_or_else(|| panic!("missing {s}: {graph:#?}"))
+        };
+        let targets = |from: usize| {
+            graph
+                .edges
+                .iter()
+                .filter(|e| e.from == from)
+                .map(|e| (e.branch, e.to))
+                .collect::<Vec<_>>()
+        };
+        let next = |from| {
+            let edges = targets(from);
+            assert_eq!(edges.len(), 1, "{from}: {edges:?}");
+            edges[0].1
+        };
+        let branch = id("if (x < 0)");
+        let prefix = "    /*😀*/ ";
+        let column = if encoding == LspPositionEncoding::Utf8 {
+            prefix.len()
+        } else {
+            prefix.encode_utf16().count()
+        };
+        assert_eq!(
+            graph.nodes[branch].position,
+            LspPosition::new(1, column as u32)
+        );
+        assert_eq!(next(0), branch);
+        assert!(targets(branch).contains(&(FlowBranch::True, id("return -1"))));
+        assert!(targets(branch).contains(&(FlowBranch::False, id("int i = 0;"))));
+        let exit = next(id("return -1"));
+        assert_eq!(graph.nodes[exit].kind, FlowKind::Exit);
+        assert_eq!(next(id("return x")), exit);
+        assert!(targets(exit).is_empty());
+        assert!(
+            graph
+                .nodes
+                .iter()
+                .all(|n| !n.text.contains("42") && !n.text.contains("999"))
+        );
+        assert_eq!(next(id("continue")), id("++i"));
+        assert_eq!(next(id("++i")), id("i < x"));
+        assert_eq!(targets(id("switch (i)")).len(), 4);
+        assert_eq!(next(id("x++")), id("case 2:"));
+        assert_eq!(next(next(id("case 2:"))), id("if (x > 9)"));
+        let outer_break = targets(id("if (x > 9)"))
+            .into_iter()
+            .find(|e| e.0 == FlowBranch::True)
+            .unwrap()
+            .1;
+        assert_eq!(next(outer_break), id("--x"));
+        assert_eq!(next(id("goto out")), id("out:"));
+        assert_eq!(next(id("--x")), id("x > 1"));
+        assert!(targets(id("x > 1")).contains(&(FlowBranch::True, id("--x"))));
+        assert_eq!(result.layout.nodes.len(), graph.nodes.len());
+        assert_eq!(result.layout.edges.len(), graph.edges.len());
+        cancel.cancel();
+        assert!(matches!(
+            query.control_flow(&symbol, &cancel).await,
+            Err(LspError::Cancelled { .. })
+        ));
+        service.stop_session().await;
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+#[ignore = "requires PINARA_CLANGD with textDocument/ast"]
+async fn code_graph_flow_cpp_and_closed_files_use_active_target() {
+    use pinara_core::code_graph::{FlowBranch, FlowKind};
+    let root = unique_temp_dir("flow-closed");
+    let file = root.join("task.cpp");
+    let text = r#"struct Task {
+    void tick(int x) {
+#if defined(FLOW_ENABLED)
+        if (int i = x; i > 1) --x; else ++x;
+        int steps[] = {1, 2};
+        for (int step : steps) { if (!step) break; x += step; }
+        switch(x) { case 42: return; }
+        while (x) { if (--x == 3) continue; break; }
+        for (;;) { x++; }
+        x = 321;
+#else
+        x = 123;
+#endif
+    }
+};"#;
+    std::fs::write(&file, text.replace('\n', "\r\n")).unwrap();
+    let commands = serde_json::json!([{
+        "directory": root, "file": file, "arguments": ["clang++", "-DFLOW_ENABLED", "-std=c++17", "-c", file]
+    }]);
+    std::fs::write(root.join("compile_commands.json"), commands.to_string()).unwrap();
+    let (service, _events) = start(&root, real_config(&root), LspPositionEncoding::Utf16).await;
+    let query = service.code_graph(LspSessionId(1));
+    let token = CancelToken::new();
+    let project = query
+        .project(&root, Some(&root), None, &token, |_| {})
+        .await
+        .unwrap();
+    let task = &project
+        .graph
+        .nodes()
+        .iter()
+        .find(|n| n.item.name.contains("tick"))
+        .unwrap()
+        .item;
+    let result = query.control_flow(task, &token).await.unwrap();
+    let graph = &result.graph;
+    let id = |s: &str| {
+        graph
+            .nodes
+            .iter()
+            .position(|n| n.text == s)
+            .unwrap_or_else(|| panic!("{s}: {graph:#?}"))
+    };
+    assert!(
+        graph
+            .nodes
+            .iter()
+            .all(|n| !n.text.contains("123") && !n.text.contains("321"))
+    );
+    assert_eq!(graph.nodes[id("if (int i = x; i > 1)")].kind, FlowKind::If);
+    let has = |from, to, branch| {
+        graph
+            .edges
+            .iter()
+            .any(|e| e.from == id(from) && e.to == id(to) && e.branch == branch)
+    };
+    assert!(has("if (int i = x; i > 1)", "++x", FlowBranch::False));
+    let range = "for (int step : steps)";
+    assert!(has(range, "if (!step)", FlowBranch::True));
+    assert!(has(range, "switch(x)", FlowBranch::False));
+    assert!(has("x += step", range, FlowBranch::Next));
+    assert!(has("switch(x)", "while (x)", FlowBranch::NoMatch));
+    assert!(has("continue", "while (x)", FlowBranch::Next));
+    assert!(has("x++", "for (;;)", FlowBranch::Next));
+    assert_eq!(
+        graph
+            .edges
+            .iter()
+            .filter(|e| e.from == id("for (;;)"))
+            .count(),
+        1
+    );
+    service.stop_session().await;
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+#[ignore = "requires PINARA_CLANGD with textDocument/ast"]
+async fn code_graph_flow_handles_macro_positions_missing_clauses_and_prototypes() {
+    use pinara_core::code_graph::{FlowBranch, FlowKind};
+    let root = unique_temp_dir("graph-flow-macro");
+    let file = root.join("flow.c");
+    let source = r#"#define CHECK(x) do { if (!(x)) return -1; } while (0)
+#define TWICE(x) x++; x++
+int only_declared(int x);
+int expanded(int x) {
+    CHECK(x);
+    if (x) x++;
+#if 1
+    else x--;
+#endif
+    for /* ( */ ( ; x; ) --x;
+    for (;; ++x) { if (x) break; continue; }
+    return 2;
+}
+int no_mapping(int x) { TWICE(x); return x; }
+int spin(void) { while (1) {} return 123; }
+int retry(int x) { again: if (--x) goto again; return x; }
+"#;
+    let (service, _events) = start(&root, real_config(&root), LspPositionEncoding::Utf16).await;
+    let query = service.code_graph(LspSessionId(1));
+    let token = CancelToken::new();
+    open(&service, file, 1, source);
+    let symbol = |row| query.prepare(DocumentId(1), LspPosition::new(row, 4), &token);
+    for line in [2, 13] {
+        let item = symbol(line).await.unwrap().remove(0);
+        assert!(matches!(
+            query.control_flow(&item, &token).await,
+            Err(LspError::InvalidConfig { .. })
+        ));
+    }
+    let spin = symbol(14).await.unwrap().remove(0);
+    let flow = query.control_flow(&spin, &token).await.unwrap();
+    assert!(
+        !flow
+            .graph
+            .nodes
+            .iter()
+            .any(|n| matches!(n.kind, FlowKind::Exit | FlowKind::Return))
+    );
+    let expanded = symbol(3).await.unwrap().remove(0);
+    let flow = query.control_flow(&expanded, &token).await.unwrap();
+    let graph = &flow.graph;
+    let early = graph
+        .nodes
+        .iter()
+        .find(|n| n.kind == FlowKind::Return && n.expansion)
+        .unwrap();
+    assert_eq!(early.text, "CHECK(x)");
+    assert_eq!(early.position, LspPosition::new(4, 4));
+    let has = |from, to, branch| {
+        graph.edges.iter().any(|e| {
+            graph.nodes[e.from].text == from && graph.nodes[e.to].text == to && e.branch == branch
+        })
+    };
+    assert!(has("if (x)", "x--", FlowBranch::False), "{graph:#?}");
+    assert!(has("x", "--x", FlowBranch::True));
+    assert!(has("continue", "++x", FlowBranch::Next));
+    let retry = symbol(15).await.unwrap().remove(0);
+    let flow = query.control_flow(&retry, &token).await.unwrap();
+    assert!(flow.graph.edges.iter().any(|e| {
+        flow.graph.nodes[e.from].kind == FlowKind::Goto && flow.graph.nodes[e.to].text == "again:"
+    }));
+    service.stop_session().await;
+    let _ = std::fs::remove_dir_all(root);
+}
+
 // Use the selected build's compiler flags and the same clangd session as the editor.
 // Only the derived database for the optional Cube sample lives in the test directory.
 async fn firmware_graph(
@@ -412,6 +680,28 @@ async fn firmware_graph(
             .map(|edge| graph.graph.sites(edge.id).len())
             .sum::<usize>()
     );
+    let main = &graph
+        .graph
+        .nodes()
+        .iter()
+        .find(|n| n.item.name == "main")
+        .unwrap()
+        .item;
+    let flow = query.control_flow(main, &token).await.unwrap();
+    assert!(
+        flow.graph
+            .nodes
+            .iter()
+            .any(|n| n.kind == pinara_core::code_graph::FlowKind::Loop)
+    );
+    assert!(
+        !flow
+            .graph
+            .nodes
+            .iter()
+            .any(|n| n.kind == pinara_core::code_graph::FlowKind::Exit)
+    );
+    assert!(flow.graph.edges.iter().any(|edge| edge.to < edge.from));
     service.stop_session().await;
     graph
 }
@@ -551,6 +841,22 @@ async fn code_graph_esp_idf() {
         })
         .unwrap();
     assert!(!result.graph.nodes()[main].neighbors(Outgoing).is_empty());
+    let flow = service
+        .code_graph(LspSessionId(1))
+        .control_flow(&nodes[main].item, &token)
+        .await
+        .unwrap();
+    assert_eq!(
+        FilePathKey::from_path(&flow.path),
+        FilePathKey::from_path(&path)
+    );
+    assert_eq!(flow.graph.nodes[0].text, "app_main");
+    assert!(
+        flow.graph
+            .nodes
+            .iter()
+            .any(|n| n.kind == pinara_core::code_graph::FlowKind::Statement)
+    );
     for &id in nodes[main].neighbors(Outgoing) {
         eprintln!(
             "app_main → {} · {} sites",

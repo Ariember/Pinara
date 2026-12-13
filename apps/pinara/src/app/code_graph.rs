@@ -1,4 +1,5 @@
 //! Sidebar project graph and editor call hierarchy share a modal and navigation state.
+mod flow;
 mod panel;
 mod paths;
 mod view;

@@ -23,7 +23,7 @@ pub struct PlacedNode {
 #[derive(Clone, Debug)]
 pub struct PlacedEdge {
     pub id: EdgeId,
-    /// A polyline in graph units from the caller's right port to the target's left port.
+    /// A directed polyline in graph units, ending at the target card.
     pub points: Vec<GraphPoint>,
     pub label: GraphPoint,
 }

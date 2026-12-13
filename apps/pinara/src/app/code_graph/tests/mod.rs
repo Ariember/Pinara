@@ -423,6 +423,26 @@ fn code_graph_paths_select_candidates_and_return_from_caller(cx: &mut TestAppCon
         assert!(p.frame.edge.is_none());
         assert_eq!(p.current_path(), [start, middle, end]);
     });
+    click(vcx, "code-graph-flow");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        assert!(p.current_path().is_empty());
+        let flow = p.flow.as_ref().unwrap();
+        assert_eq!(flow.graph.nodes[0].text, "bridge");
+        assert_eq!(
+            flow.graph
+                .nodes
+                .iter()
+                .filter(|n| n.text == "sink()")
+                .count(),
+            2
+        );
+    });
+    vcx.simulate_keystrokes("down escape");
+    panel.read_with(vcx, |p, _| {
+        assert_eq!(p.current_path(), [start, middle, end]);
+        assert_eq!(p.frame.selected, Some(middle));
+    });
     click(vcx, "code-graph-path-swap");
     ready(&panel, vcx);
     panel.read_with(vcx, |p, _| {
@@ -445,6 +465,171 @@ fn code_graph_paths_select_candidates_and_return_from_caller(cx: &mut TestAppCon
         assert!(p.paths.is_none());
         assert_eq!(p.frame.selected, Some(start));
         assert!(p.frame.camera.is_none());
+    });
+    click(vcx, "code-graph-close");
+    wb.update(vcx, |wb, cx| wb.stop_lsp_server(cx));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
+#[ignore = "requires PINARA_CLANGD with textDocument/ast"]
+fn code_graph_flow_branches_navigation_refresh_and_cancellation(cx: &mut TestAppContext) {
+    use pinara_core::code_graph::{FlowBranch, FlowKind};
+    let root = unique_test_dir("graph-flow 中文");
+    let file = root.join("logic.c");
+    let source = "int choose(int x) {\n    /*😀*/ if (x < 0) return -1;\n    return x;\n}\n";
+    std::fs::write(&file, source).unwrap();
+    write_database(&root, &[&file]);
+    let (wb, vcx) = setup(cx, &root);
+    start_real(&wb, vcx, &root);
+    click(vcx, "btn-sidebar-code-graph");
+    let panel = graph(&wb, vcx);
+    ready(&panel, vcx);
+    vcx.simulate_keystrokes("ctrl-f c h o o s e tab");
+    VisualTestContext::update(vcx, |window, cx| {
+        panel.update(cx, |p, cx| {
+            p.toggle_flow(window, cx);
+            let token = p.flow_cancel.clone().expect("flow request");
+            p.toggle_flow(window, cx);
+            assert!(token.is_cancelled());
+            assert!(!p.showing_flow());
+        });
+    });
+    click(vcx, "code-graph-flow");
+    ready(&panel, vcx);
+    wb.read_with(vcx, |wb, _| assert!(wb.tabs.is_empty()));
+    let (condition, yes, no, negative) = panel.read_with(vcx, |p, cx| {
+        let flow = p.flow.as_ref().expect("flow view");
+        assert_eq!(flow.selected, Some(0));
+        assert_eq!(flow.path, file);
+        assert!(flow.search.read(cx).value().is_empty());
+        let condition = flow
+            .graph
+            .nodes
+            .iter()
+            .position(|n| n.kind == FlowKind::If)
+            .unwrap();
+        let yes = flow
+            .graph
+            .edges
+            .iter()
+            .find(|e| e.branch == FlowBranch::True)
+            .unwrap()
+            .to;
+        let no = flow
+            .graph
+            .edges
+            .iter()
+            .position(|e| e.branch == FlowBranch::False)
+            .unwrap();
+        (condition, yes, no, flow.graph.nodes[yes].position)
+    });
+    click(vcx, &format!("code-flow-node-{condition}"));
+    vcx.simulate_resize(size(px(720.), px(620.)));
+    VisualTestContext::update(vcx, |window, cx| {
+        crate::language::apply(pinara_core::LanguagePreference::English, cx);
+        window.render_frame(cx);
+        window.render_frame(cx);
+        let modal = window.find("code-graph-modal").bounds();
+        for control in [
+            "code-graph-flow-back",
+            "code-graph-source",
+            "code-graph-close",
+        ] {
+            assert!(modal.contains(&window.find(control).bounds().center()));
+        }
+        crate::language::apply(pinara_core::LanguagePreference::Chinese, cx);
+    });
+    vcx.simulate_resize(size(px(1280.), px(800.)));
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        window.click(("code-flow-branch", no), cx);
+        let flow = panel.read(cx).flow.as_ref().unwrap();
+        assert_eq!(flow.selected, Some(flow.graph.edges[no].to));
+        window.render_frame(cx);
+        window.click(
+            SharedString::from(format!("code-flow-node-{condition}")),
+            cx,
+        );
+        window.render_frame(cx);
+        window.click(("code-flow-step", yes), cx);
+        assert_eq!(panel.read(cx).active_selection(), Some(yes));
+        window.render_frame(cx);
+        window.double_click(SharedString::from(format!("code-flow-node-{yes}")), cx);
+    });
+    pump_until(vcx, 500, |cx| {
+        wb.read_with(cx, |wb, _| {
+            wb.active_tab_path() == Some(&file) && !wb.has_pending_diagnostic_navigation()
+        })
+    });
+    wb.read_with(vcx, |wb, cx| {
+        assert!(wb.has_suspended_graph());
+        let encoding = panel.read(cx).context.encoding;
+        assert_eq!(
+            wb.editor_adapter().cursor_lsp_position(encoding, cx),
+            negative
+        );
+    });
+    click(vcx, "btn-return-code-graph");
+    panel.read_with(vcx, |p, _| assert_eq!(p.active_selection(), Some(yes)));
+    vcx.simulate_keystrokes("ctrl-f r e t u r n");
+    panel.read_with(vcx, |p, _| assert_eq!(p.search_matches.len(), 2));
+    vcx.simulate_keystrokes("tab escape");
+    panel.read_with(vcx, |p, cx| {
+        assert!(!p.showing_flow());
+        assert_eq!(p.active_selection(), Some(0));
+        assert_eq!(p.search.read(cx).value().as_ref(), "choose");
+        assert_eq!(p.search_matches, [0]);
+    });
+    vcx.simulate_keystrokes("f");
+    ready(&panel, vcx);
+    VisualTestContext::update(vcx, |window, cx| {
+        assert!(panel.read(cx).flow.is_some());
+        wb.update(cx, |wb, cx| {
+            wb.editor_adapter().apply_formatted_text(
+                "int choose(int x) { while (x) --x; return 5; }\n\
+                 #define TWICE(x) x++; x++\n\
+                 int wrapped(int x) { TWICE(x); return x; }\n"
+                    .into(),
+                window,
+                cx,
+            )
+        });
+    });
+    pump_until(vcx, 400, |cx| panel.read_with(cx, |p, _| p.stale));
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("code-graph-canvas").is_none());
+        panel.update(cx, |p, cx| p.jump(yes, window, cx));
+        assert!(wb.read(cx).is_code_graph_open());
+        window.click("code-graph-refresh", cx);
+    });
+    let panel = graph(&wb, vcx);
+    ready(&panel, vcx);
+    click(vcx, "code-graph-node-0");
+    click(vcx, "code-graph-flow");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        let nodes = &p.flow.as_ref().unwrap().graph.nodes;
+        assert!(nodes.iter().any(|n| n.kind == FlowKind::Loop));
+        assert!(nodes.iter().any(|n| n.text == "return 5"));
+        assert!(!nodes.iter().any(|n| n.kind == FlowKind::If));
+    });
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), source);
+    click(vcx, "code-graph-flow-back");
+    vcx.simulate_keystrokes("ctrl-f w r a p p e d tab f");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        assert!(!p.showing_flow());
+        let id = p.active_selection().unwrap();
+        assert_eq!(p.frame.graph.nodes()[id].item.name, "wrapped");
+    });
+    wb.read_with(vcx, |wb, _| {
+        let expected = tr!(
+            "code_graph.query_failed",
+            reason = tr!("code_graph.flow_unsupported")
+        );
+        assert_eq!(wb.notices.latest_error(), Some(expected.as_str()));
     });
     click(vcx, "code-graph-close");
     wb.update(vcx, |wb, cx| wb.stop_lsp_server(cx));

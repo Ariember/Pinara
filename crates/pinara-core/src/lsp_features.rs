@@ -34,6 +34,9 @@ pub struct LspServerFeatureCapabilities {
     pub incoming_calls_supported: bool,
     #[serde(default)]
     pub outgoing_calls_supported: bool,
+    /// clangd's range-based textDocument/ast extension.
+    #[serde(default)]
+    pub ast_supported: bool,
 }
 
 /// Extracts the language features used by the workbench from `initialize.capabilities`.
@@ -67,6 +70,7 @@ pub fn parse_server_feature_capabilities(capabilities: &Value) -> LspServerFeatu
     out.call_hierarchy_supported = supported("callHierarchyProvider");
     out.incoming_calls_supported = out.call_hierarchy_supported;
     out.outgoing_calls_supported = out.call_hierarchy_supported;
+    out.ast_supported = capabilities["astProvider"].as_bool() == Some(true);
 
     out
 }

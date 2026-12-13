@@ -5,10 +5,14 @@ use std::sync::Arc;
 
 use crate::{FilePathKey, LspRange};
 
+mod flow;
+mod flow_layout;
 mod layout;
 mod paths;
 mod protocol;
 
+pub use flow::{ControlFlow, FlowBranch, FlowEdge, FlowError, FlowKind, FlowNode, MAX_FLOW_NODES};
+pub use flow_layout::FLOW_WIDTH;
 pub use layout::{GraphLayout, GraphPoint, NODE_HEIGHT, NODE_WIDTH, PlacedEdge, PlacedNode};
 pub use paths::{MAX_PATH_CHECKS, MAX_PATH_HOPS, MAX_PATHS, PathLimit, PathSearch};
 pub use protocol::{

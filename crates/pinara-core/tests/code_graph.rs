@@ -34,10 +34,11 @@ fn call(line: u32) -> CallNeighbor {
 fn code_graph_capabilities_and_empty_results() {
     for supported in [json!(true), json!({"workDoneProgress": true})] {
         let features = parse_server_feature_capabilities(
-            &json!({"callHierarchyProvider":supported,"documentSymbolProvider":true}),
+            &json!({"callHierarchyProvider":supported,"documentSymbolProvider":true,"astProvider":true}),
         );
         assert!(features.call_hierarchy_supported && features.document_symbols_supported);
         assert!(features.incoming_calls_supported && features.outgoing_calls_supported);
+        assert!(features.ast_supported);
     }
     for value in [
         json!({}),
@@ -45,6 +46,7 @@ fn code_graph_capabilities_and_empty_results() {
         json!({"callHierarchyProvider":"yes"}),
     ] {
         assert!(!parse_server_feature_capabilities(&value).call_hierarchy_supported);
+        assert!(!parse_server_feature_capabilities(&value).ast_supported);
     }
     for value in [Value::Null, json!([])] {
         assert!(parse_call_items(&value).unwrap().is_empty());

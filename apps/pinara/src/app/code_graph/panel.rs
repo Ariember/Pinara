@@ -1,3 +1,4 @@
+use super::flow::FlowMode;
 use super::paths::PathMode;
 use super::view::Camera;
 use super::*;
@@ -61,6 +62,8 @@ pub(in crate::app) struct GraphPanel {
     _subscription: Subscription,
     pub(super) frame: Frame,
     pub(super) paths: Option<PathMode>,
+    pub(super) flow: Option<FlowMode>,
+    pub(super) flow_cancel: Option<CancelToken>,
     pub(super) history: VecDeque<Frame>,
     pub(super) anchor: Option<GraphAnchor>,
     pub(super) blocked: Option<(String, Recovery)>,
@@ -88,18 +91,27 @@ pub(in crate::app) struct GraphPanel {
 }
 
 impl GraphPanel {
+    pub(super) fn search_input(
+        hint: impl Fn() -> &'static str + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<InputState>, Subscription) {
+        let search = cx.new(|cx| crate::language::input(window, cx, hint));
+        let subscription = cx.subscribe_in(&search, window, |this, _, event, _, cx| match event {
+            InputEvent::Change => this.find_nodes(true, cx),
+            InputEvent::PressEnter { .. } => this.next_match(cx),
+            _ => {}
+        });
+        (search, subscription)
+    }
+
     pub(super) fn new(
         context: GraphContext,
         start: Start,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| crate::language::input(window, cx, || tr!("code_graph.search")));
-        let subscription = cx.subscribe_in(&search, window, |this, _, event, _, cx| match event {
-            InputEvent::Change => this.find_nodes(true, cx),
-            InputEvent::PressEnter { .. } => this.next_match(cx),
-            _ => {}
-        });
+        let (search, subscription) = Self::search_input(|| tr!("code_graph.search"), window, cx);
         let mut panel = Self {
             context,
             focus: cx.focus_handle(),
@@ -107,6 +119,8 @@ impl GraphPanel {
             _subscription: subscription,
             frame: Frame::default(),
             paths: None,
+            flow: None,
+            flow_cancel: None,
             history: VecDeque::new(),
             anchor: None,
             blocked: None,
@@ -157,7 +171,7 @@ impl GraphPanel {
         self.context.origin == Origin::Project && frame.view.root.is_none()
     }
 
-    fn query(&self) -> pinara_engine::lsp::CodeGraphQuery {
+    pub(super) fn query(&self) -> pinara_engine::lsp::CodeGraphQuery {
         self.context.service.code_graph(
             self.context
                 .session
@@ -305,6 +319,9 @@ impl GraphPanel {
     }
 
     pub(super) fn cancel_queries(&mut self) {
+        if let Some(token) = self.flow_cancel.take() {
+            token.cancel();
+        }
         if let Some(paths) = &mut self.paths {
             paths.cancel();
         }
@@ -392,6 +409,7 @@ impl GraphPanel {
 
     pub(super) fn any_busy(&self) -> bool {
         self.loading
+            || self.flow_cancel.is_some()
             || self.paths.as_ref().is_some_and(PathMode::searching)
             || self.layout_cancel.is_some()
             || self.queues.values().any(|q| q.running.is_some())
@@ -599,6 +617,11 @@ impl GraphPanel {
     }
 
     pub(super) fn select(&mut self, id: Option<NodeId>, cx: &mut Context<Self>) {
+        if let Some(flow) = &mut self.flow {
+            flow.selected = id;
+            cx.notify();
+            return;
+        }
         self.frame.selected = id;
         self.reveal_path_step();
         self.clear_edge();
@@ -618,10 +641,19 @@ impl GraphPanel {
         if self.stale {
             return;
         }
+        if self.flow.is_some() {
+            self.center_on(edge.1, cx);
+            return;
+        }
         self.select(Some(edge.0), cx);
         let sites = self.frame.graph.sites(edge);
         if sites.len() == 1 {
-            self.navigate(edge.0, sites[0].start, window, cx);
+            self.navigate(
+                &self.frame.graph.nodes()[edge.0].item.path,
+                sites[0].start,
+                window,
+                cx,
+            );
             return;
         }
         self.frame.edge = Some(edge);
@@ -707,8 +739,12 @@ impl GraphPanel {
     }
 
     pub(super) fn jump(&self, id: NodeId, window: &mut Window, cx: &mut Context<Self>) {
-        let position = self.frame.graph.nodes()[id].item.selection.start;
-        self.navigate(id, position, window, cx);
+        if let Some(flow) = &self.flow {
+            self.navigate(&flow.path, flow.graph.nodes[id].position, window, cx);
+        } else {
+            let item = &self.frame.graph.nodes()[id].item;
+            self.navigate(&item.path, item.selection.start, window, cx);
+        }
     }
 
     pub(super) fn jump_site(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -716,13 +752,18 @@ impl GraphPanel {
             && let Some(site) = self.frame.graph.sites(edge).get(index)
         {
             self.site_index = index;
-            self.navigate(edge.0, site.start, window, cx);
+            self.navigate(
+                &self.frame.graph.nodes()[edge.0].item.path,
+                site.start,
+                window,
+                cx,
+            );
         }
     }
 
     fn navigate(
         &self,
-        id: NodeId,
+        path: &Path,
         position: LspPosition,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -730,7 +771,6 @@ impl GraphPanel {
         if self.stale || self.context.cancel.is_cancelled() {
             return;
         }
-        let path = self.frame.graph.nodes()[id].item.path.clone();
         let _ = self.context.wb.update(cx, |wb, cx| {
             wb.check_code_graph_session();
             let Some(overlay) = &mut wb.code_graph else {
@@ -742,7 +782,7 @@ impl GraphPanel {
             overlay.visible = false;
             let target =
                 JumpTarget::GraphSource(position, self.context.encoding, overlay.panel.entity_id());
-            wb.navigate_to_lsp_location(path, target, window, cx);
+            wb.navigate_to_lsp_location(path.to_owned(), target, window, cx);
             cx.notify();
         });
     }

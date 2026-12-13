@@ -35,7 +35,7 @@ fn prepare_sample(dir: &Path, sample: &str) -> (PathBuf, PathBuf, usize) {
         (text, 100)
     } else {
         assert_eq!(sample, "display");
-        ("void DrawText(void) {}\nvoid DrawIcon(void) {}\nvoid Display_Update(void) { DrawText(); DrawIcon(); }\nvoid ReadInput(void) {}\nvoid DisplayTask(void) { ReadInput(); Display_Update(); Display_Update(); }\nvoid ParseFrame(void) {}\nvoid RxTask(void) { ParseFrame(); }\nint main(void) { RxTask(); DisplayTask(); return 0; }".to_string(),8)
+        ("void DrawText(void) {}\nvoid DrawIcon(void) {}\nint ready;\nvoid Display_Update(void) {\n    if (!ready) {\n        DrawIcon();\n        return;\n    }\n    DrawText();\n}\nvoid ReadInput(void) {}\nvoid DisplayTask(void) { ReadInput(); Display_Update(); Display_Update(); }\nvoid ParseFrame(void) {}\nvoid RxTask(void) { ParseFrame(); }\nint main(void) { RxTask(); DisplayTask(); return 0; }".to_string(),8)
     };
     let root = dir.join("Display");
     std::fs::create_dir(&root).unwrap();
@@ -422,6 +422,88 @@ fn code_graph_native_release() {
                     })
                     .unwrap();
                 captured.borrow_mut().push(("paths", image));
+                if expected != 100 {
+                    let name = if expected == 4 {
+                        "main"
+                    } else {
+                        "Display_Update"
+                    };
+                    handle
+                        .update(cx, |_, window, cx| {
+                            window.render_frame(cx);
+                            let panel = wb.read(cx).code_graph.as_ref().unwrap().panel.read(cx);
+                            let id = panel
+                                .frame
+                                .graph
+                                .nodes()
+                                .iter()
+                                .position(|n| n.item.name == name)
+                                .unwrap();
+                            window.click(SharedString::from(format!("code-graph-node-{id}")), cx);
+                            window.render_frame(cx);
+                            window.click("code-graph-flow", cx);
+                        })
+                        .unwrap();
+                    until(cx, |cx| {
+                        !wb.read(cx)
+                            .code_graph
+                            .as_ref()
+                            .unwrap()
+                            .panel
+                            .read(cx)
+                            .any_busy()
+                    })
+                    .await;
+                    for (mode, suffix) in [
+                        (ThemeMode::Light, "flow-light"),
+                        (ThemeMode::Dark, "flow-dark"),
+                    ] {
+                        let image = handle
+                            .update(cx, |_, window, cx| {
+                                Theme::change(mode, None, cx);
+                                window.render_frame(cx);
+                                window.render_frame(cx);
+                                let panel = wb.read(cx).code_graph.as_ref().unwrap().panel.clone();
+                                let (id, yes, target) = {
+                                    let flow = panel.read(cx).flow.as_ref().unwrap();
+                                    assert_eq!(flow.graph.nodes[0].text, name);
+                                    let (i, edge) = flow
+                                        .graph
+                                        .edges
+                                        .iter()
+                                        .enumerate()
+                                        .find(|(_, e)| {
+                                            e.branch == pinara_core::code_graph::FlowBranch::True
+                                        })
+                                        .unwrap();
+                                    (edge.from, i, edge.to)
+                                };
+                                if expected == 4 {
+                                    panel.update(cx, |p, cx| p.center_on(id, cx));
+                                } else {
+                                    window.click(
+                                        SharedString::from(format!("code-flow-node-{id}")),
+                                        cx,
+                                    );
+                                }
+                                window.render_frame(cx);
+                                let image = window.render_to_image().unwrap();
+                                window.click(("code-flow-branch", yes), cx);
+                                assert_eq!(panel.read(cx).active_selection(), Some(target));
+                                window.render_frame(cx);
+                                window.click("code-graph-fit", cx);
+                                image
+                            })
+                            .unwrap();
+                        captured.borrow_mut().push((suffix, image));
+                    }
+                    handle
+                        .update(cx, |_, window, cx| {
+                            window.click("code-graph-flow-back", cx);
+                            window.render_frame(cx);
+                        })
+                        .unwrap();
+                }
                 if expected == 4 {
                     measure_focus(handle, &wb, cx).await;
                     let image = handle
@@ -442,7 +524,14 @@ fn code_graph_native_release() {
             })
             .detach();
         });
-    assert_eq!(frames.borrow().len(), if expected == 4 { 4 } else { 3 });
+    assert_eq!(
+        frames.borrow().len(),
+        match expected {
+            4 => 6,
+            100 => 3,
+            _ => 5,
+        }
+    );
     if let Some(out) = std::env::var_os("PINARA_GRAPH_CAPTURE_DIR") {
         std::fs::create_dir_all(&out).unwrap();
         for (suffix, image) in frames.borrow().iter() {

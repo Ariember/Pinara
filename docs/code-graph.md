@@ -16,9 +16,10 @@
 | 拖动画布、滚轮 | 平移、以指针为中心缩放 |
 | `+`、`-`、底部百分比 | 放大、缩小、适应整个画布 |
 | 方向键、Tab、Shift+Tab | 逐项选择，适用于画布、候选函数和位置列表 |
-| 空格、底部定位按钮 | 居中选中函数 |
-| `Ctrl+F` | 按函数名或文件名定位当前图中的节点 |
-| Esc | 依次收起位置列表、退出路径搜索、关闭图谱 |
+| 空格、底部定位按钮 | 居中选中的函数或语句 |
+| `Ctrl+F` | 在调用图中按函数名或文件名定位，在控制流中查找语句 |
+| `F` | 查看选中函数的控制流，或返回先前的图 |
+| Esc | 取消控制流查询或退出控制流、收起位置列表、退出路径搜索、关闭图谱 |
 
 **如何读箭头**　箭头由调用方指向目标，数字表示去重后的源码位置数。clangd 可能把函数取地址也列入调用层级。图上没有执行次数、时序或运行时路径信息。函数指针、虚调用、弱符号、HAL 回调和跨任务队列可能缺少关系。可在源码中用 Shift+F12 查找注册处或队列变量的引用。
 
@@ -35,6 +36,17 @@
 
 **搜索上限**　每次最多显示 20 条候选，每条最多 16 步。检查连线最多 200,000 次，超时为 2 秒。触及限制而停止时，路径栏显示具体原因并保留已经找到的候选。全局扫描的上限和跳过项另见顶部摘要。
 
+## 函数内部控制流（CG-05）
+
+1. 在全局图、调用链或候选路径中选中函数，点底部的 **控制流**，或在画布上按 `F`。选中声明时，会尝试查找唯一的工程内定义。顶部显示函数名、定义文件、节点数和当前目标。
+2. 从入口沿箭头读图。点连线、**真**、**假** 或底部带行号的按钮即可选中并居中下一条语句。例如，在 LED 示例的 `main` 里选中 `i < 2`，可分别进入循环体或跳到循环后的赋值。悬停节点可查看语句预览、文件和位置。
+3. 按 `Ctrl+F` 查找语句预览中的文字，Enter 切换匹配项，Tab 将焦点交还画布。双击节点或在画布上按 Enter 打开对应源码。从左侧 **返回代码图谱** 可继续查看原来的语句。
+4. 点顶部 **返回代码图谱**，或在画布上按 `Esc` 或 `F`，恢复进入前的图、选择、缩放和路径候选。查询中按 `Esc` 可取消。源码有变化时，先刷新图谱再进入控制流。
+
+**读图范围**　按当前编译参数展示语句之间的静态关系。图中区分 `if/else`、`switch` 的 `case/default` 和贯穿、`for`、范围 `for`、`while`、`do/while`、`break`、`continue`、直接 `goto` 和 `return`。没有 `default` 的 `switch` 还有一条 **未匹配** 分支。无条件循环只保留可达的出口，跳转后无法从入口到达的语句会省略。
+
+**边界**　表达式作为整体展示，短路求值和 `?:` 不再拆分。函数调用不展开，不追踪运行时路径、异常传播或编译器优化。宏内语句缺少独立位置时，能确定调用处就标记宏展开并定位到调用处。无法定位的宏、间接 `goto` 等不支持的结构会提示原因，保留原图。
+
 ## 查询范围与刷新
 
 - 图谱复用当前 clangd 会话、构建目标、位置编码和编译数据库。没有工程信任或语言服务时，弹窗给出相应入口。SSH 远程文件不交给本地图谱分析。
@@ -50,6 +62,8 @@
 全局图优先查下游。若服务器返回方法不存在，在本次会话停用该方向，改查上游。函数视图两个方向独立查询，同向分支排队，收起时取消对应请求。[图模型与布局](../crates/pinara-core/src/code_graph.rs)按规范化路径、选区、符号种类、名称及可用的条目详情区分符号，保留服务器原始 `data`。两种方向的 `fromRanges` 都按调用方文件解释。普通引用搜索不会生成图谱连线。
 
 [路径搜索](../crates/pinara-core/src/code_graph/paths.rs)从终点反向 BFS 计算剩余步数下界，再按长度逐层枚举不重复节点的路径。枚举时只保留当前分支和已找到的候选。[工作台](../apps/pinara/src/app/code_graph/paths.rs)在后台搜索固定图快照，端点变化、退出或源码失效时取消旧任务。
+
+[控制流查询](../crates/pinara-engine/src/lsp/service/code_graph.rs)需要 [clangd 的 `textDocument/ast` 扩展](https://clangd.llvm.org/extensions#ast)。请求使用函数名的选区，并保留同一版本的已同步文本。先看当前选区有没有函数体，再决定是否查询定义。[控制流分析](../crates/pinara-core/src/code_graph/flow.rs)连接各语句、解析跳转目标，最后从入口遍历并移除不可达节点。[布局](../crates/pinara-core/src/code_graph/flow_layout.rs)按前向连线分层，回边沿两侧绕行。[工作台](../apps/pinara/src/app/code_graph/flow.rs)单独保存语句选择、查找和缩放。单次查询上限为 10 秒、5 MiB UTF-8 源码、512 个节点（移除不可达节点前）和 48 层嵌套。语句预览最多保留 240 个字符。
 
 ## Windows 验证
 
@@ -150,4 +164,35 @@ foreach ($sample in 'display', '100', 'led') {
 }
 ```
 
-图谱验证无需连接开发板，硬件链路未验证。下一步为 CG-05 函数内部控制流。跨任务时序和调试现场联动分别留在 CG-06、CG-07。
+### CG-05 定向验证
+
+2026-12-13，Windows x64，clangd 23.1.7。Debug 下 62 项定向测试通过，其中核心与语言切换 33 项，语言服务及命令队列 24 项，工作台 5 项。另有 3 组原生窗口场景通过。格式检查、工作区 Clippy、`git diff --check` 和 Release 构建通过。
+
+- [核心测试](../crates/pinara-core/tests/code_graph_flow.rs)检查分支方向、不可达语句、循环内 `switch` 的跳转作用域、位置错误、取消和节点上限。
+- [语言服务测试](../crates/pinara-engine/tests/lsp_features/code_graph.rs)检查跨文件声明与定义、未保存内容、UTF-8 和 UTF-16 位置、条件编译、宏、C++ 成员函数和范围 `for`。F103 LED 和 Keil GPIO_IOToggle 的 `main` 都有循环回边且无可达的函数出口。ESP-IDF 工程定位到 `app_main`。本机 `stm32f103_minimal_c` 缺少该测试所需的 `main.c` 和 Debug 编译数据库，单独跳过了旧的 `real_clangd_uses_stm32_compile_commands`。
+- [工作台测试](../apps/pinara/src/app/code_graph/tests/mod.rs)检查从候选路径进入与返回、分支选择、查找、源码定位、取消、编辑后刷新、宏无法映射时保留原图，以及英文窄窗口中按钮的位置。[原生窗口测试](../apps/pinara/src/app/code_graph/tests/native.rs)检查浅色和深色主题下的 `Display_Update` 分支与 LED 循环，并回归 100 个函数的图谱交互。
+
+```powershell
+cargo test --locked -p pinara-core --test code_graph --test code_graph_flow --test display_language
+cargo test --locked -p pinara-core --lib lsp
+cargo test --locked -p pinara-engine --lib lsp::service::command_queue
+$env:PINARA_CLANGD = 'C:\Program Files\LLVM\bin\clangd.exe'
+$env:PINARA_ARM_GCC = (Get-Command arm-none-eabi-gcc.exe).Source
+$env:PINARA_STM32CUBE_F1 = "$env:USERPROFILE\STM32Cube\Repository\STM32Cube_FW_F1_V1.8.7"
+$env:PINARA_ESP_SOURCE = "$PWD\target\graph-esp-check\main\main.c"
+cargo test --locked -p pinara-engine --test lsp_document_sync --test lsp_features -- --include-ignored --test-threads=1 --skip real_clangd_uses_stm32_compile_commands
+cargo test --locked -p pinara code_graph -- --include-ignored --test-threads=1 --nocapture --skip code_graph_native
+$env:RUST_MIN_STACK = '16777216'
+$env:PINARA_GRAPH_CAPTURE_DIR = "$PWD\target\graph-check-cg05"
+foreach ($sample in 'display', 'led', '100') {
+    $env:PINARA_GRAPH_SAMPLE = $sample
+    cargo test --locked -p pinara code_graph_native_release -- --ignored --test-threads=1 --nocapture
+    if ($LASTEXITCODE -ne 0) { break }
+}
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked --message-format=short -- -D warnings
+git diff --check
+cargo build --locked --release -p pinara
+```
+
+图谱验证无需连接开发板，硬件链路未验证。下一步为 CG-06 跨任务时序，CG-07 调试现场联动留待后续。

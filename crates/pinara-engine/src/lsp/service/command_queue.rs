@@ -361,7 +361,7 @@ mod tests {
                 expected_session: None,
                 kind: LspRequestKind::Hover,
                 method: "textDocument/hover",
-                params_builder: Box::new(|_| serde_json::Value::Null),
+                params_builder: Box::new(|_, _| serde_json::Value::Null),
                 timeout: None,
                 cancel: None,
                 reply,

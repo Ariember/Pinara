@@ -1,3 +1,4 @@
+mod flow;
 mod path_bar;
 
 use super::*;
@@ -19,7 +20,16 @@ use gpui_kit::{
     Pixels, Point, Render, Role, ScrollEvent, SharedString, StatefulInteractiveElement as _,
     Styled as _, black, canvas, div, fill, point, px, size, uniform_list,
 };
-use pinara_core::code_graph::{NODE_HEIGHT, NODE_WIDTH, PlacedEdge};
+use pinara_core::code_graph::{FLOW_WIDTH, NODE_HEIGHT, NODE_WIDTH, PlacedEdge};
+
+struct NodeCard {
+    title: String,
+    subtitle: String,
+    hint: String,
+    linked: bool,
+    root: bool,
+    stripe: Option<gpui_kit::Hsla>,
+}
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Camera {
@@ -60,6 +70,18 @@ impl Camera {
 
 impl GraphPanel {
     fn camera(&self) -> Camera {
+        if let Some(flow) = &self.flow {
+            return flow.camera.unwrap_or_else(|| {
+                let bounds = self.canvas_bounds.get();
+                let mut camera = Camera::fit(&flow.layout, bounds);
+                // Start large functions at a readable scale near the entry.
+                if camera.zoom < 0.76 {
+                    camera.zoom = 0.9;
+                    camera.center.y = f32::from(bounds.size.height) / (2. * camera.zoom);
+                }
+                camera
+            });
+        }
         self.frame.camera.unwrap_or_else(|| {
             let graph = &self.frame.layout;
             let mut camera = Camera::fit(graph, self.canvas_bounds.get());
@@ -76,13 +98,13 @@ impl GraphPanel {
         let bounds = self.canvas_bounds.get();
         let relative = cursor.map(|p| p - bounds.center()).unwrap_or_default();
         camera.anchored_zoom(factor, relative);
-        self.frame.camera = Some(camera);
+        self.set_camera(camera);
         cx.notify();
     }
 
-    fn center_on(&mut self, id: NodeId, cx: &mut Context<Self>) {
-        if let Some(center) = self.frame.layout.position(id) {
-            self.frame.camera = Some(Camera {
+    pub(super) fn center_on(&mut self, id: NodeId, cx: &mut Context<Self>) {
+        if let Some(center) = self.active_layout().position(id) {
+            self.set_camera(Camera {
                 center,
                 zoom: self.camera().zoom.max(0.9),
             });
@@ -91,15 +113,21 @@ impl GraphPanel {
     }
 
     pub(super) fn find_nodes(&mut self, jump: bool, cx: &mut Context<Self>) {
-        let query = self.search.read(cx).value().trim().to_lowercase();
+        let query = self.active_search().read(cx).value().trim().to_lowercase();
         self.search_matches.clear();
         if !query.is_empty() {
             self.search_matches = self
-                .frame
-                .layout
+                .active_layout()
                 .nodes
                 .iter()
                 .filter_map(|node| {
+                    if let Some(flow) = &self.flow {
+                        return flow.graph.nodes[node.id]
+                            .text
+                            .to_lowercase()
+                            .contains(&query)
+                            .then_some(node.id);
+                    }
                     let item = &self.frame.graph.nodes()[node.id].item;
                     (item.name.to_lowercase().contains(&query)
                         || item
@@ -123,7 +151,7 @@ impl GraphPanel {
             let next = self
                 .search_matches
                 .iter()
-                .position(|id| Some(*id) == self.frame.selected)
+                .position(|id| Some(*id) == self.active_selection())
                 .map_or(0, |i| (i + 1) % self.search_matches.len());
             self.center_on(self.search_matches[next], cx);
         }
@@ -133,7 +161,9 @@ impl GraphPanel {
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
         if key == "escape" {
-            if self.frame.edge.is_some() {
+            if self.showing_flow() && !self.stale {
+                self.toggle_flow(window, cx);
+            } else if self.frame.edge.is_some() {
                 self.clear_edge();
                 self.focus.focus(window, cx);
                 cx.notify();
@@ -143,21 +173,29 @@ impl GraphPanel {
             } else {
                 self.dismiss(window, cx);
             }
-        } else if self.stale || self.blocked.is_some() {
+        } else if self.stale || self.blocked.is_some() || self.flow_cancel.is_some() {
             return;
-        } else if key == "f" && modifiers.control && !self.frame.layout.nodes.is_empty() {
-            self.search.update(cx, |input, cx| input.focus(window, cx));
+        } else if key == "f" && modifiers.control && !self.active_layout().nodes.is_empty() {
+            self.active_search()
+                .update(cx, |input, cx| input.focus(window, cx));
         } else if !self.focus.is_focused(window) {
             if key == "tab" {
                 self.focus.focus(window, cx);
                 cx.stop_propagation();
             }
             return;
+        } else if key == "f" && !modifiers.modified() {
+            self.toggle_flow(window, cx);
         } else if key == "p" && !modifiers.modified() {
             self.toggle_paths(cx);
-        } else if self.paths.is_some() && !modifiers.modified() && matches!(key, "s" | "t") {
+        } else if self.flow.is_none()
+            && self.paths.is_some()
+            && !modifiers.modified()
+            && matches!(key, "s" | "t")
+        {
             self.set_endpoint(key == "s", cx);
-        } else if self.paths.is_some()
+        } else if self.flow.is_none()
+            && self.paths.is_some()
             && !modifiers.modified()
             && matches!(key, "pageup" | "pagedown")
         {
@@ -167,7 +205,7 @@ impl GraphPanel {
                 self.choose(self.choice, cx);
             } else if self.frame.edge.is_some() {
                 self.jump_site(self.site_index, window, cx);
-            } else if let Some(id) = self.frame.selected {
+            } else if let Some(id) = self.active_selection() {
                 self.jump(id, window, cx);
             }
         } else if matches!(key, "up" | "left" | "down" | "right" | "tab") {
@@ -194,11 +232,11 @@ impl GraphPanel {
                 let path = self.current_path();
                 let current = path.iter().position(|&id| Some(id) == self.frame.selected);
                 self.center_on(path[step(current, path.len())], cx);
-            } else if !self.frame.layout.nodes.is_empty() {
-                let nodes = &self.frame.layout.nodes;
+            } else if !self.active_layout().nodes.is_empty() {
+                let nodes = &self.active_layout().nodes;
                 let current = nodes
                     .iter()
-                    .position(|node| Some(node.id) == self.frame.selected);
+                    .position(|node| Some(node.id) == self.active_selection());
                 let id = nodes[step(current, nodes.len())].id;
                 self.center_on(id, cx);
             }
@@ -206,7 +244,7 @@ impl GraphPanel {
         } else if matches!(key, "+" | "=" | "-") {
             self.zoom(if key == "-" { 0.8 } else { 1.25 }, None, cx);
         } else if key == "space"
-            && let Some(id) = self.frame.selected
+            && let Some(id) = self.active_selection()
         {
             self.center_on(id, cx);
         } else {
@@ -235,6 +273,9 @@ impl GraphPanel {
     }
 
     fn summary(&self) -> String {
+        if self.showing_flow() && !self.stale {
+            return self.flow_summary();
+        }
         let layout = &self.frame.layout;
         let mut parts = Vec::new();
         if !self.context.target.is_empty() {
@@ -309,14 +350,23 @@ impl GraphPanel {
 
     fn header(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let summary = self.summary();
-        let mut info = format!("{summary}\n{}", tr!("code_graph.summary_hint"));
-        if self.paths.is_some() {
+        let flow = self.showing_flow() && !self.stale;
+        let hint = if flow {
+            tr!("code_graph.flow_hint")
+        } else {
+            tr!("code_graph.summary_hint")
+        };
+        let mut info = format!("{summary}\n{hint}");
+        if !flow && self.paths.is_some() {
             info.push('\n');
             info.push_str(tr!("code_graph.path_scope_hint"));
         }
-        let visible = !self.frame.layout.nodes.is_empty() && !self.stale && self.blocked.is_none();
+        let visible = !self.active_layout().nodes.is_empty()
+            && !self.stale
+            && self.blocked.is_none()
+            && self.flow_cancel.is_none();
         let compact = window.viewport_size().width < px(760.);
-        let has_search = visible && !self.search.read(cx).value().trim().is_empty();
+        let has_search = visible && !self.active_search().read(cx).value().trim().is_empty();
         let muted = cx.theme().muted_foreground;
         h_flex()
             .w_full()
@@ -337,11 +387,30 @@ impl GraphPanel {
                     div()
                         .text_sm()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(tr!("code_graph.title")),
+                        .child(if flow {
+                            tr!("code_graph.flow")
+                        } else {
+                            tr!("code_graph.title")
+                        }),
+                )
+            })
+            .when(flow, |h| {
+                h.child(
+                    Button::new("code-graph-flow-back")
+                        .small()
+                        .ghost()
+                        .icon(PinaraIcon::Undo)
+                        .label(if self.flow_cancel.is_some() {
+                            tr!("code_graph.cancel")
+                        } else {
+                            tr!("code_graph.return")
+                        })
+                        .tooltip(tr!("code_graph.flow_back"))
+                        .on_click(cx.listener(|this, _, window, cx| this.toggle_flow(window, cx))),
                 )
             })
             .when(
-                visible && self.paths.is_none() && !self.history.is_empty(),
+                !flow && visible && self.paths.is_none() && !self.history.is_empty(),
                 |h| {
                     h.child(
                         Button::new("code-graph-back")
@@ -353,7 +422,7 @@ impl GraphPanel {
                     )
                 },
             )
-            .when(!self.is_project_view(), |h| {
+            .when(!flow && !self.is_project_view(), |h| {
                 h.child(
                     Button::new("code-graph-project")
                         .ghost()
@@ -375,9 +444,9 @@ impl GraphPanel {
                     .child(summary),
             )
             .when(visible, |h| {
-                h.child(self.path_toggle(cx)).child(
+                h.when(!flow, |h| h.child(self.path_toggle(cx))).child(
                     div().w(px(if compact { 132. } else { 208. })).child(
-                        Input::new(&self.search)
+                        Input::new(self.active_search())
                             .id("code-graph-search")
                             .small()
                             .prefix(Icon::new(PinaraIcon::Search).small()),
@@ -395,7 +464,7 @@ impl GraphPanel {
                         .on_click(cx.listener(|this, _, _, cx| this.next_match(cx))),
                 )
             })
-            .when(!self.loading, |h| {
+            .when(!self.loading && !flow, |h| {
                 h.child(
                     Button::new("code-graph-refresh")
                         .ghost()
@@ -592,7 +661,7 @@ impl GraphPanel {
 
     fn footer(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let compact = window.viewport_size().width < px(820.);
-        let selected = self.frame.selected;
+        let selected = self.active_selection();
         let zoom = self.camera().zoom;
         let mut bar = h_flex()
             .w_full()
@@ -622,8 +691,10 @@ impl GraphPanel {
                     })
                     .tooltip(tr!("code_graph.fit"))
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.frame.camera =
-                            Some(Camera::fit(&this.frame.layout, this.canvas_bounds.get()));
+                        this.set_camera(Camera::fit(
+                            this.active_layout(),
+                            this.canvas_bounds.get(),
+                        ));
                         cx.notify();
                     })),
             )
@@ -641,17 +712,26 @@ impl GraphPanel {
                     .small()
                     .icon(PinaraIcon::Locate)
                     .disabled(selected.is_none())
-                    .tooltip(if selected.is_some() {
+                    .tooltip(if self.flow.is_some() {
+                        if selected.is_some() {
+                            tr!("code_graph.flow_center")
+                        } else {
+                            tr!("code_graph.flow_pick")
+                        }
+                    } else if selected.is_some() {
                         tr!("code_graph.center")
                     } else {
                         tr!("code_graph.no_selection")
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(id) = this.frame.selected {
+                        if let Some(id) = this.active_selection() {
                             this.center_on(id, cx);
                         }
                     })),
             );
+        if let Some(flow) = &self.flow {
+            return self.flow_footer(flow, bar, compact, cx);
+        }
         let has_path = !self.current_path().is_empty();
         if let Some(paths) = &self.paths
             && has_path
@@ -689,7 +769,7 @@ impl GraphPanel {
                         .on_click(cx.listener(move |this, _, _, cx| this.reroot(id, cx))),
                 );
             }
-            bar = bar.child(
+            bar = bar.child(self.flow_button(compact, cx)).child(
                 Button::new("code-graph-source")
                     .small()
                     .icon(PinaraIcon::External)
@@ -839,16 +919,9 @@ impl GraphPanel {
             .into_any_element()
     }
 
-    fn node_card(
-        &self,
-        id: NodeId,
-        pos: Point<Pixels>,
-        zoom: f32,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn call_card(&self, id: NodeId, cx: &Context<Self>) -> NodeCard {
         let node = &self.frame.graph.nodes()[id];
         let item = &node.item;
-        let selected = self.frame.selected == Some(id);
         let root = self.frame.view.root == Some(id);
         let path = self.current_path();
         let step = path.iter().position(|&node| node == id);
@@ -861,6 +934,42 @@ impl GraphPanel {
                     .any(|&d| node.neighbors(d).contains(&other))
             })
         };
+        NodeCard {
+            title: step.map_or_else(
+                || item.name.clone(),
+                |i| format!("{} · {}", i + 1, item.name),
+            ),
+            subtitle: format!(
+                "{} · {}",
+                file_name(&item.path),
+                item.selection.start.line + 1
+            ),
+            hint: self.label_for(item, node.signature.as_deref()),
+            linked,
+            root,
+            stripe: (root || step.is_some()).then(|| cx.theme().primary),
+        }
+    }
+
+    fn node_card(
+        &self,
+        id: NodeId,
+        pos: Point<Pixels>,
+        zoom: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let selected = self.active_selection() == Some(id);
+        let NodeCard {
+            title,
+            subtitle,
+            hint,
+            linked,
+            root,
+            stripe,
+        } = match &self.flow {
+            Some(flow) => self.flow_card(flow, id, cx),
+            None => self.call_card(id, cx),
+        };
         let primary = cx.theme().primary;
         let weak = cx.theme().muted_foreground;
         let border = if selected || root || linked {
@@ -868,12 +977,16 @@ impl GraphPanel {
         } else {
             cx.theme().border
         };
-        let width = px(NODE_WIDTH * zoom);
+        let width = px(self.node_width() * zoom);
         let height = px(NODE_HEIGHT * zoom);
-        let hint = self.label_for(item, node.signature.as_deref());
         let compact = zoom < 0.64;
+        let prefix = if self.flow.is_some() {
+            "code-flow"
+        } else {
+            "code-graph"
+        };
         let mut card = v_flex()
-            .id(SharedString::from(format!("code-graph-node-{id}")))
+            .id(SharedString::from(format!("{prefix}-node-{id}")))
             .test_support()
             .aria_label(hint.clone())
             .aria_selected(selected)
@@ -916,17 +1029,11 @@ impl GraphPanel {
                 })
                 .into_any_element();
         }
-        let subtitle = format!(
-            "{} · {}",
-            file_name(&item.path),
-            item.selection.start.line + 1
-        );
-        let faded =
-            (self.frame.selected.is_some() || !path.is_empty()) && !linked && !selected && !root;
-        let title = step.map_or_else(
-            || item.name.clone(),
-            |i| format!("{} · {}", i + 1, item.name),
-        );
+        let faded = self.flow.is_none()
+            && (self.frame.selected.is_some() || !self.current_path().is_empty())
+            && !linked
+            && !selected
+            && !root;
         card = card
             .px(px(12. * zoom))
             .gap(px(3. * zoom))
@@ -949,7 +1056,7 @@ impl GraphPanel {
                         .child(subtitle),
                 )
             })
-            .when(selected || root || step.is_some(), |card| {
+            .when(selected || stripe.is_some(), |card| {
                 card.child(
                     div()
                         .absolute()
@@ -958,7 +1065,7 @@ impl GraphPanel {
                         .bottom(px(6. * zoom))
                         .w(px(4. * zoom))
                         .rounded(px(2. * zoom))
-                        .bg(primary),
+                        .bg(stripe.unwrap_or(primary)),
                 )
             });
         card.into_any_element()
@@ -1014,13 +1121,23 @@ impl GraphPanel {
     }
 
     fn neighbor_focus(&self) -> Option<NodeId> {
-        self.frame.selected.filter(|_| self.paths.is_none())
+        self.active_selection()
+            .filter(|_| self.flow.is_some() || self.paths.is_none())
+    }
+
+    fn node_width(&self) -> f32 {
+        if self.flow.is_some() {
+            FLOW_WIDTH
+        } else {
+            NODE_WIDTH
+        }
     }
 
     fn graph_surface(&self, cx: &mut Context<Self>) -> AnyElement {
         let camera = self.camera();
         let viewport = self.canvas_bounds.get();
-        let layout = self.frame.layout.clone();
+        let layout = self.active_layout().clone();
+        let vertical = self.flow.is_some();
         let current = self.neighbor_focus();
         let path = self.current_path().to_vec();
         let rect = self.canvas_bounds.clone();
@@ -1059,7 +1176,7 @@ impl GraphPanel {
                     let color = if highlight {
                         active
                     } else if current.is_some() || !path.is_empty() {
-                        line.opacity(0.29)
+                        line.opacity(if vertical { 0.56 } else { 0.29 })
                     } else {
                         line.opacity(0.78)
                     };
@@ -1080,9 +1197,15 @@ impl GraphPanel {
                                 lines.line_to(end);
                             }
                         }
-                        lines.move_to(end - point(arrow, arrow * 0.62));
-                        lines.line_to(end);
-                        lines.line_to(end - point(arrow, -arrow * 0.62));
+                        if vertical {
+                            lines.move_to(end - point(arrow * 0.62, arrow));
+                            lines.line_to(end);
+                            lines.line_to(end - point(-arrow * 0.62, arrow));
+                        } else {
+                            lines.move_to(end - point(arrow, arrow * 0.62));
+                            lines.line_to(end);
+                            lines.line_to(end - point(arrow, -arrow * 0.62));
+                        }
                     }
                     if let Ok(path) = lines.build() {
                         window.paint_path(path, color);
@@ -1137,7 +1260,7 @@ impl GraphPanel {
                     let mut camera = this.camera();
                     camera.center.x -= f32::from(delta.x) / camera.zoom;
                     camera.center.y -= f32::from(delta.y) / camera.zoom;
-                    this.frame.camera = Some(camera);
+                    this.set_camera(camera);
                     this.drag = Some(event.position);
                 } else {
                     this.drag = None;
@@ -1158,8 +1281,7 @@ impl GraphPanel {
                     let rect = this.canvas_bounds.get();
                     let camera = this.camera();
                     let hit = this
-                        .frame
-                        .layout
+                        .active_layout()
                         .edges
                         .iter()
                         .filter(|edge| edge_visible(edge, camera, rect))
@@ -1194,18 +1316,28 @@ impl GraphPanel {
                 && pos.y < viewport.size.height + px(h)
         };
         if camera.zoom >= 0.54 {
-            for edge in &self.frame.layout.edges {
+            for (index, edge) in self.active_layout().edges.iter().enumerate() {
                 let pos = camera.local(edge.label, viewport);
-                if visible(pos, 22., 10.) {
-                    content = content.child(self.edge_label(edge.id, pos, cx));
+                if visible(pos, 38., 10.) {
+                    if let Some(flow) = &self.flow {
+                        content = content.children(self.flow_edge_label(
+                            flow,
+                            index,
+                            pos,
+                            camera.zoom,
+                            cx,
+                        ));
+                    } else {
+                        content = content.child(self.edge_label(edge.id, pos, cx));
+                    }
                 }
             }
         }
-        for node in &self.frame.layout.nodes {
+        for node in &self.active_layout().nodes {
             let pos = camera.local(node.center, viewport);
             if visible(
                 pos,
-                NODE_WIDTH * camera.zoom / 2.,
+                self.node_width() * camera.zoom / 2.,
                 NODE_HEIGHT * camera.zoom / 2.,
             ) {
                 content = content.child(self.node_card(node.id, pos, camera.zoom, cx));
@@ -1276,7 +1408,9 @@ impl Render for GraphPanel {
             self.placeholder(message.clone(), Some(*action), cx)
         } else if !self.choices.is_empty() {
             self.choices(cx)
-        } else if self.frame.layout.nodes.is_empty() {
+        } else if self.flow_cancel.is_some() {
+            self.placeholder(tr!("code_graph.loading").into(), None, cx)
+        } else if self.active_layout().nodes.is_empty() {
             let waiting = self.any_busy();
             let message = if waiting {
                 tr!("code_graph.loading")
@@ -1291,9 +1425,10 @@ impl Render for GraphPanel {
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .when_some(self.paths.as_ref(), |body, paths| {
-                    body.child(self.path_bar(paths, cx))
-                })
+                .when_some(
+                    self.paths.as_ref().filter(|_| self.flow.is_none()),
+                    |body, paths| body.child(self.path_bar(paths, cx)),
+                )
                 .child(
                     div()
                         .relative()

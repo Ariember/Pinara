@@ -28,7 +28,7 @@ impl PathMode {
 
 impl GraphPanel {
     pub(super) fn toggle_paths(&mut self, cx: &mut Context<Self>) {
-        if self.stale || self.context.cancel.is_cancelled() {
+        if self.stale || self.context.cancel.is_cancelled() || self.showing_flow() {
             return;
         }
         if let Some(mut paths) = self.paths.take() {
@@ -69,6 +69,9 @@ impl GraphPanel {
     }
 
     pub(super) fn current_path(&self) -> &[NodeId] {
+        if self.showing_flow() {
+            return &[];
+        }
         self.paths
             .as_ref()
             .and_then(|p| p.result.paths.get(p.index))

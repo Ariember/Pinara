@@ -17,8 +17,8 @@ pub use derived_db::{
 };
 pub use process::{LspProcessHandle, LspProcessPipes, spawn_lsp_process};
 pub use service::{
-    CodeGraphQuery, GraphAnchor, GraphProgress, LspFeatureOutcome, LspService, LspServiceEvent,
-    LspServiceHandle, LspSessionSnapshot, LspStartSessionRequest, ProjectGraph,
+    CodeGraphQuery, FunctionFlow, GraphAnchor, GraphProgress, LspFeatureOutcome, LspService,
+    LspServiceEvent, LspServiceHandle, LspSessionSnapshot, LspStartSessionRequest, ProjectGraph,
 };
 pub use sync::{LspDocumentSynchronizer, LspInFlightDocumentRequest, LspValidatedResponse};
 pub use transport::{LspFrameReader, LspFrameWriter};

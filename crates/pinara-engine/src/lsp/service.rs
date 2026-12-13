@@ -24,7 +24,7 @@ use crate::process::CancelToken;
 
 mod code_graph;
 mod command_queue;
-pub use code_graph::{CodeGraphQuery, GraphAnchor, GraphProgress, ProjectGraph};
+pub use code_graph::{CodeGraphQuery, FunctionFlow, GraphAnchor, GraphProgress, ProjectGraph};
 
 use command_queue::{LspCommandReceiver, LspCommandSender, command_channel};
 
@@ -143,6 +143,10 @@ struct DispatchedFeatureRequest {
     in_flight: LspInFlightDocumentRequest,
 }
 
+// The second argument is the committed text that begin_request flushes before
+// dispatch. Only range-based AST analysis retains it for the matching response.
+type ParamsBuilder = Box<dyn FnOnce(&str, &str) -> Value + Send>;
+
 // The editor supplies a cheap immutable rope clone. Only the actor materializes
 // the latest snapshot, after the queue has coalesced superseded revisions.
 struct PendingText {
@@ -237,7 +241,7 @@ enum LspActorCommand {
         expected_session: Option<LspSessionId>,
         kind: LspRequestKind,
         method: &'static str,
-        params_builder: Box<dyn FnOnce(&str) -> Value + Send>,
+        params_builder: ParamsBuilder,
         timeout: Option<Duration>,
         cancel: Option<CancelToken>,
         reply: oneshot::Sender<Result<Option<DispatchedFeatureRequest>, LspError>>,
@@ -512,7 +516,7 @@ impl LspServiceHandle {
                 None,
                 LspRequestKind::Completion,
                 "textDocument/completion",
-                Box::new(move |uri| {
+                Box::new(move |uri, _| {
                     build_completion_params(
                         uri,
                         position,
@@ -553,7 +557,7 @@ impl LspServiceHandle {
                 None,
                 LspRequestKind::Hover,
                 "textDocument/hover",
-                Box::new(move |uri| build_hover_params(uri, position)),
+                Box::new(move |uri, _| build_hover_params(uri, position)),
                 timeout,
                 cancel,
             )
@@ -587,7 +591,7 @@ impl LspServiceHandle {
                 None,
                 LspRequestKind::Definition,
                 "textDocument/definition",
-                Box::new(move |uri| build_definition_params(uri, position)),
+                Box::new(move |uri, _| build_definition_params(uri, position)),
                 timeout,
                 cancel,
             )
@@ -622,7 +626,7 @@ impl LspServiceHandle {
                 None,
                 LspRequestKind::References,
                 "textDocument/references",
-                Box::new(move |uri| build_references_params(uri, position, include_declaration)),
+                Box::new(move |uri, _| build_references_params(uri, position, include_declaration)),
                 timeout,
                 cancel,
             )
@@ -650,7 +654,7 @@ impl LspServiceHandle {
         expected_session: Option<LspSessionId>,
         kind: LspRequestKind,
         method: &'static str,
-        params_builder: Box<dyn FnOnce(&str) -> Value + Send>,
+        params_builder: ParamsBuilder,
         timeout: Option<Duration>,
         cancel: Option<CancelToken>,
     ) -> Result<LspFeatureOutcome<Value>, LspError> {
@@ -1302,6 +1306,7 @@ async fn handle_actor_command_inner(
                 }
                 LspRequestKind::IncomingCalls => session.summary.features.incoming_calls_supported,
                 LspRequestKind::OutgoingCalls => session.summary.features.outgoing_calls_supported,
+                LspRequestKind::Ast => session.summary.features.ast_supported,
                 LspRequestKind::Custom(_) => true,
             };
             if !capability_ok {
@@ -1315,7 +1320,17 @@ async fn handle_actor_command_inner(
                 return false;
             };
 
-            let params = params_builder(&uri);
+            let Some(text) = session.synchronizer.tracker().committed_text(doc_id) else {
+                let _ = reply.send(Ok(None));
+                return false;
+            };
+            if kind == LspRequestKind::Ast && text.len() as u64 > code_graph::MAX_FILE_BYTES {
+                let _ = reply.send(Err(LspError::InvalidConfig {
+                    message: pinara_core::tr!("code_graph.too_large").to_owned(),
+                }));
+                return false;
+            }
+            let params = params_builder(&uri, text);
             let encoding = session.synchronizer.position_encoding();
             let dispatch = session.synchronizer.dispatch_document_request(
                 doc_id,
@@ -1372,6 +1387,7 @@ async fn handle_actor_command_inner(
                             LspRequestKind::DocumentSymbols => {
                                 features.document_symbols_supported = false
                             }
+                            LspRequestKind::Ast => features.ast_supported = false,
                             _ => {}
                         }
                         snapshot.write().expect("lsp snapshot rwlock").features = features.clone();

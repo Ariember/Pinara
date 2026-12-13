@@ -249,6 +249,7 @@ pub enum LspRequestKind {
     PrepareCallHierarchy,
     IncomingCalls,
     OutgoingCalls,
+    Ast,
     Custom(String),
 }
 
