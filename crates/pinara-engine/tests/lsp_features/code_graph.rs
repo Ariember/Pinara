@@ -1,3 +1,6 @@
+#[path = "code_graph/sequence.rs"]
+mod sequence;
+
 use super::*;
 use pinara_core::code_graph::CallDirection::{Incoming, Outgoing};
 use pinara_core::{FilePathKey, JsonRpcError, LspError};
@@ -95,6 +98,12 @@ async fn code_graph_missing_capability_and_one_sided_server() {
         query.control_flow(&item, &token).await,
         Err(LspError::InvalidConfig { .. })
     ));
+    assert!(matches!(
+        query
+            .task_sequence(&dir, None, None, &token, |_, _| {})
+            .await,
+        Err(LspError::InvalidConfig { .. })
+    ));
     assert!(
         query
             .neighbors(&anchor, item.clone(), Incoming, &token)
@@ -167,6 +176,12 @@ async fn code_graph_missing_capability_and_one_sided_server() {
             .await
             .is_err()
     );
+    assert!(matches!(
+        query
+            .task_sequence(&dir, None, None, &fresh, |_, _| {})
+            .await,
+        Err(LspError::InvalidConfig { .. })
+    ));
     assert!(service.snapshot().features.outgoing_calls_supported);
     assert_eq!(
         service

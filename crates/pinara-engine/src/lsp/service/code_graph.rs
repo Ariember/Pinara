@@ -28,6 +28,9 @@ use crate::cmake::file_api::RawCompileCommandEntry;
 use crate::process::CancelToken;
 use crate::workspace::{DirectoryScanOptions, scan_directory_shallow};
 
+mod sequence;
+pub use sequence::SequenceGraph;
+
 const MAX_FILES: usize = 512;
 const MAX_FUNCTIONS: usize = 4096;
 pub(super) const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
@@ -322,6 +325,30 @@ impl CodeGraphQuery {
         self.calls(id, item, direction, cancel).await
     }
 
+    /// Capture the committed source on the actor in the same turn as the
+    /// request stamp. A disk reread could lose edits or mix two versions.
+    async fn ast_source(
+        &self,
+        id: DocumentId,
+        selection: pinara_core::LspRange,
+        cancel: &CancelToken,
+    ) -> Result<(Value, String), LspError> {
+        let (send, source) = oneshot::channel();
+        let ast = self
+            .request(
+                id,
+                LspRequestKind::Ast,
+                "textDocument/ast",
+                move |uri, text| {
+                    let _ = send.send(text.to_owned());
+                    json!({"textDocument": {"uri": uri}, "range": selection})
+                },
+                cancel,
+            )
+            .await?;
+        Ok((ast, source.await.map_err(|_| stale())?))
+    }
+
     /// Inspect the selected declaration first. clangd's definition command
     /// can toggle from a definition back to its prototype, so only follow it
     /// when the original AST does not contain a body.
@@ -348,22 +375,7 @@ impl CodeGraphQuery {
             let mut followed = false;
             loop {
                 let document = self.document(&path).await?;
-                // Take the source on the actor, in the same turn as the request
-                // stamp. A disk reread could undo edits or mix two versions.
-                let (send, source) = oneshot::channel();
-                let ast = self
-                    .request(
-                        document.id,
-                        LspRequestKind::Ast,
-                        "textDocument/ast",
-                        move |uri, text| {
-                            let _ = send.send(text.to_owned());
-                            json!({"textDocument": {"uri": uri}, "range": selection})
-                        },
-                        cancel,
-                    )
-                    .await?;
-                let source = source.await.map_err(|_| stale())?;
+                let (ast, source) = self.ast_source(document.id, selection, cancel).await?;
                 let result = ControlFlow::from_ast(
                     &ast,
                     selection,
@@ -451,12 +463,6 @@ impl CodeGraphQuery {
         };
         let scan = async {
             let snapshot = self.service.snapshot();
-            if !pinara_core::code_graph::is_local_graph_path(root)
-                || database_dir
-                    .is_some_and(|dir| !pinara_core::code_graph::is_local_graph_path(dir))
-            {
-                return Err(unavailable(tr!("code_graph.outside")));
-            }
             if snapshot.session_id != Some(self.session) {
                 return Err(stale());
             }
@@ -648,6 +654,11 @@ async fn sources(
     target: Option<&HashSet<FilePathKey>>,
     cancel: &CancelToken,
 ) -> Result<(Vec<PathBuf>, bool), LspError> {
+    if !pinara_core::code_graph::is_local_graph_path(root)
+        || database_dir.is_some_and(|dir| !pinara_core::code_graph::is_local_graph_path(dir))
+    {
+        return Err(unavailable(tr!("code_graph.outside")));
+    }
     let root = strip_windows_verbatim_prefix(
         &tokio::fs::canonicalize(root)
             .await

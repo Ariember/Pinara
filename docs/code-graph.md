@@ -16,12 +16,13 @@
 | 拖动画布、滚轮 | 平移、以指针为中心缩放 |
 | `+`、`-`、底部百分比 | 放大、缩小、适应整个画布 |
 | 方向键、Tab、Shift+Tab | 逐项选择，适用于画布、候选函数和位置列表 |
-| 空格、底部定位按钮 | 居中选中的函数或语句 |
-| `Ctrl+F` | 在调用图中按函数名或文件名定位，在控制流中查找语句 |
+| 空格、底部定位按钮 | 居中选中的函数、语句或交互位置 |
+| `Ctrl+F` | 定位函数、文件、控制流语句、队列或回调 |
 | `F` | 查看选中函数的控制流，或返回先前的图 |
-| Esc | 取消控制流查询或退出控制流、收起位置列表、退出路径搜索、关闭图谱 |
+| `Q` | 打开跨任务时序，或返回先前的图 |
+| Esc | 取消当前查询、返回上一个视图、收起位置列表或关闭图谱 |
 
-**如何读箭头**　箭头由调用方指向目标，数字表示去重后的源码位置数。clangd 可能把函数取地址也列入调用层级。图上没有执行次数、时序或运行时路径信息。函数指针、虚调用、弱符号、HAL 回调和跨任务队列可能缺少关系。可在源码中用 Shift+F12 查找注册处或队列变量的引用。
+**如何读箭头**　调用图的箭头由调用方指向目标，数字表示去重后的源码位置数。clangd 可能把函数取地址也列入调用层级。函数指针、虚调用、弱符号、HAL 回调和跨任务队列可能缺少关系。要查看队列或回调的线索，可按 `Q` 进入跨任务时序。调用图和时序图都不记录执行次数、实际耗时或运行时路径。
 
 ## 两点路径搜索（CG-04）
 
@@ -47,6 +48,26 @@
 
 **边界**　表达式作为整体展示，短路求值和 `?:` 不再拆分。函数调用不展开，不追踪运行时路径、异常传播或编译器优化。宏内语句缺少独立位置时，能确定调用处就标记宏展开并定位到调用处。无法定位的宏、间接 `goto` 等不支持的结构会提示原因，保留原图。
 
+## 跨任务时序（CG-06）
+
+1. 在全局图、调用链或候选路径中点击顶部的 **跨任务时序**，或在画布上按 `Q`。分析范围是当前构建目标，即使两个任务之间没有调用路径，也会查询两端。已选中函数时，优先定位与它有关的交互。
+2. 按 `Ctrl+F` 搜索队列名、任务入口、回调、API 或文件名，Enter 切换结果，Tab 回到画布。例如搜索 `displayQueue`，选中 `DisplayTask` 的接收点。底部列出候选发送方和行号。点击候选或虚线上的标签可定位到另一端，双击节点或按 Enter 打开源码。
+3. 如果发送发生在 `RxTask` 调用的 `ParseFrame` 内，发送节点打开 `ParseFrame` 中的发送语句。底部另有按钮可回到 `RxTask` 中调用辅助函数的位置。局部别名有可定位的初始赋值时，也能打开该行核对。
+4. 选中回调入口，如 `OnRx`，点击指向它的注册关系或底部的来源按钮，再按 Enter 查看 `HAL_UART_RegisterCallback` 的实际参数。任务入口同样可以反查创建处。
+5. 从源码点击 **返回代码图谱** 恢复时序。按 `Q` 或 Esc 返回先前的图，保留路径候选、选择、缩放和查找内容。查询中按 Esc 取消。编辑后须刷新图谱再查询。
+
+**如何读时序**　每列以任务入口、回调或所属函数开头。列内按源码位置排列，遇到能解析的直接调用时会列出辅助函数里的交互。同一辅助函数在每个可能的入口下只展开一次。未找到创建或注册依据的函数按所属函数单列。图上不根据函数名猜测任务身份。
+
+| 虚线 | 推断依据 |
+| --- | --- |
+| 创建任务、注册回调 | API 的入口参数和工程内唯一函数定义指向同一 clangd 符号。注册处可以有多个，不表示回调已执行。 |
+| 队列 | 发送与接收引用同一个队列句柄符号。保留不同源码位置，多发多收时分别列为候选。 |
+| 候选 | 参数有条件分支或通过局部变量的初始赋值引用该符号。可悬停查看依据。后续赋值、调用实参和运行时对象身份仍需核实。 |
+
+垂直方向帮助阅读可能的交互顺序。两个任务会并发，分支可能互斥，循环可能跨轮次收发，等待也可能超时。图上没有时间刻度。仅能定位单端、指针解引用、数组下标、结构体成员或未解析的形参时，保留可定位的操作。可回源码对参数用 Shift+F12 查找引用。不会用通用调用图的取地址关系补出时序箭头。
+
+**识别范围**　支持 FreeRTOS 的 `xQueueSend`、前后插入、覆盖、`xQueueGenericSend`、`xQueueReceive` 及对应的 `FromISR` 形式，CMSIS-RTOS 的 `osMessagePut/Get` 和 `osMessageQueuePut/Get`。任务入口支持 `xTaskCreate`、静态及 ESP-IDF 绑核变体和 `osThreadNew`。注册入口包括 STM32 HAL 的 `HAL_*_Register*Callback`、`xTimerCreate`、`xTimerCreateStatic`、`osTimerNew`、`esp_event_handler_register` 和 `esp_event_handler_instance_register`。这些规则按直接调用和约定的参数位置识别。自定义封装、隐式弱回调和间接调用可能缺失。
+
 ## 查询范围与刷新
 
 - 图谱复用当前 clangd 会话、构建目标、位置编码和编译数据库。没有工程信任或语言服务时，弹窗给出相应入口。SSH 远程文件不交给本地图谱分析。
@@ -64,6 +85,10 @@
 [路径搜索](../crates/pinara-core/src/code_graph/paths.rs)从终点反向 BFS 计算剩余步数下界，再按长度逐层枚举不重复节点的路径。枚举时只保留当前分支和已找到的候选。[工作台](../apps/pinara/src/app/code_graph/paths.rs)在后台搜索固定图快照，端点变化、退出或源码失效时取消旧任务。
 
 [控制流查询](../crates/pinara-engine/src/lsp/service/code_graph.rs)需要 [clangd 的 `textDocument/ast` 扩展](https://clangd.llvm.org/extensions#ast)。请求使用函数名的选区，并保留同一版本的已同步文本。先看当前选区有没有函数体，再决定是否查询定义。[控制流分析](../crates/pinara-core/src/code_graph/flow.rs)连接各语句、解析跳转目标，最后从入口遍历并移除不可达节点。[布局](../crates/pinara-core/src/code_graph/flow_layout.rs)按前向连线分层，回边沿两侧绕行。[工作台](../apps/pinara/src/app/code_graph/flow.rs)单独保存语句选择、查找和缩放。单次查询上限为 10 秒、5 MiB UTF-8 源码、512 个节点（移除不可达节点前）和 48 层嵌套。语句预览最多保留 240 个字符。
+
+[时序查询](../crates/pinara-engine/src/lsp/service/code_graph/sequence.rs)按需扫描与全局图相同的翻译单元，通过 `documentSymbol` 取得函数位置，逐个请求 AST。用 [clangd 的 `textDocument/symbolInfo`](https://clangd.llvm.org/extensions#symbol-info-request) 核对标识符的 USR。文件内符号同时按翻译单元区分。[时序分析](../crates/pinara-core/src/code_graph/sequence.rs)只从 [AST 调用表达式](../crates/pinara-core/src/code_graph/sequence/ast.rs)提取操作，保留宏调用处及各端位置。[布局](../crates/pinara-core/src/code_graph/sequence_layout.rs)优先保持列内顺序，循环关系允许回边。时序连线不参与调用图的路径搜索。
+
+单次分析最多查看 512 个翻译单元、4096 个函数位置，发出 16,384 次符号查询，超时为 120 秒。按入口展开辅助函数最多 24 层，总共检查 65,536 处调用，画布最多 512 个节点和 1024 条候选关系。达到上限会在摘要注明，跳过项可查看工作台日志。取消、超时或源码失效时不会发布过期结果。
 
 ## Windows 验证
 
@@ -195,4 +220,40 @@ git diff --check
 cargo build --locked --release -p pinara
 ```
 
-图谱验证无需连接开发板，硬件链路未验证。下一步为 CG-06 跨任务时序，CG-07 调试现场联动留待后续。
+### CG-06 定向验证
+
+2026-12-13，Windows x64，clangd 23.1.7。Debug 下 45 项定向测试通过，其中核心及语言切换 16 项，语言服务 22 项，工作台 6 项，原生窗口 1 项。Windows Release 构建通过。
+
+在 ESP-IDF 5.5.3 的 `examples/system/freertos/basic_freertos_smp_usage` 副本中运行 `idf.py -DIDF_TARGET=esp32s3 reconfigure` 和 `idf.py build`，用生成的编译数据库核对以下结果。
+
+- 仅查询 `main/queue_example.c` 得到 7 个节点、3 条关系。沿 `msg_queue` 从 `print_q_msg` 第 23 行的接收点追到 `send_q_msg` 第 39 行的发送点。第 62、63 行的 `xTaskCreatePinnedToCore` 分别指向两个任务入口。
+- 查询整个示例得到 34 个节点、16 条关系。`batch_processing_example.c` 的另一个 `static msg_queue` 仅连接 `rcv_data_task` 和 `proc_data_task`，与前一组收发互不关联。没有将互斥量的获取和释放配成消息收发。
+
+#### 回归覆盖
+
+- [核心测试](../crates/pinara-core/tests/code_graph_sequence.rs)检查多发送者、同一函数兼作任务和回调、循环收发、无效位置、取消和图规模上限。
+- [真实 clangd 测试](../crates/pinara-engine/tests/lsp_features/code_graph/sequence.rs)检查跨文件队列、同名静态符号、宏、未保存内容、UTF-8 与 UTF-16 位置、C++ 条件分支及局部别名。多个任务共用辅助函数时，形参本身不能证明它们在访问同一对象。
+- [工作台测试](../apps/pinara/src/app/code_graph/tests/sequence.rs)检查选择候选、反查注册点、返回原图、取消与编辑失效。[原生窗口测试](../apps/pinara/src/app/code_graph/tests/native.rs)在浅色和深色主题下点击连线标签与来源按钮。
+
+下列命令从仓库根目录运行。沿用 CG-05 的本机工程路径，另将已构建的 ESP-IDF 示例放在 `target\cg06-queue-check`。旧的 `stm32f103_minimal_c` 用例仍缺少 `main.c` 和 Debug 编译数据库，单独跳过。
+
+```powershell
+$env:PINARA_CLANGD = 'C:\Program Files\LLVM\bin\clangd.exe'
+$env:PINARA_ARM_GCC = (Get-Command arm-none-eabi-gcc.exe).Source
+$env:PINARA_STM32CUBE_F1 = "$env:USERPROFILE\STM32Cube\Repository\STM32Cube_FW_F1_V1.8.7"
+$env:PINARA_ESP_SOURCE = "$PWD\target\graph-esp-check\main\main.c"
+$env:PINARA_ESP_QUEUE_SOURCE = "$PWD\target\cg06-queue-check\main\queue_example.c"
+$env:RUST_MIN_STACK = '16777216'
+$env:PINARA_GRAPH_CAPTURE_DIR = "$PWD\target\graph-check-cg06"
+$env:PINARA_GRAPH_SAMPLE = 'sequence'
+cargo test --locked -p pinara-core --test code_graph --test code_graph_flow --test code_graph_sequence --test display_language
+cargo test --locked -p pinara-engine --test lsp_document_sync --test lsp_features -- --include-ignored --test-threads=1 --skip real_clangd_uses_stm32_compile_commands
+cargo test --locked -p pinara code_graph -- --include-ignored --test-threads=1 --nocapture --skip code_graph_native
+cargo test --locked -p pinara code_graph_native_release -- --ignored --test-threads=1 --nocapture
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked --message-format=short -- -D warnings
+git diff --check
+cargo build --locked --release -p pinara
+```
+
+图谱验证无需连接开发板，硬件链路未验证。下一步为 CG-07 调试现场联动。

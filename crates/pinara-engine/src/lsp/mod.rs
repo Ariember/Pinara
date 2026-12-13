@@ -19,6 +19,7 @@ pub use process::{LspProcessHandle, LspProcessPipes, spawn_lsp_process};
 pub use service::{
     CodeGraphQuery, FunctionFlow, GraphAnchor, GraphProgress, LspFeatureOutcome, LspService,
     LspServiceEvent, LspServiceHandle, LspSessionSnapshot, LspStartSessionRequest, ProjectGraph,
+    SequenceGraph,
 };
 pub use sync::{LspDocumentSynchronizer, LspInFlightDocumentRequest, LspValidatedResponse};
 pub use transport::{LspFrameReader, LspFrameWriter};

@@ -10,6 +10,8 @@ mod flow_layout;
 mod layout;
 mod paths;
 mod protocol;
+mod sequence;
+mod sequence_layout;
 
 pub use flow::{ControlFlow, FlowBranch, FlowEdge, FlowError, FlowKind, FlowNode, MAX_FLOW_NODES};
 pub use flow_layout::FLOW_WIDTH;
@@ -19,6 +21,10 @@ pub use protocol::{
     CallItem, CallNeighbor, FunctionPosition, parse_call_items, parse_call_neighbors,
     parse_function_positions,
 };
+pub use sequence::{
+    SequenceEvent, SequenceFunction, SequenceKind, SequenceLink, SequenceSite, TaskSequence,
+};
+pub use sequence_layout::SEQUENCE_WIDTH;
 
 pub type NodeId = usize;
 pub type EdgeId = (NodeId, NodeId);

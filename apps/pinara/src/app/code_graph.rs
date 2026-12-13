@@ -2,6 +2,7 @@
 mod flow;
 mod panel;
 mod paths;
+mod sequence;
 mod view;
 
 #[cfg(test)]

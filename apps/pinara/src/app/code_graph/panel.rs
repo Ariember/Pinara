@@ -1,5 +1,6 @@
 use super::flow::FlowMode;
 use super::paths::PathMode;
+use super::sequence::SequenceMode;
 use super::view::Camera;
 use super::*;
 use gpui_kit::Window;
@@ -64,6 +65,8 @@ pub(in crate::app) struct GraphPanel {
     pub(super) paths: Option<PathMode>,
     pub(super) flow: Option<FlowMode>,
     pub(super) flow_cancel: Option<CancelToken>,
+    pub(super) sequence: Option<SequenceMode>,
+    pub(super) sequence_cancel: Option<CancelToken>,
     pub(super) history: VecDeque<Frame>,
     pub(super) anchor: Option<GraphAnchor>,
     pub(super) blocked: Option<(String, Recovery)>,
@@ -121,6 +124,8 @@ impl GraphPanel {
             paths: None,
             flow: None,
             flow_cancel: None,
+            sequence: None,
+            sequence_cancel: None,
             history: VecDeque::new(),
             anchor: None,
             blocked: None,
@@ -169,6 +174,49 @@ impl GraphPanel {
     pub(super) fn is_project_view(&self) -> bool {
         let frame = self.paths.as_ref().map_or(&self.frame, |p| &p.original);
         self.context.origin == Origin::Project && frame.view.root.is_none()
+    }
+
+    pub(super) fn showing_detail(&self) -> bool {
+        self.showing_flow() || self.showing_sequence()
+    }
+
+    pub(super) fn loading_detail(&self) -> bool {
+        self.flow_cancel.is_some() || self.sequence_cancel.is_some()
+    }
+
+    pub(super) fn active_layout(&self) -> &Arc<GraphLayout> {
+        if let Some(sequence) = &self.sequence {
+            return &sequence.layout;
+        }
+        self.flow
+            .as_ref()
+            .map_or(&self.frame.layout, |flow| &flow.layout)
+    }
+
+    pub(super) fn active_selection(&self) -> Option<NodeId> {
+        if let Some(sequence) = &self.sequence {
+            return sequence.selected;
+        }
+        self.flow
+            .as_ref()
+            .map_or(self.frame.selected, |flow| flow.selected)
+    }
+
+    pub(super) fn active_search(&self) -> &Entity<InputState> {
+        if let Some(sequence) = &self.sequence {
+            return &sequence.search;
+        }
+        self.flow.as_ref().map_or(&self.search, |flow| &flow.search)
+    }
+
+    pub(super) fn set_camera(&mut self, camera: Camera) {
+        if let Some(sequence) = &mut self.sequence {
+            sequence.camera = Some(camera);
+        } else if let Some(flow) = &mut self.flow {
+            flow.camera = Some(camera);
+        } else {
+            self.frame.camera = Some(camera);
+        }
     }
 
     pub(super) fn query(&self) -> pinara_engine::lsp::CodeGraphQuery {
@@ -236,18 +284,7 @@ impl GraphPanel {
                         this.skipped = failures.len();
                         this.frame.graph = Arc::new(graph);
                         this.frame.layout = Arc::new(layout);
-                        if !failures.is_empty() {
-                            let _ = this.context.wb.update(cx, |wb, cx| {
-                                for failure in &failures {
-                                    wb.push_log(failure.clone());
-                                }
-                                wb.report_warning(tr!(
-                                    "code_graph.skipped",
-                                    count = failures.len()
-                                ));
-                                cx.notify();
-                            });
-                        }
+                        this.report_skipped(failures, cx);
                         this.find_nodes(false, cx);
                     }
                     Ok(Err(err)) => this.failed(err.to_string(), cx),
@@ -308,6 +345,19 @@ impl GraphPanel {
         });
     }
 
+    pub(super) fn report_skipped(&self, failures: Vec<String>, cx: &mut Context<Self>) {
+        let count = failures.len();
+        if count > 0 {
+            let _ = self.context.wb.update(cx, |wb, cx| {
+                for failure in failures {
+                    wb.push_log(failure);
+                }
+                wb.report_warning(tr!("code_graph.skipped", count = count));
+                cx.notify();
+            });
+        }
+    }
+
     pub(super) fn invalidate(&mut self, cx: &mut Context<Self>) {
         if !self.stale && self.blocked.is_none() {
             self.stale = true;
@@ -319,6 +369,9 @@ impl GraphPanel {
     }
 
     pub(super) fn cancel_queries(&mut self) {
+        if let Some(token) = self.sequence_cancel.take() {
+            token.cancel();
+        }
         if let Some(token) = self.flow_cancel.take() {
             token.cancel();
         }
@@ -409,7 +462,7 @@ impl GraphPanel {
 
     pub(super) fn any_busy(&self) -> bool {
         self.loading
-            || self.flow_cancel.is_some()
+            || self.loading_detail()
             || self.paths.as_ref().is_some_and(PathMode::searching)
             || self.layout_cancel.is_some()
             || self.queues.values().any(|q| q.running.is_some())
@@ -617,6 +670,19 @@ impl GraphPanel {
     }
 
     pub(super) fn select(&mut self, id: Option<NodeId>, cx: &mut Context<Self>) {
+        // Keep the initial view still between the two clicks of a double-click.
+        if self
+            .sequence
+            .as_ref()
+            .is_some_and(|mode| mode.camera.is_none())
+        {
+            self.set_camera(self.camera());
+        }
+        if let Some(sequence) = &mut self.sequence {
+            sequence.selected = id;
+            cx.notify();
+            return;
+        }
         if let Some(flow) = &mut self.flow {
             flow.selected = id;
             cx.notify();
@@ -639,6 +705,17 @@ impl GraphPanel {
 
     pub(super) fn pick_edge(&mut self, edge: EdgeId, window: &mut Window, cx: &mut Context<Self>) {
         if self.stale {
+            return;
+        }
+        if let Some(sequence) = &self.sequence {
+            self.center_on(
+                if sequence.selected == Some(edge.1) {
+                    edge.0
+                } else {
+                    edge.1
+                },
+                cx,
+            );
             return;
         }
         if self.flow.is_some() {
@@ -739,7 +816,10 @@ impl GraphPanel {
     }
 
     pub(super) fn jump(&self, id: NodeId, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(flow) = &self.flow {
+        if let Some(sequence) = &self.sequence {
+            let site = &sequence.graph.events[id].site;
+            self.navigate(&site.path, site.position, window, cx);
+        } else if let Some(flow) = &self.flow {
             self.navigate(&flow.path, flow.graph.nodes[id].position, window, cx);
         } else {
             let item = &self.frame.graph.nodes()[id].item;
@@ -761,7 +841,7 @@ impl GraphPanel {
         }
     }
 
-    fn navigate(
+    pub(super) fn navigate(
         &self,
         path: &Path,
         position: LspPosition,

@@ -11,7 +11,7 @@ Pinara is a native firmware IDE for **Windows 11 x64**, built with Rust and GPUI
 
 ## Inside the workbench
 
-- **Edit and navigate.** Browse the document outline, accept inline suggestions with `Tab`, and use clangd to jump between definitions and references. Open the [code graph](docs/code-graph.md) from the sidebar to trace paths between functions, follow branches and loops inside a function, and jump to the source.
+- **Edit and navigate.** Browse the document outline, accept inline suggestions with `Tab`, and use clangd to jump between definitions and references. In the [code graph](docs/code-graph.md), follow calls and branches, trace a queue receive back to possible senders, and open callback registration sites.
 - **Build and inspect.** Select a target, jump from compiler diagnostics to source, and review memory usage. Pinara records the firmware artifact from each successful build for flashing and debugging.
 - **Debug on the board.** Launch or attach with GDB, step through source, and inspect expressions, memory, and peripheral registers. Load the device’s SVD file for register names and fields.
 - **Monitor and collaborate.** View serial data as text or hex, record logs, run commands in terminal tabs, and review Git changes and history alongside the editor.

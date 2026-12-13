@@ -1,5 +1,6 @@
 mod flow;
 mod path_bar;
+mod sequence;
 
 use super::*;
 use crate::icons::PinaraIcon;
@@ -69,7 +70,21 @@ impl Camera {
 }
 
 impl GraphPanel {
-    fn camera(&self) -> Camera {
+    pub(super) fn camera(&self) -> Camera {
+        if let Some(sequence) = &self.sequence {
+            return sequence.camera.unwrap_or_else(|| {
+                let mut camera = Camera::fit(&sequence.layout, self.canvas_bounds.get());
+                if camera.zoom < 0.64
+                    && let Some(pos) = sequence
+                        .selected
+                        .and_then(|id| sequence.layout.position(id))
+                {
+                    camera.zoom = 0.85;
+                    camera.center = pos;
+                }
+                camera
+            });
+        }
         if let Some(flow) = &self.flow {
             return flow.camera.unwrap_or_else(|| {
                 let bounds = self.canvas_bounds.get();
@@ -121,6 +136,9 @@ impl GraphPanel {
                 .nodes
                 .iter()
                 .filter_map(|node| {
+                    if let Some(sequence) = &self.sequence {
+                        return sequence.matches(node.id, &query).then_some(node.id);
+                    }
                     if let Some(flow) = &self.flow {
                         return flow.graph.nodes[node.id]
                             .text
@@ -161,7 +179,9 @@ impl GraphPanel {
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
         if key == "escape" {
-            if self.showing_flow() && !self.stale {
+            if self.showing_sequence() && !self.stale {
+                self.toggle_sequence(window, cx);
+            } else if self.showing_flow() && !self.stale {
                 self.toggle_flow(window, cx);
             } else if self.frame.edge.is_some() {
                 self.clear_edge();
@@ -173,7 +193,7 @@ impl GraphPanel {
             } else {
                 self.dismiss(window, cx);
             }
-        } else if self.stale || self.blocked.is_some() || self.flow_cancel.is_some() {
+        } else if self.stale || self.blocked.is_some() || self.loading_detail() {
             return;
         } else if key == "f" && modifiers.control && !self.active_layout().nodes.is_empty() {
             self.active_search()
@@ -184,17 +204,19 @@ impl GraphPanel {
                 cx.stop_propagation();
             }
             return;
+        } else if key == "q" && !modifiers.modified() {
+            self.toggle_sequence(window, cx);
         } else if key == "f" && !modifiers.modified() {
             self.toggle_flow(window, cx);
         } else if key == "p" && !modifiers.modified() {
             self.toggle_paths(cx);
-        } else if self.flow.is_none()
+        } else if !self.showing_detail()
             && self.paths.is_some()
             && !modifiers.modified()
             && matches!(key, "s" | "t")
         {
             self.set_endpoint(key == "s", cx);
-        } else if self.flow.is_none()
+        } else if !self.showing_detail()
             && self.paths.is_some()
             && !modifiers.modified()
             && matches!(key, "pageup" | "pagedown")
@@ -273,6 +295,9 @@ impl GraphPanel {
     }
 
     fn summary(&self) -> String {
+        if self.showing_sequence() && !self.stale {
+            return self.sequence_summary();
+        }
         if self.showing_flow() && !self.stale {
             return self.flow_summary();
         }
@@ -350,21 +375,24 @@ impl GraphPanel {
 
     fn header(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let summary = self.summary();
-        let flow = self.showing_flow() && !self.stale;
-        let hint = if flow {
+        let detail = self.showing_detail() && !self.stale;
+        let sequence = self.showing_sequence() && !self.stale;
+        let hint = if sequence {
+            tr!("code_graph.sequence_hint")
+        } else if detail {
             tr!("code_graph.flow_hint")
         } else {
             tr!("code_graph.summary_hint")
         };
         let mut info = format!("{summary}\n{hint}");
-        if !flow && self.paths.is_some() {
+        if !detail && self.paths.is_some() {
             info.push('\n');
             info.push_str(tr!("code_graph.path_scope_hint"));
         }
         let visible = !self.active_layout().nodes.is_empty()
             && !self.stale
             && self.blocked.is_none()
-            && self.flow_cancel.is_none();
+            && !self.loading_detail();
         let compact = window.viewport_size().width < px(760.);
         let has_search = visible && !self.active_search().read(cx).value().trim().is_empty();
         let muted = cx.theme().muted_foreground;
@@ -387,30 +415,42 @@ impl GraphPanel {
                     div()
                         .text_sm()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(if flow {
+                        .child(if sequence {
+                            tr!("code_graph.sequence")
+                        } else if detail {
                             tr!("code_graph.flow")
                         } else {
                             tr!("code_graph.title")
                         }),
                 )
             })
-            .when(flow, |h| {
+            .when(detail, |h| {
                 h.child(
-                    Button::new("code-graph-flow-back")
-                        .small()
-                        .ghost()
-                        .icon(PinaraIcon::Undo)
-                        .label(if self.flow_cancel.is_some() {
-                            tr!("code_graph.cancel")
+                    Button::new(if sequence {
+                        "code-graph-sequence-back"
+                    } else {
+                        "code-graph-flow-back"
+                    })
+                    .small()
+                    .ghost()
+                    .icon(PinaraIcon::Undo)
+                    .label(if self.loading_detail() {
+                        tr!("code_graph.cancel")
+                    } else {
+                        tr!("code_graph.return")
+                    })
+                    .tooltip(tr!("code_graph.flow_back"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if sequence {
+                            this.toggle_sequence(window, cx);
                         } else {
-                            tr!("code_graph.return")
-                        })
-                        .tooltip(tr!("code_graph.flow_back"))
-                        .on_click(cx.listener(|this, _, window, cx| this.toggle_flow(window, cx))),
+                            this.toggle_flow(window, cx);
+                        }
+                    })),
                 )
             })
             .when(
-                !flow && visible && self.paths.is_none() && !self.history.is_empty(),
+                !detail && visible && self.paths.is_none() && !self.history.is_empty(),
                 |h| {
                     h.child(
                         Button::new("code-graph-back")
@@ -422,7 +462,7 @@ impl GraphPanel {
                     )
                 },
             )
-            .when(!flow && !self.is_project_view(), |h| {
+            .when(!detail && !self.is_project_view(), |h| {
                 h.child(
                     Button::new("code-graph-project")
                         .ghost()
@@ -444,7 +484,11 @@ impl GraphPanel {
                     .child(summary),
             )
             .when(visible, |h| {
-                h.when(!flow, |h| h.child(self.path_toggle(cx))).child(
+                h.when(!detail, |h| {
+                    h.child(self.sequence_button(window, cx))
+                        .child(self.path_toggle(cx))
+                })
+                .child(
                     div().w(px(if compact { 132. } else { 208. })).child(
                         Input::new(self.active_search())
                             .id("code-graph-search")
@@ -464,7 +508,7 @@ impl GraphPanel {
                         .on_click(cx.listener(|this, _, _, cx| this.next_match(cx))),
                 )
             })
-            .when(!self.loading && !flow, |h| {
+            .when(!self.loading && !detail, |h| {
                 h.child(
                     Button::new("code-graph-refresh")
                         .ghost()
@@ -712,7 +756,9 @@ impl GraphPanel {
                     .small()
                     .icon(PinaraIcon::Locate)
                     .disabled(selected.is_none())
-                    .tooltip(if self.flow.is_some() {
+                    .tooltip(if self.sequence.is_some() {
+                        tr!("code_graph.sequence_center")
+                    } else if self.flow.is_some() {
                         if selected.is_some() {
                             tr!("code_graph.flow_center")
                         } else {
@@ -729,6 +775,9 @@ impl GraphPanel {
                         }
                     })),
             );
+        if let Some(sequence) = &self.sequence {
+            return self.sequence_footer(sequence, bar, compact, cx);
+        }
         if let Some(flow) = &self.flow {
             return self.flow_footer(flow, bar, compact, cx);
         }
@@ -966,9 +1015,10 @@ impl GraphPanel {
             linked,
             root,
             stripe,
-        } = match &self.flow {
-            Some(flow) => self.flow_card(flow, id, cx),
-            None => self.call_card(id, cx),
+        } = match (&self.flow, &self.sequence) {
+            (Some(flow), _) => self.flow_card(flow, id, cx),
+            (_, Some(sequence)) => self.sequence_card(sequence, id, cx),
+            _ => self.call_card(id, cx),
         };
         let primary = cx.theme().primary;
         let weak = cx.theme().muted_foreground;
@@ -980,7 +1030,9 @@ impl GraphPanel {
         let width = px(self.node_width() * zoom);
         let height = px(NODE_HEIGHT * zoom);
         let compact = zoom < 0.64;
-        let prefix = if self.flow.is_some() {
+        let prefix = if self.sequence.is_some() {
+            "code-sequence"
+        } else if self.flow.is_some() {
             "code-flow"
         } else {
             "code-graph"
@@ -1029,7 +1081,7 @@ impl GraphPanel {
                 })
                 .into_any_element();
         }
-        let faded = self.flow.is_none()
+        let faded = !self.showing_detail()
             && (self.frame.selected.is_some() || !self.current_path().is_empty())
             && !linked
             && !selected
@@ -1122,11 +1174,13 @@ impl GraphPanel {
 
     fn neighbor_focus(&self) -> Option<NodeId> {
         self.active_selection()
-            .filter(|_| self.flow.is_some() || self.paths.is_none())
+            .filter(|_| self.showing_detail() || self.paths.is_none())
     }
 
     fn node_width(&self) -> f32 {
-        if self.flow.is_some() {
+        if self.sequence.is_some() {
+            pinara_core::code_graph::SEQUENCE_WIDTH
+        } else if self.flow.is_some() {
             FLOW_WIDTH
         } else {
             NODE_WIDTH
@@ -1137,7 +1191,8 @@ impl GraphPanel {
         let camera = self.camera();
         let viewport = self.canvas_bounds.get();
         let layout = self.active_layout().clone();
-        let vertical = self.flow.is_some();
+        let vertical = self.showing_detail();
+        let lanes = self.sequence.as_ref().map(|sequence| sequence.guides());
         let current = self.neighbor_focus();
         let path = self.current_path().to_vec();
         let rect = self.canvas_bounds.clone();
@@ -1168,11 +1223,26 @@ impl GraphPanel {
                     }
                     y += step;
                 }
+                if let Some(guides) = &lanes {
+                    for &(first, last) in guides {
+                        let a = bounds.origin + camera.local(first, bounds);
+                        let b = bounds.origin + camera.local(last, bounds);
+                        window.paint_quad(fill(
+                            Bounds::new(a, size(px(1.5), b.y - a.y)),
+                            line.opacity(0.36),
+                        ));
+                    }
+                }
                 for highlight in [false, true] {
                     if highlight && current.is_none() && path.is_empty() {
                         continue;
                     }
-                    let mut lines = PathBuilder::stroke(px(if highlight { 2.2 } else { 1.35 }));
+                    let width = px(if highlight { 2.2 } else { 1.35 });
+                    let mut lines = PathBuilder::stroke(width);
+                    let mut tips = lanes.as_ref().map(|_| PathBuilder::stroke(width));
+                    if lanes.is_some() {
+                        lines = lines.dash_array(&[px(6.), px(4.)]);
+                    }
                     let color = if highlight {
                         active
                     } else if current.is_some() || !path.is_empty() {
@@ -1198,9 +1268,10 @@ impl GraphPanel {
                             }
                         }
                         if vertical {
-                            lines.move_to(end - point(arrow * 0.62, arrow));
-                            lines.line_to(end);
-                            lines.line_to(end - point(-arrow * 0.62, arrow));
+                            let tip = tips.as_mut().unwrap_or(&mut lines);
+                            tip.move_to(end - point(arrow * 0.62, arrow));
+                            tip.line_to(end);
+                            tip.line_to(end - point(-arrow * 0.62, arrow));
                         } else {
                             lines.move_to(end - point(arrow, arrow * 0.62));
                             lines.line_to(end);
@@ -1208,6 +1279,11 @@ impl GraphPanel {
                         }
                     }
                     if let Ok(path) = lines.build() {
+                        window.paint_path(path, color);
+                    }
+                    if let Some(tips) = tips
+                        && let Ok(path) = tips.build()
+                    {
                         window.paint_path(path, color);
                     }
                 }
@@ -1318,8 +1394,16 @@ impl GraphPanel {
         if camera.zoom >= 0.54 {
             for (index, edge) in self.active_layout().edges.iter().enumerate() {
                 let pos = camera.local(edge.label, viewport);
-                if visible(pos, 38., 10.) {
-                    if let Some(flow) = &self.flow {
+                if visible(pos, 63. * camera.zoom.max(1.), 12. * camera.zoom.max(1.)) {
+                    if let Some(sequence) = &self.sequence {
+                        content = content.child(self.sequence_edge_label(
+                            sequence,
+                            index,
+                            pos,
+                            camera.zoom,
+                            cx,
+                        ));
+                    } else if let Some(flow) = &self.flow {
                         content = content.children(self.flow_edge_label(
                             flow,
                             index,
@@ -1408,8 +1492,12 @@ impl Render for GraphPanel {
             self.placeholder(message.clone(), Some(*action), cx)
         } else if !self.choices.is_empty() {
             self.choices(cx)
+        } else if self.sequence_cancel.is_some() {
+            self.placeholder(self.sequence_summary(), None, cx)
         } else if self.flow_cancel.is_some() {
             self.placeholder(tr!("code_graph.loading").into(), None, cx)
+        } else if self.sequence.is_some() && self.active_layout().nodes.is_empty() {
+            self.placeholder(tr!("code_graph.sequence_empty").into(), None, cx)
         } else if self.active_layout().nodes.is_empty() {
             let waiting = self.any_busy();
             let message = if waiting {
@@ -1426,7 +1514,7 @@ impl Render for GraphPanel {
                 .min_h_0()
                 .w_full()
                 .when_some(
-                    self.paths.as_ref().filter(|_| self.flow.is_none()),
+                    self.paths.as_ref().filter(|_| !self.showing_detail()),
                     |body, paths| body.child(self.path_bar(paths, cx)),
                 )
                 .child(

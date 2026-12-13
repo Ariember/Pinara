@@ -1,5 +1,6 @@
 #[cfg(target_os = "windows")]
 mod native;
+mod sequence;
 
 use super::*;
 use crate::app::tests::{pump_until, unique_test_dir};

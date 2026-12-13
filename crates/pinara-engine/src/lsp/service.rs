@@ -24,7 +24,9 @@ use crate::process::CancelToken;
 
 mod code_graph;
 mod command_queue;
-pub use code_graph::{CodeGraphQuery, FunctionFlow, GraphAnchor, GraphProgress, ProjectGraph};
+pub use code_graph::{
+    CodeGraphQuery, FunctionFlow, GraphAnchor, GraphProgress, ProjectGraph, SequenceGraph,
+};
 
 use command_queue::{LspCommandReceiver, LspCommandSender, command_channel};
 

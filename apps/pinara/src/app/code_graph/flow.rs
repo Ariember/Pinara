@@ -19,30 +19,6 @@ impl GraphPanel {
         self.flow.is_some() || self.flow_cancel.is_some()
     }
 
-    pub(super) fn active_layout(&self) -> &Arc<GraphLayout> {
-        self.flow
-            .as_ref()
-            .map_or(&self.frame.layout, |flow| &flow.layout)
-    }
-
-    pub(super) fn active_selection(&self) -> Option<NodeId> {
-        self.flow
-            .as_ref()
-            .map_or(self.frame.selected, |flow| flow.selected)
-    }
-
-    pub(super) fn active_search(&self) -> &Entity<InputState> {
-        self.flow.as_ref().map_or(&self.search, |flow| &flow.search)
-    }
-
-    pub(super) fn set_camera(&mut self, camera: Camera) {
-        if let Some(flow) = &mut self.flow {
-            flow.camera = Some(camera);
-        } else {
-            self.frame.camera = Some(camera);
-        }
-    }
-
     pub(super) fn flow_disabled(&self) -> Option<&'static str> {
         let Some(id) = self.frame.selected else {
             return Some(tr!("code_graph.no_selection"));
@@ -65,7 +41,7 @@ impl GraphPanel {
     }
 
     pub(super) fn toggle_flow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.stale || self.context.cancel.is_cancelled() {
+        if self.stale || self.context.cancel.is_cancelled() || self.showing_sequence() {
             return;
         }
         self.focus.focus(window, cx);

@@ -461,3 +461,127 @@ en = "Arrows to select · Enter to open · Space to center · Esc to close"
 [stale_short]
 zh = "待刷新"
 en = "Out of date"
+
+[sequence_invalid]
+zh = "无法从 AST 定位交互语句"
+en = "Could not locate interaction sites in the AST."
+
+[sequence_unmapped]
+zh = "有 {count} 处宏展开无法定位，已保留其他位置"
+en = "Could not locate {count} macro expansions. Other sites are still shown."
+
+[sequence_no_identity]
+zh = "当前语言服务不支持 textDocument/symbolInfo，无法核对队列和入口函数"
+en = "This server lacks textDocument/symbolInfo. Queue and entry point identities could not be verified."
+
+[sequence]
+zh = "跨任务时序"
+en = "Task sequence"
+
+[sequence_open]
+zh = "查看当前目标的任务、队列和回调注册 (Q)"
+en = "Show tasks, queues and callback registrations for this target (Q)"
+
+[sequence_loading]
+zh = "正在分析任务和队列…"
+en = "Analyzing tasks and queues…"
+
+[sequence_summary]
+zh = "静态推断 · {lanes} 个入口 · {events} 处交互 · {links} 条候选关系"
+en = "Static analysis · {lanes} entries · {events} sites · {links} possible links"
+
+[sequence_hint]
+zh = "每列是一个任务入口、回调或所属函数，按源码顺序排列。虚线表示可能的交互。分支、调度和耗时需在运行时确认。选中接收点可查看候选发送点。"
+en = "Each column follows source order in a task, callback or enclosing function. Dashed arrows show possible interactions. Branches, scheduling and elapsed time require runtime evidence. Select a receive site to see possible senders."
+
+[sequence_empty]
+zh = "未找到可定位的队列收发、任务创建或回调注册。请核对构建目标和 API。"
+en = "No queue operations, task creation sites or callback registrations found. Check the build target and APIs."
+
+[sequence_search]
+zh = "任务、队列、回调或 API"
+en = "Task, queue, callback or API"
+
+[sequence_pick]
+zh = "选择接收点查找发送方，或选择任务和回调查看注册处"
+en = "Select a receive site to find senders, or a task or callback to see where it was registered."
+
+[sequence_center]
+zh = "居中选中的交互位置"
+en = "Center selected site"
+
+[sequence_function]
+zh = "所属函数"
+en = "Function"
+
+[sequence_task]
+zh = "任务入口"
+en = "Task entry"
+
+[sequence_callback]
+zh = "回调入口"
+en = "Callback"
+
+[sequence_task_callback]
+zh = "任务与回调入口"
+en = "Task and callback"
+
+[sequence_register]
+zh = "注册回调"
+en = "Register callback"
+
+[sequence_create]
+zh = "创建任务"
+en = "Create task"
+
+[sequence_send]
+zh = "发送"
+en = "Send"
+
+[sequence_receive]
+zh = "接收"
+en = "Receive"
+
+[sequence_queue]
+zh = "队列"
+en = "Queue"
+
+[sequence_possible]
+zh = "候选"
+en = "Possible"
+
+[sequence_shared]
+zh = "两端引用同一队列符号 {name}"
+en = "Both sites reference the same queue symbol {name}."
+
+[sequence_alias]
+zh = "参数可能引用 {name}，需核对别名或条件分支"
+en = "The argument may refer to {name}. Check aliases and conditions."
+
+[sequence_registration]
+zh = "{api} 的入口参数指向 {name}"
+en = "The entry argument to {api} refers to {name}."
+
+[sequence_unresolved]
+zh = "参数指向不确定，请到源码核对"
+en = "Unresolved argument. Check the source."
+
+[sequence_none]
+zh = "未找到可确认的另一端，可在源码中查找引用"
+en = "No matching endpoint found. Try Find References in the source."
+
+[sequence_initializer]
+zh = "查看别名的初始赋值"
+en = "Open alias initializer"
+
+[sequence_call]
+zh = "跳转到 {name} 中的调用处"
+en = "Open call site in {name}"
+
+[sequence_candidates]
+zh = "{count} 个候选"
+en = "{count} candidates"
+
+[sequence_peer]
+zh = "定位到 {name} 的第 {line} 行"
+en = "Go to {name}, line {line}"

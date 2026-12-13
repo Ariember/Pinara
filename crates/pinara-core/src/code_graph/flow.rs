@@ -77,11 +77,11 @@ struct Site<'a> {
     expansion: bool,
 }
 
-struct Source<'a> {
+pub(super) struct Source<'a> {
     text: &'a str,
     index: LineIndex,
     encoding: LspPositionEncoding,
-    body: LspRange,
+    pub(super) body: LspRange,
 }
 
 impl<'a> Source<'a> {
@@ -99,11 +99,25 @@ impl<'a> Source<'a> {
             .ok_or(FlowError::Invalid)
     }
 
-    fn slice(&self, range: LspRange) -> Result<&'a str> {
+    pub(super) fn slice(&self, range: LspRange) -> Result<&'a str> {
         self.text
             .get(self.offset(range.start)?..self.offset(range.end)?)
             .filter(|s| !s.is_empty())
             .ok_or(FlowError::Invalid)
+    }
+
+    /// A C++ DeclRef can cover a qualified name. Ask clangd about the
+    /// identifier after the last qualifier in the negotiated encoding.
+    pub(super) fn identifier(&self, span: LspRange, name: &str) -> Result<Option<LspPosition>> {
+        let Some(prefix) = self.slice(span)?.strip_suffix(name) else {
+            return Ok(None);
+        };
+        let offset = self.offset(span.start)? + prefix.len();
+        Ok(Some(self.index.byte_offset_to_lsp_position(
+            self.text,
+            offset,
+            self.encoding,
+        )))
     }
 
     fn site(&self, node: &Value, parent: Site<'a>) -> Result<Site<'a>> {
@@ -131,13 +145,13 @@ impl<'a> Source<'a> {
     }
 }
 
-fn range(node: &Value) -> Result<LspRange> {
+pub(super) fn range(node: &Value) -> Result<LspRange> {
     parse_lsp_range(&node["range"])
         .filter(|r| r.start < r.end)
         .ok_or(FlowError::Invalid)
 }
 
-fn children(node: &Value) -> Result<&[Value]> {
+pub(super) fn children(node: &Value) -> Result<&[Value]> {
     match node.get("children") {
         Some(Value::Array(items)) => Ok(items),
         None => Ok(&[]),
@@ -176,6 +190,43 @@ struct Builder<'a> {
     stopped: &'a dyn Fn() -> bool,
 }
 
+pub(super) fn function_body<'a, 't>(
+    ast: &'a Value,
+    selection: LspRange,
+    text: &'t str,
+    encoding: LspPositionEncoding,
+) -> Result<(&'a Value, Source<'t>)> {
+    if ast.is_null() {
+        return Err(FlowError::NoBody);
+    }
+    if ast["role"] != "declaration"
+        || !matches!(
+            kind(ast)?,
+            "Function" | "CXXMethod" | "CXXConstructor" | "CXXDestructor" | "CXXConversion"
+        )
+    {
+        return Err(FlowError::NoBody);
+    }
+    let function = range(ast)?;
+    let Some(body) = children(ast)?.iter().find(|n| n["role"] == "statement") else {
+        return Err(FlowError::NoBody);
+    };
+    if kind(body)? != "Compound" {
+        return Err(FlowError::Unsupported);
+    }
+    let span = range(body)?;
+    if selection.start < function.start || selection.end > span.start || span.end > function.end {
+        return Err(FlowError::Invalid);
+    }
+    let source = Source {
+        text,
+        index: LineIndex::new(text),
+        encoding,
+        body: span,
+    };
+    Ok((body, source))
+}
+
 impl ControlFlow {
     pub fn from_ast(
         ast: &Value,
@@ -187,35 +238,8 @@ impl ControlFlow {
         if stopped() {
             return Err(FlowError::Interrupted);
         }
-        if ast.is_null() {
-            return Err(FlowError::NoBody);
-        }
-        if ast["role"] != "declaration"
-            || !matches!(
-                kind(ast)?,
-                "Function" | "CXXMethod" | "CXXConstructor" | "CXXDestructor" | "CXXConversion"
-            )
-        {
-            return Err(FlowError::NoBody);
-        }
-        let function = range(ast)?;
-        let Some(body) = children(ast)?.iter().find(|n| n["role"] == "statement") else {
-            return Err(FlowError::NoBody);
-        };
-        if kind(body)? != "Compound" {
-            return Err(FlowError::Unsupported);
-        }
-        let span = range(body)?;
-        if selection.start < function.start || selection.end > span.start || span.end > function.end
-        {
-            return Err(FlowError::Invalid);
-        }
-        let source = Source {
-            text,
-            index: LineIndex::new(text),
-            encoding,
-            body: span,
-        };
+        let (body, source) = function_body(ast, selection, text, encoding)?;
+        let span = source.body;
         let body_site = Site {
             start: span.start,
             text: source.slice(span)?,

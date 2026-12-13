@@ -19,7 +19,9 @@ fn prepare_sample(dir: &Path, sample: &str) -> (PathBuf, PathBuf, usize) {
         );
         return (root.clone(), root.join("build/Debug"), 4);
     }
-    let (text, expected) = if sample == "100" {
+    let (text, expected) = if sample == "sequence" {
+        (sequence::QUEUE_EXAMPLE.to_owned(), 10)
+    } else if sample == "100" {
         let mut text = String::new();
         for row in 0..10 {
             text.push_str(&format!("void output_{row}(void) {{}}\n"));
@@ -206,6 +208,7 @@ fn code_graph_native_release() {
     let dir = unique_test_dir("native-graph");
     let sample = std::env::var("PINARA_GRAPH_SAMPLE").unwrap_or_else(|_| "display".into());
     let (root, db, expected) = prepare_sample(&dir, &sample);
+    let sequence_sample = sample == "sequence";
     let mut cfg = real_config(&root);
     cfg.args
         .push(format!("--compile-commands-dir={}", db.display()).into());
@@ -354,17 +357,71 @@ fn code_graph_native_release() {
                     p95(opens),
                     p95(draws)
                 );
+                if sequence_sample {
+                    handle
+                        .update(cx, |_, window, cx| window.click("code-graph-sequence", cx))
+                        .unwrap();
+                    until(cx, |cx| {
+                        !wb.read(cx)
+                            .code_graph
+                            .as_ref()
+                            .unwrap()
+                            .panel
+                            .read(cx)
+                            .any_busy()
+                    })
+                    .await;
+                }
                 for (mode, suffix) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
                     let image = handle
                         .update(cx, |_, window, cx| {
                             Theme::change(mode, None, cx);
                             window.render_frame(cx);
                             window.render_frame(cx);
+                            if sequence_sample {
+                                let panel = wb.read(cx).code_graph.as_ref().unwrap().panel.clone();
+                                let sequence = panel.read(cx).sequence.as_ref().unwrap();
+                                assert_eq!(sequence.graph.links.len(), 5);
+                                let rect = window.find("code-graph-canvas").bounds();
+                                for node in &sequence.layout.nodes {
+                                    let card = window.find(SharedString::from(format!(
+                                        "code-sequence-node-{}",
+                                        node.id
+                                    )));
+                                    assert!(rect.contains(&card.bounds().center()));
+                                }
+                                let (index, link) = sequence
+                                    .graph
+                                    .links
+                                    .iter()
+                                    .enumerate()
+                                    .find(|(_, l)| l.symbol == "displayQueue")
+                                    .unwrap();
+                                let (from, to) = (link.from, link.to);
+                                window.click(("code-sequence-link", index), cx);
+                                assert_eq!(panel.read(cx).active_selection(), Some(from));
+                                window.render_frame(cx);
+                                window.click(("code-sequence-peer", to), cx);
+                                assert_eq!(panel.read(cx).active_selection(), Some(to));
+                                window.render_frame(cx);
+                                window.click("code-graph-fit", cx);
+                                window.render_frame(cx);
+                            }
                             window.render_to_image().unwrap()
                         })
                         .unwrap();
                     assert!(image.width() > 800 && image.height() > 450);
                     captured.borrow_mut().push((suffix, image));
+                }
+                if sequence_sample {
+                    handle
+                        .update(cx, |_, window, cx| {
+                            window.click("code-graph-close", cx);
+                            wb.update(cx, |wb, cx| wb.stop_lsp_server(cx));
+                        })
+                        .unwrap();
+                    cx.update(|cx| cx.quit());
+                    return;
                 }
                 eprintln!("120 drag frames P95 {:?}", drag_frames(handle, cx));
                 let (start, end, steps) = match expected {
@@ -527,6 +584,7 @@ fn code_graph_native_release() {
     assert_eq!(
         frames.borrow().len(),
         match expected {
+            10 => 2,
             4 => 6,
             100 => 3,
             _ => 5,
