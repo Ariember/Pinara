@@ -619,6 +619,7 @@ async fn real_clangd_uses_existing_idf_database_without_file_api() {
         panic!("expected to bind the existing ESP-IDF database")
     };
     assert_eq!(ready.config.compile_commands_dir, Some(root.join("build")));
+    assert!(!ready.config.query_drivers.is_empty());
     ready.config.background_index = false;
     let source = std::fs::read_to_string(&path)
         .unwrap()
@@ -635,7 +636,9 @@ async fn real_clangd_uses_existing_idf_database_without_file_api() {
         path,
         encoding: TextEncoding::Utf8 { bom: false },
         document_version: 1,
-        text: source,
+        text: format!(
+            "{source}\ntypedef char pinara_target_check[sizeof(void*) == 4 ? 1 : -1];\nint pinara_probe = pinara_undeclared;\n"
+        ),
         language_id_override: None,
     });
     service.start_session(LspStartSessionRequest {
@@ -648,13 +651,22 @@ async fn real_clangd_uses_existing_idf_database_without_file_api() {
         preferred_encodings: vec![LspPositionEncoding::Utf16],
     });
     let timeout = Duration::from_secs(20);
-    recv_matching(&mut events, timeout, |event| match event {
+    let diagnostics = recv_matching(&mut events, timeout, |event| match event {
         LspServiceEvent::DiagnosticsPublished { params, .. } if params.version == Some(1) => {
-            Some(())
+            Some(params.diagnostics)
         }
         _ => None,
     })
     .await;
+    let errors: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.severity == pinara_core::LspDiagnosticSeverity::Error)
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].message.contains("pinara_undeclared"),
+        "{errors:?}"
+    );
     let definitions = service
         .request_definition(
             id,

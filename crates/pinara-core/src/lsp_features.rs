@@ -992,7 +992,7 @@ fn checked_clangd(
     Ok(clangd_exe)
 }
 
-/// Start without a configured build target. No compiler is inferred or executed from a database.
+/// Start without a configured build target. Only locally confirmed SDK drivers may be queried.
 /// A missing workspace denotes individually opened local files, never a restricted folder.
 pub fn plan_editor_clangd_binding(
     root: &Path,
@@ -1013,6 +1013,8 @@ pub fn plan_editor_clangd_binding(
         .and_then(|db| db.path.parent())
         .map(strip_windows_verbatim_prefix);
     config.compile_commands_dir = dir.clone();
+    let query_drivers = db.map_or_else(Vec::new, |db| db.editor_query_drivers.clone());
+    config.query_drivers.clone_from(&query_drivers);
     if workspace.is_none() {
         // A loose file does not grant trust to neighboring .clangd files or build directories.
         config.extra_args.push("--enable-config=false".into());
@@ -1020,13 +1022,14 @@ pub fn plan_editor_clangd_binding(
         config.compile_commands_dir = exe.parent().map(strip_windows_verbatim_prefix);
     }
     let target_key = format!(
-        "editor|clangd={}|root={}|db={}",
+        "editor|clangd={}|root={}|db={}|drivers={}",
         FilePathKey::from_path(exe).as_str(),
         FilePathKey::from_path(root).as_str(),
         dir.as_deref()
             .map(FilePathKey::from_path)
             .as_ref()
             .map_or("", FilePathKey::as_str),
+        driver_signature(&query_drivers),
     );
     LspBindingPlan::Ready(Box::new(LspBindingReady {
         config,
@@ -1036,7 +1039,7 @@ pub fn plan_editor_clangd_binding(
         compile_commands_dir: dir,
         compile_commands_entry_count: db.map_or(0, |db| db.entry_count),
         conflicting_files: db.map_or_else(Vec::new, |db| db.conflicting_files.clone()),
-        query_drivers: Vec::new(),
+        query_drivers,
         derived_origin: None,
     }))
 }
@@ -1144,11 +1147,7 @@ pub fn plan_clangd_binding(
         .resolve_selected_target(selected_target)
         .map(|t| t.name.clone());
 
-    let driver_sig = query_drivers
-        .iter()
-        .map(|p| FilePathKey::from_path(p).as_str().to_string())
-        .collect::<Vec<_>>()
-        .join(",");
+    let driver_sig = driver_signature(&query_drivers);
     let target_key = format!(
         "clangd={}|build={}|preset={}|target={}|drivers={}",
         FilePathKey::from_path(clangd_exe).as_str(),
@@ -1173,6 +1172,14 @@ pub fn plan_clangd_binding(
         query_drivers,
         derived_origin: None,
     }))
+}
+
+fn driver_signature(drivers: &[PathBuf]) -> String {
+    drivers
+        .iter()
+        .map(|p| FilePathKey::from_path(p).as_str().to_string())
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// Evaluates `clangd` binding rules for a non-CMake Keil `.uvprojx` or `Makefile` project using
@@ -1261,11 +1268,7 @@ pub fn plan_derived_clangd_binding(
     config.compile_commands_dir = Some(derived_dir.clone());
     config.query_drivers = query_drivers.clone();
 
-    let driver_sig = query_drivers
-        .iter()
-        .map(|p| FilePathKey::from_path(p).as_str().to_string())
-        .collect::<Vec<_>>()
-        .join(",");
+    let driver_sig = driver_signature(&query_drivers);
     let target_key = format!(
         "clangd={}|derived={}|id={}|len={}|drivers={}",
         FilePathKey::from_path(clangd_exe).as_str(),
@@ -1551,6 +1554,7 @@ mod tests {
                 byte_len: 512,
                 entry_count: 2,
                 conflicting_files: vec!["shared.c".to_string()],
+                editor_query_drivers: Vec::new(),
                 parse_error: None,
             },
             warnings: Vec::new(),

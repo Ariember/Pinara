@@ -411,6 +411,14 @@ pub(crate) fn read_file_api_reply_for_checked_preset_sync(
 /// Inspects `<build_dir>/compile_commands.json` without editing it.
 /// Detects duplicate conflicting compile commands for the same source file (Development Plan 6.2).
 pub fn inspect_compile_commands_sync(build_dir: &Path) -> CmakeCompileCommandsStatus {
+    inspect_editor_database(build_dir, false, None)
+}
+
+pub(crate) fn inspect_editor_database(
+    build_dir: &Path,
+    esp_idf: bool,
+    sdk: Option<&super::EspIdf>,
+) -> CmakeCompileCommandsStatus {
     let path = strip_windows_verbatim_prefix(build_dir).join("compile_commands.json");
     let meta = match std::fs::metadata(&path) {
         Ok(m) if m.is_file() => m,
@@ -427,6 +435,7 @@ pub fn inspect_compile_commands_sync(build_dir: &Path) -> CmakeCompileCommandsSt
                 byte_len,
                 entry_count: 0,
                 conflicting_files: Vec::new(),
+                editor_query_drivers: Vec::new(),
                 parse_error: Some(pinara_core::tr!("engine.cmake.read_failed", err = err)),
             };
         }
@@ -441,6 +450,7 @@ pub fn inspect_compile_commands_sync(build_dir: &Path) -> CmakeCompileCommandsSt
                 byte_len,
                 entry_count: 0,
                 conflicting_files: Vec::new(),
+                editor_query_drivers: Vec::new(),
                 parse_error: Some(pinara_core::tr!(
                     "engine.cmake.json_parse_failed",
                     err = err
@@ -482,6 +492,14 @@ pub fn inspect_compile_commands_sync(build_dir: &Path) -> CmakeCompileCommandsSt
         byte_len,
         entry_count: entries.len(),
         conflicting_files,
+        editor_query_drivers: if esp_idf {
+            super::esp_idf::editor_query_drivers(
+                sdk,
+                entries.iter().filter_map(RawCompileCommandEntry::compiler),
+            )
+        } else {
+            Vec::new()
+        },
         parse_error: None,
     }
 }
@@ -786,6 +804,20 @@ struct RawCompileCommandEntry {
     file: String,
     command: Option<String>,
     arguments: Option<Vec<String>>,
+}
+
+impl RawCompileCommandEntry {
+    fn compiler(&self) -> Option<&Path> {
+        if let Some(args) = &self.arguments {
+            return args.first().map(Path::new);
+        }
+        let command = self.command.as_deref()?.trim_start();
+        let first = match command.chars().next()? {
+            quote @ ('"' | '\'') => command[1..].split_once(quote)?.0,
+            _ => command.split_ascii_whitespace().next()?,
+        };
+        Some(Path::new(first))
+    }
 }
 
 #[cfg(test)]

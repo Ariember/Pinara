@@ -390,7 +390,11 @@ async fn inspect_workspace_project_internal(
                     pinara_core::tr!("engine.cmake.scan_cancelled").to_string(),
                 ));
             }
-            let db = inspect_compile_commands_sync(dir);
+            let db = crate::cmake::file_api::inspect_editor_database(
+                dir,
+                project_config.build.is_esp_idf(),
+                sdk,
+            );
             if db.is_ready_for_clangd() {
                 editor_compile_db = Some(db);
                 break;

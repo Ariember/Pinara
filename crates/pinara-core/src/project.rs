@@ -1095,6 +1095,9 @@ pub struct CmakeCompileCommandsStatus {
     pub entry_count: usize,
     /// Files that appear with multiple conflicting compile commands in the same database.
     pub conflicting_files: Vec<String>,
+    /// Local compiler matches for editor-only binding. Never trust paths from a saved snapshot.
+    #[serde(skip)]
+    pub editor_query_drivers: Vec<PathBuf>,
     pub parse_error: Option<String>,
 }
 
@@ -1106,6 +1109,7 @@ impl CmakeCompileCommandsStatus {
             byte_len: 0,
             entry_count: 0,
             conflicting_files: Vec::new(),
+            editor_query_drivers: Vec::new(),
             parse_error: None,
         }
     }
@@ -1468,6 +1472,7 @@ mod tests {
                 byte_len: 655,
                 entry_count: 1,
                 conflicting_files: Vec::new(),
+                editor_query_drivers: Vec::new(),
                 parse_error: None,
             },
             warnings: Vec::new(),

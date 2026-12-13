@@ -96,6 +96,73 @@ impl EspIdf {
     }
 }
 
+/// Match compiler paths against the activated SDK or idf_tools.py's local installation.
+/// A compiler name in a workspace database alone must never authorize execution.
+pub(crate) fn editor_query_drivers<'a>(
+    sdk: Option<&EspIdf>,
+    compilers: impl Iterator<Item = &'a Path>,
+) -> Vec<PathBuf> {
+    let env = |key: &str| {
+        sdk.and_then(|s| s.environment.get(key).map(OsString::from))
+            .or_else(|| std::env::var_os(key))
+    };
+    let tools = env("IDF_TOOLS_PATH")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| dirs::home_dir().map(|home| home.join(".espressif")))
+        .map(|root| root.join("tools"));
+    let mut bins = Vec::new();
+    if sdk.is_some()
+        && let Some(path) = env("PATH")
+    {
+        bins.extend(std::env::split_paths(&path).filter(|p| p.is_absolute()));
+    }
+    let mut drivers = Vec::new();
+    for (family, targets) in [
+        (
+            "xtensa-esp-elf",
+            &[
+                "xtensa-esp",
+                "xtensa-esp32",
+                "xtensa-esp32s2",
+                "xtensa-esp32s3",
+            ][..],
+        ),
+        ("riscv32-esp-elf", &["riscv32-esp"][..]),
+    ] {
+        if let Some(root) = &tools
+            && let Ok(versions) = std::fs::read_dir(root.join(family))
+        {
+            bins.extend(
+                versions
+                    .flatten()
+                    .map(|v| v.path().join(family).join("bin")),
+            );
+        }
+        for bin in bins
+            .iter()
+            .filter(|p| p.ends_with(Path::new(family).join("bin")))
+        {
+            for target in targets {
+                for compiler in ["gcc", "g++"] {
+                    let path = bin.join(format!(
+                        "{target}-elf-{compiler}{}",
+                        std::env::consts::EXE_SUFFIX
+                    ));
+                    if pinara_core::validate_query_driver_path(&path).is_ok() {
+                        drivers.push(path);
+                    }
+                }
+            }
+        }
+    }
+    let used: std::collections::HashSet<_> = compilers.collect();
+    drivers.sort();
+    drivers.dedup();
+    drivers.retain(|path| used.contains(path.as_path()) && path.is_file());
+    drivers
+}
+
 pub(crate) async fn detect(source: &Path) -> bool {
     let Ok(cmake) = tokio::fs::read_to_string(source.join("CMakeLists.txt")).await else {
         return false;

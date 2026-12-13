@@ -85,6 +85,85 @@ async fn editor_database_is_independent_of_file_api_and_never_grants_trust() {
 }
 
 #[tokio::test]
+async fn esp_editor_queries_only_installed_drivers_used_by_the_database() {
+    use pinara_core::{
+        LspBindingPlan, WorkspaceTrustState, lsp_features::plan_editor_clangd_binding,
+    };
+    use pinara_engine::cmake::esp_idf::EspIdf;
+    use serde_json::json;
+
+    let root = workspace("esp-editor");
+    let tools = root.join("test tools");
+    let bin = tools.join("tools/xtensa-esp-elf/v1/xtensa-esp-elf/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let sdk = EspIdf::new(
+        tools.join("python"),
+        tools.join("idf.py"),
+        "test",
+        None,
+        std::sync::Arc::new(
+            [(
+                "IDF_TOOLS_PATH".into(),
+                tools.to_string_lossy().into_owned(),
+            )]
+            .into(),
+        ),
+    );
+    let suffix = std::env::consts::EXE_SUFFIX;
+    let gcc = bin.join(format!("xtensa-esp32s3-elf-gcc{suffix}"));
+    let gxx = bin.join(format!("xtensa-esp32s3-elf-g++{suffix}"));
+    let impostor = root.join(gcc.file_name().unwrap());
+    for path in [&gcc, &gxx, &impostor] {
+        std::fs::write(path, "").unwrap();
+    }
+    let cmake = root.join("CMakeLists.txt");
+    std::fs::write(
+        &cmake,
+        "include($ENV{IDF_PATH}/tools/cmake/project.cmake)\nproject(app)",
+    )
+    .unwrap();
+    let db = root.join("compile_commands.json");
+    let commands = json!([
+        {"directory":root,"file":"a.c","command":format!("\"{}\" -c a.c", gcc.display())},
+        {"directory":root,"file":"b.cpp","arguments":[gxx,"-c","b.cpp"]},
+        {"directory":root,"file":"other.c","arguments":[impostor,"-c","other.c"]},
+        {"directory":root,"file":"c.cpp","arguments":[gxx,"-c","c.cpp"]},
+    ]);
+    std::fs::write(&db, commands.to_string()).unwrap();
+    let inspect_db = async || {
+        inspect_workspace_project_readonly(root.clone(), None, Some(&sdk), CancelToken::new())
+            .await
+            .unwrap()
+            .editor_compile_db
+            .unwrap()
+    };
+    let clangd = tools.join("clangd");
+    let plan = |trust, db| plan_editor_clangd_binding(&root, trust, Some(&clangd), Some(db));
+    let trusted = Some(WorkspaceTrustState::Trusted);
+    let first = inspect_db().await;
+    let LspBindingPlan::Ready(bound) = plan(trusted, &first) else {
+        panic!("ESP-IDF binding")
+    };
+    assert_eq!(bound.config.query_drivers, [gxx.clone(), gcc.clone()]);
+    assert!(matches!(plan(Some(WorkspaceTrustState::Untrusted), &first),
+        LspBindingPlan::Unavailable(reason) if reason.requires_trust));
+    let LspBindingPlan::Ready(loose) = plan(None, &first) else {
+        panic!("loose file")
+    };
+    assert!(loose.config.query_drivers.is_empty());
+    std::fs::remove_file(&gxx).unwrap();
+    let next = inspect_db().await;
+    let LspBindingPlan::Ready(changed) = plan(trusted, &next) else {
+        panic!("changed SDK")
+    };
+    assert_eq!(changed.config.query_drivers, [gcc]);
+    assert_ne!(changed.target_key, bound.target_key);
+    std::fs::write(cmake, "project(app)").unwrap();
+    assert!(inspect_db().await.editor_query_drivers.is_empty());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn readonly_inspection_keeps_the_default_project_entry_implicit() {
     let root = workspace("implicit-entry");
     std::fs::create_dir_all(root.join(".pinara")).unwrap();
