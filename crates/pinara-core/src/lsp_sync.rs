@@ -245,6 +245,10 @@ pub enum LspRequestKind {
     Hover,
     Definition,
     References,
+    DocumentSymbols,
+    PrepareCallHierarchy,
+    IncomingCalls,
+    OutgoingCalls,
     Custom(String),
 }
 

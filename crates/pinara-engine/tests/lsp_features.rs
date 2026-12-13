@@ -10,6 +10,9 @@ use pinara_core::{
 use pinara_engine::lsp::{LspFeatureOutcome, LspService, LspServiceEvent, LspStartSessionRequest};
 use pinara_engine::process::CancelToken;
 
+#[path = "lsp_features/code_graph.rs"]
+mod code_graph;
+
 /// Real Windows subprocess mock LSP server (strictly isolated in `tests/`) implementing:
 /// - `initialize` / `initialized` with completion, hover, definition capabilities;
 /// - `window/workDoneProgress/create` + `$/progress` (`begin` -> `report` -> `end`);
@@ -27,7 +30,8 @@ param(
     [int]$DefTargetLine = 2,
     [int]$DefTargetChar = 8,
     [switch]$EmitProgress,
-    [switch]$InspectDocuments
+    [switch]$InspectDocuments,
+    [switch]$Graph
 )
 $ErrorActionPreference = 'Stop'
 $stdin = [Console]::OpenStandardInput()
@@ -187,6 +191,8 @@ while ($true) {
                     }
                     hoverProvider = $true
                     definitionProvider = $true
+                    callHierarchyProvider = $Graph.IsPresent
+                    documentSymbolProvider = $Graph.IsPresent
                 }
             }
         }
@@ -347,6 +353,25 @@ while ($true) {
                 }
             )
         }
+    }
+    elseif ($method -eq 'textDocument/prepareCallHierarchy' -or $method -eq 'textDocument/documentSymbol') {
+        $range = @{ start = @{line = 0; character = 5}; end = @{line = 0; character = 9} }
+        $item = @{
+            uri = $msg.params.textDocument.uri; kind = 12; name = 'root'
+            range = $range; selectionRange = $range; data = @{ opaque = @(9, 7) }
+        }
+        Write-LspObject $stdout @{ jsonrpc = '2.0'; id = $msg.id; result = @($item) }
+    }
+    elseif ($method -eq 'callHierarchy/incomingCalls') {
+        $item = $msg.params.item
+        if ($item.data.opaque[1] -ne 7) { throw 'Call hierarchy data lost' }
+        $item.name = 'caller'
+        Write-LspObject $stdout @{ jsonrpc = '2.0'; id = $msg.id; result = @(
+            @{ from = $item; fromRanges = @($item.selectionRange) }
+        ) }
+    }
+    elseif ($method -eq 'callHierarchy/outgoingCalls') {
+        Write-LspObject $stdout @{ jsonrpc = '2.0'; id = $msg.id; error = @{code = -32601; message = 'unsupported direction'} }
     }
     elseif ($method -eq 'shutdown') {
         Write-LspObject $stdout @{ jsonrpc = '2.0'; id = $msg.id; result = $null }

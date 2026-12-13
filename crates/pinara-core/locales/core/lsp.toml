@@ -70,6 +70,10 @@ en = "LSP JSON parse failed: {message}"
 zh = "LSP JSON-RPC 2.0 报文格式无效: {message}"
 en = "Invalid LSP JSON-RPC 2.0 message: {message}"
 
+[unsynced_document]
+zh = "文档未同步到 clangd，请检查文件类型和 UTF-8 编码"
+en = "The document is not synced to clangd. Check its type and UTF-8 encoding."
+
 [err_invalid_config]
 zh = "LSP 配置无效: {message}"
 en = "Invalid LSP configuration: {message}"

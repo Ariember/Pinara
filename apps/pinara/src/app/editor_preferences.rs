@@ -74,6 +74,7 @@ impl PinaraWorkbench {
 
     pub(super) fn workbench_modal_open(&self) -> bool {
         self.settings_ui.open
+            || self.is_code_graph_open()
             || self.ssh.dialog.is_some()
             || self.is_quick_open()
             || self.workspace_trust_modal.is_some()

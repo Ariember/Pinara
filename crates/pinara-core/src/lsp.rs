@@ -192,6 +192,7 @@ impl std::error::Error for LspFramingError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LspError {
     Framing(LspFramingError),
+    UnsyncedDocument,
 
     InvalidJson {
         message: String,
@@ -242,6 +243,7 @@ impl fmt::Display for LspError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Framing(err) => fmt::Display::fmt(err, f),
+            Self::UnsyncedDocument => f.write_str(crate::tr!("core.lsp.unsynced_document")),
             Self::InvalidJson { message } => {
                 f.write_str(&crate::tr!("core.lsp.err_invalid_json", message = message))
             }
@@ -944,6 +946,13 @@ pub fn build_initialize_params(
                 },
                 "references": {
                     "dynamicRegistration": false,
+                },
+                "callHierarchy": {
+                    "dynamicRegistration": false,
+                },
+                "documentSymbol": {
+                    "dynamicRegistration": false,
+                    "hierarchicalDocumentSymbolSupport": true,
                 },
             },
         },

@@ -1,0 +1,449 @@
+#[cfg(target_os = "windows")]
+mod native;
+
+use super::*;
+use crate::app::tests::{pump_until, unique_test_dir};
+use crate::workbench::WorkbenchConfig;
+use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
+use gpui_kit::component::{Theme, ThemeMode};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{ScrollDelta, SharedString, TestAppContext, VisualTestContext, point, px, size};
+use pinara_core::{LspProcessConfig, WorkspaceTrustState};
+use pinara_engine::EngineRuntime;
+
+fn setup<'a>(
+    cx: &'a mut TestAppContext,
+    root: &Path,
+) -> (Entity<PinaraWorkbench>, &'a mut VisualTestContext) {
+    cx.background_executor.allow_parking();
+    let (wb, vcx) = cx.add_window_view(|window, cx| {
+        gpui_kit::init(cx);
+        crate::app::bind_shortcuts(cx);
+        set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
+        PinaraWorkbench::new_with_config(
+            EngineRuntime::new().unwrap(),
+            Some(root.to_owned()),
+            None,
+            WorkbenchConfig {
+                config_dir: Some(root.join(".test-config")),
+                auto_probe_tools_on_startup: false,
+                ..WorkbenchConfig::default()
+            },
+            window,
+            cx,
+        )
+    });
+    vcx.simulate_resize(size(px(1280.), px(800.)));
+    pump_until(vcx, 900, |cx| {
+        wb.read_with(cx, |wb, _| {
+            wb.is_workspace_trust_modal_open()
+                && wb.settings_ui.config_loaded
+                && !wb.is_cmake_inspecting()
+        })
+    });
+    (wb, vcx)
+}
+
+fn click(vcx: &mut VisualTestContext, id: &str) {
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        window.click(SharedString::from(id.to_owned()), cx);
+    });
+    vcx.run_until_parked();
+}
+
+fn graph(wb: &Entity<PinaraWorkbench>, vcx: &mut VisualTestContext) -> Entity<GraphPanel> {
+    wb.read_with(vcx, |wb, _| {
+        wb.code_graph.as_ref().expect("graph modal").panel.clone()
+    })
+}
+
+fn ready(panel: &Entity<GraphPanel>, vcx: &mut VisualTestContext) {
+    pump_until(vcx, 1000, |cx| {
+        panel.read_with(cx, |graph, _| {
+            assert!(graph.blocked.is_none(), "{:?}", graph.blocked);
+            assert!(!graph.stale);
+            !graph.any_busy()
+        })
+    });
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        window.render_frame(cx);
+    });
+}
+
+#[gpui_kit::test]
+fn code_graph_sidebar_restricted_workspace_and_modal_focus(cx: &mut TestAppContext) {
+    let root = unique_test_dir("graph-restricted");
+    std::fs::write(root.join("main.c"), "int main(void){return 0;}").unwrap();
+    let (wb, vcx) = setup(cx, &root);
+    VisualTestContext::update(vcx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.apply_workspace_trust_choice(WorkspaceTrustState::Untrusted, false, window, cx)
+        });
+    });
+    click(vcx, "btn-toggle-sidebar");
+    click(vcx, "btn-sidebar-code-graph");
+    let panel = graph(&wb, vcx);
+    panel.read_with(vcx, |panel, _| {
+        assert!(matches!(panel.blocked, Some((_, Recovery::Trust))));
+        assert!(panel.frame.graph.nodes().is_empty());
+    });
+    wb.read_with(vcx, |wb, _| {
+        assert!(wb.is_code_graph_open() && wb.workbench_modal_open());
+        assert!(wb.lsp_state.active_session_id.is_none());
+        assert!(wb.lsp_state.service.snapshot().session_id.is_none());
+    });
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        let rect = window.find("code-graph-modal").bounds();
+        assert!(rect.size.width > window.viewport_size().width * 0.9);
+        assert!(rect.size.height > window.viewport_size().height * 0.85);
+        assert!(window.try_find("code-graph-canvas").is_none());
+        window.press("escape", cx);
+    });
+    vcx.run_until_parked();
+    wb.read_with(vcx, |wb, _| assert!(wb.code_graph.is_none()));
+    panel.read_with(vcx, |p, _| assert!(p.context.cancel.is_cancelled()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn real_config(root: &Path) -> LspProcessConfig {
+    let clangd = std::env::var_os("PINARA_CLANGD").expect("set PINARA_CLANGD");
+    LspProcessConfig::new(clangd, root).args([
+        "--sync",
+        "--background-index=0",
+        "--enable-config=0",
+        "--pch-storage=memory",
+        "--log=error",
+    ])
+}
+
+fn start_real(wb: &Entity<PinaraWorkbench>, vcx: &mut VisualTestContext, root: &Path) {
+    let config = real_config(root);
+    VisualTestContext::update(vcx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.settings_ui.config.lsp_auto_start = false;
+            wb.apply_workspace_trust_choice(WorkspaceTrustState::Trusted, false, window, cx);
+            wb.set_test_lsp_process_override(Some(config));
+            wb.restart_lsp_server(cx);
+        });
+    });
+    pump_until(vcx, 900, |vcx| {
+        wb.read_with(vcx, |wb, _| {
+            wb.lsp_state.status == LspLifecycleStatus::Ready
+        })
+    });
+}
+
+#[gpui_kit::test]
+#[ignore = "requires PINARA_CLANGD with outgoingCalls support"]
+fn code_graph_project_to_display_task_and_caller_sites(cx: &mut TestAppContext) {
+    let root = unique_test_dir("graph-space 中文");
+    let caller = root.join("main.c");
+    let display = root.join("display.c");
+    std::fs::write(&caller, "void Display_Update(void);\nvoid ReadInput(void) {}\nvoid DisplayTask(void) { ReadInput(); Display_Update(); Display_Update(); }\nint main(void) { DisplayTask(); return 0; }").unwrap();
+    std::fs::write(&display, "void Display_Update(void) {}").unwrap();
+    let entries = [&caller, &display].map(|file| {
+        serde_json::json!({
+            "directory":root, "file":file, "arguments":["clang","-c",file]
+        })
+    });
+    std::fs::write(
+        root.join("compile_commands.json"),
+        serde_json::to_string(&entries).unwrap(),
+    )
+    .unwrap();
+    let (wb, vcx) = setup(cx, &root);
+    start_real(&wb, vcx, &root);
+    click(vcx, "btn-sidebar-code-graph");
+    let panel = graph(&wb, vcx);
+    ready(&panel, vcx);
+    wb.read_with(vcx, |wb, _| {
+        assert!(wb.tabs.is_empty(), "scan must not create editor tabs")
+    });
+    let display_id = panel.read_with(vcx, |panel, _| {
+        assert_eq!(panel.frame.layout.edges.len(), 3);
+        assert_eq!(panel.frame.layout.nodes.len(), 4);
+        panel
+            .frame
+            .graph
+            .nodes()
+            .iter()
+            .position(|n| n.item.name == "Display_Update")
+            .unwrap()
+    });
+    for (scale, mode) in [
+        (1., ThemeMode::Light),
+        (1.5, ThemeMode::Dark),
+        (2., ThemeMode::Light),
+    ] {
+        vcx.simulate_scale_factor_change(scale);
+        VisualTestContext::update(vcx, |window, cx| {
+            Theme::change(mode, None, cx);
+            window.render_frame(cx);
+            let node = SharedString::from(format!("code-graph-node-{display_id}"));
+            let from = window.find("code-graph-canvas").bounds().origin + point(px(16.), px(16.));
+            let before = window.find(node.clone()).bounds();
+            window.drag(from, from + point(px(18.), px(12.)), cx);
+            window.render_frame(cx);
+            let after = window.find(node.clone()).bounds();
+            assert!(
+                (after.left() - before.left() - px(18.)).abs() < px(1.5),
+                "{scale}: {before:?} -> {after:?}"
+            );
+            window.scroll("code-graph-canvas", ScrollDelta::Lines(point(0., 1.)), cx);
+            window.render_frame(cx);
+            assert!(window.find(node.clone()).bounds().size.width > after.size.width);
+            window.click(node, cx);
+        });
+        panel.read_with(vcx, |panel, _| {
+            assert_eq!(panel.frame.selected, Some(display_id))
+        });
+        click(vcx, "code-graph-fit");
+    }
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        let button = window.find("code-graph-root").bounds();
+        let modal = window.find("code-graph-modal").bounds();
+        assert!(modal.contains(&button.center()), "{modal:?} / {button:?}");
+    });
+    click(vcx, "code-graph-root");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        assert_eq!(p.frame.view.root, Some(0));
+        assert_eq!(p.frame.graph.nodes()[1].item.name, "DisplayTask");
+        assert_eq!(p.frame.graph.sites((1, 0)).len(), 2);
+    });
+    VisualTestContext::update(vcx, |window, cx| {
+        let caller = window.find("code-graph-node-1").bounds();
+        let canvas = window.find("code-graph-canvas").bounds();
+        let wire = point(caller.right() + px(16.), caller.center().y);
+        let delta = point(px(20.), px(-18.));
+        window.drag(wire, wire + delta, cx);
+        assert!(
+            panel.read(cx).frame.edge.is_none(),
+            "dragging a wire must not pick it"
+        );
+        window.click_at("code-graph-canvas", wire + delta - canvas.origin, cx);
+        assert_eq!(panel.read(cx).frame.edge, Some((1, 0)));
+        window.press("escape", cx);
+        assert!(panel.read(cx).frame.edge.is_none());
+    });
+    click(vcx, "code-graph-node-1");
+    click(vcx, "code-graph-outgoing");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        assert!(
+            p.frame
+                .layout
+                .nodes
+                .iter()
+                .any(|n| p.frame.graph.nodes()[n.id].item.name == "ReadInput")
+        )
+    });
+    click(vcx, "code-graph-edge-1-0");
+    pump_until(vcx, 400, |cx| {
+        panel.read_with(cx, |p, _| p.snippets.len() == 2)
+    });
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        let list = window.find("code-graph-sites").bounds();
+        let target = window.find("code-graph-node-0").bounds();
+        assert!(!list.contains(&target.center()));
+        assert!(list.contains(&window.find("code-graph-site-1").bounds().center()));
+    });
+    click(vcx, "code-graph-site-1");
+    pump_until(vcx, 600, |cx| {
+        wb.read_with(cx, |wb, _| {
+            wb.active_tab_path() == Some(&caller) && !wb.has_pending_diagnostic_navigation()
+        })
+    });
+    wb.read_with(vcx, |wb, cx| {
+        let pos = wb
+            .editor_adapter()
+            .cursor_lsp_position(LspPositionEncoding::Utf16, cx);
+        assert_eq!(pos, LspPosition::new(2, 56));
+        assert!(wb.has_suspended_graph());
+        assert!(wb.graph_navigation_is_current(panel.entity_id()));
+    });
+    click(vcx, "btn-return-code-graph");
+    wb.read_with(vcx, |wb, _| {
+        assert!(!wb.graph_navigation_is_current(panel.entity_id()))
+    });
+    click(vcx, "code-graph-sites-close");
+    click(vcx, "code-graph-back");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        assert!(p.is_project_view());
+        assert_eq!(p.frame.selected, Some(display_id));
+    });
+    vcx.simulate_keystrokes("enter");
+    pump_until(vcx, 600, |cx| {
+        wb.read_with(cx, |wb, _| {
+            wb.active_tab_path() == Some(&display) && !wb.has_pending_diagnostic_navigation()
+        })
+    });
+    VisualTestContext::update(vcx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            assert_eq!(
+                wb.editor_adapter()
+                    .cursor_lsp_position(LspPositionEncoding::Utf16, cx),
+                LspPosition::new(0, 5)
+            );
+            wb.on_show_call_hierarchy(&ShowCallHierarchy, window, cx);
+        });
+    });
+    let local = graph(&wb, vcx);
+    ready(&local, vcx);
+    local.read_with(vcx, |p, _| assert_eq!(p.frame.layout.edges.len(), 1));
+    VisualTestContext::update(vcx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.editor_adapter().apply_formatted_text(
+                "void Display_Update(void) { Display_Update(); }\n".into(),
+                window,
+                cx,
+            )
+        });
+    });
+    pump_until(vcx, 400, |cx| local.read_with(cx, |p, _| p.stale));
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("code-graph-canvas").is_none());
+        local.update(cx, |p, cx| p.jump(0, window, cx));
+        assert!(wb.read(cx).is_code_graph_open());
+        window.click("code-graph-refresh", cx);
+    });
+    let refreshed = graph(&wb, vcx);
+    ready(&refreshed, vcx);
+    refreshed.read_with(vcx, |p, _| assert_eq!(p.frame.graph.sites((0, 0)).len(), 1));
+    assert_eq!(
+        std::fs::read_to_string(&display).unwrap(),
+        "void Display_Update(void) {}"
+    );
+    VisualTestContext::update(vcx, |window, cx| {
+        wb.update(cx, |wb, cx| wb.restart_lsp_server(cx));
+        window.render_frame(cx);
+    });
+    wb.read_with(vcx, |wb, _| assert!(wb.code_graph.is_none()));
+    wb.update(vcx, |wb, cx| wb.stop_lsp_server(cx));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
+#[ignore = "requires PINARA_CLANGD with outgoingCalls support"]
+fn code_graph_queued_siblings_paging_refresh_and_cancellation(cx: &mut TestAppContext) {
+    use CallDirection::Outgoing;
+    let root = unique_test_dir("graph-many");
+    let file = root.join("main.c");
+    let mut text = String::from("void from_a(void) {}\nvoid A(void) { from_a(); }\n");
+    for i in 0..15 {
+        text.push_str(&format!("void leaf{i}(void) {{}}\n"));
+    }
+    text.push_str("void B(void) {");
+    for i in 0..15 {
+        text.push_str(&format!(" leaf{i}();"));
+    }
+    text.push_str(" }\nvoid root_task(void) { A(); B(); }\n");
+    std::fs::write(&file, &text).unwrap();
+    let entries =
+        [serde_json::json!({"directory":root,"file":file,"arguments":["clang","-c",file]})];
+    std::fs::write(
+        root.join("compile_commands.json"),
+        serde_json::to_string(&entries).unwrap(),
+    )
+    .unwrap();
+    let (wb, vcx) = setup(cx, &root);
+    VisualTestContext::update(vcx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.settings_ui.config.lsp_auto_start = false;
+            wb.apply_workspace_trust_choice(WorkspaceTrustState::Trusted, false, window, cx);
+            wb.set_test_lsp_process_override(Some(real_config(&root)));
+        });
+    });
+    click(vcx, "btn-sidebar-code-graph");
+    graph(&wb, vcx).read_with(vcx, |panel, _| {
+        assert!(matches!(panel.blocked, Some((_, Recovery::Start))))
+    });
+    click(vcx, "code-graph-recover");
+    pump_until(vcx, 1200, |vcx| {
+        wb.read_with(vcx, |wb, _| {
+            wb.code_graph.as_ref().is_some_and(|g| !g.waiting)
+        })
+    });
+    let panel = graph(&wb, vcx);
+    ready(&panel, vcx);
+    VisualTestContext::update(vcx, |window, cx| {
+        window.press("ctrl-f", cx);
+        window.input("root_task", cx);
+    });
+    vcx.run_until_parked();
+    panel.read_with(vcx, |p, _| {
+        assert_eq!(p.search_matches.len(), 1);
+        assert_eq!(p.frame.selected, p.search_matches.first().copied());
+    });
+    click(vcx, "code-graph-root");
+    ready(&panel, vcx);
+    let (a, b) = panel.update(vcx, |p, cx| {
+        let get = |name: &str| {
+            p.frame
+                .graph
+                .nodes()
+                .iter()
+                .position(|n| n.item.name == name)
+                .unwrap()
+        };
+        let (a, b) = (get("A"), get("B"));
+        // All three actions happen before the event loop can deliver the first reply.
+        p.toggle((a, Outgoing), cx);
+        p.toggle((b, Outgoing), cx);
+        assert!(p.busy((a, Outgoing)) && p.busy((b, Outgoing)));
+        p.toggle((a, Outgoing), cx);
+        assert!(!p.busy((a, Outgoing)) && p.busy((b, Outgoing)));
+        p.select(Some(b), cx);
+        (a, b)
+    });
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        assert!(!p.frame.view.expanded.contains_key(&(a, Outgoing)));
+        assert!(!p.frame.loaded.contains(&(a, Outgoing)));
+        assert!(p.frame.loaded.contains(&(b, Outgoing)));
+        assert_eq!(p.frame.layout.hidden[&(b, Outgoing)], 3);
+        assert_eq!(p.frame.layout.nodes.len(), 3 + BRANCH_PAGE);
+        assert!(
+            !p.frame
+                .layout
+                .nodes
+                .iter()
+                .any(|n| p.frame.graph.nodes()[n.id].item.name == "from_a")
+        );
+    });
+    VisualTestContext::update(vcx, |window, cx| {
+        let id = SharedString::from(format!("code-graph-node-{b}"));
+        let bounds = window.find(id).bounds();
+        assert!(
+            window
+                .find("code-graph-canvas")
+                .bounds()
+                .contains(&bounds.center())
+        );
+        window.click(("code-graph-more", Outgoing as usize), cx);
+    });
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        assert_eq!(p.frame.layout.nodes.len(), 18);
+        assert!(p.frame.layout.hidden.is_empty());
+    });
+    click(vcx, "code-graph-outgoing");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| assert_eq!(p.frame.layout.nodes.len(), 3));
+    click(vcx, "code-graph-project");
+    let scanning = graph(&wb, vcx);
+    click(vcx, "code-graph-close");
+    scanning.read_with(vcx, |p, _| assert!(p.context.cancel.is_cancelled()));
+    pump_until(vcx, 600, |vcx| {
+        wb.read_with(vcx, |wb, _| wb.code_graph.is_none())
+    });
+    wb.update(vcx, |wb, cx| wb.stop_lsp_server(cx));
+    let _ = std::fs::remove_dir_all(root);
+}

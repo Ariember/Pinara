@@ -22,7 +22,9 @@ use crate::lsp::client::{LspClient, LspServerEvent, wait_for_cancel};
 use crate::lsp::sync::{LspDocumentSynchronizer, LspInFlightDocumentRequest, LspValidatedResponse};
 use crate::process::CancelToken;
 
+mod code_graph;
 mod command_queue;
+pub use code_graph::{CodeGraphQuery, GraphAnchor, GraphProgress, ProjectGraph};
 
 use command_queue::{LspCommandReceiver, LspCommandSender, command_channel};
 
@@ -220,8 +222,19 @@ enum LspActorCommand {
         latest_committed_text: String,
         language_id_override: Option<String>,
     },
+    AcquireGraphDocument {
+        session_id: LspSessionId,
+        path: PathBuf,
+        text: Option<String>,
+        reply: oneshot::Sender<Result<Option<code_graph::GraphDocument>, LspError>>,
+    },
+    ReleaseGraphDocument {
+        session_id: LspSessionId,
+        doc_id: DocumentId,
+    },
     DispatchFeature {
         doc_id: DocumentId,
+        expected_session: Option<LspSessionId>,
         kind: LspRequestKind,
         method: &'static str,
         params_builder: Box<dyn FnOnce(&str) -> Value + Send>,
@@ -239,7 +252,9 @@ enum LspActorCommand {
 }
 
 struct ActiveSession {
+    workspace_root: PathBuf,
     synchronizer: LspDocumentSynchronizer,
+    graph_documents: HashMap<DocumentId, usize>,
     summary: LspInitializeSummary,
     target_key: Option<String>,
     event_rx: mpsc::Receiver<LspServerEvent>,
@@ -494,6 +509,7 @@ impl LspServiceHandle {
         let raw = self
             .execute_feature_request(
                 doc_id,
+                None,
                 LspRequestKind::Completion,
                 "textDocument/completion",
                 Box::new(move |uri| {
@@ -534,6 +550,7 @@ impl LspServiceHandle {
         let raw = self
             .execute_feature_request(
                 doc_id,
+                None,
                 LspRequestKind::Hover,
                 "textDocument/hover",
                 Box::new(move |uri| build_hover_params(uri, position)),
@@ -567,6 +584,7 @@ impl LspServiceHandle {
         let raw = self
             .execute_feature_request(
                 doc_id,
+                None,
                 LspRequestKind::Definition,
                 "textDocument/definition",
                 Box::new(move |uri| build_definition_params(uri, position)),
@@ -601,6 +619,7 @@ impl LspServiceHandle {
         let raw = self
             .execute_feature_request(
                 doc_id,
+                None,
                 LspRequestKind::References,
                 "textDocument/references",
                 Box::new(move |uri| build_references_params(uri, position, include_declaration)),
@@ -624,9 +643,11 @@ impl LspServiceHandle {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn execute_feature_request(
         &self,
         doc_id: DocumentId,
+        expected_session: Option<LspSessionId>,
         kind: LspRequestKind,
         method: &'static str,
         params_builder: Box<dyn FnOnce(&str) -> Value + Send>,
@@ -642,6 +663,7 @@ impl LspServiceHandle {
                 .cmd_tx
                 .send(LspActorCommand::DispatchFeature {
                     doc_id,
+                    expected_session,
                     kind,
                     method,
                     params_builder,
@@ -842,6 +864,8 @@ async fn handle_actor_command(
         | LspActorCommand::SaveDocument { .. }
         | LspActorCommand::CloseDocument { .. }
         | LspActorCommand::UpdateDocumentIdentity { .. }
+        | LspActorCommand::AcquireGraphDocument { .. }
+        | LspActorCommand::ReleaseGraphDocument { .. }
         | LspActorCommand::DispatchFeature { .. } => active.as_ref().map(|s| s.cancel.clone()),
         LspActorCommand::StartupCompleted { .. } => {
             in_flight_startup.as_ref().map(|s| s.cancel.clone())
@@ -1029,7 +1053,9 @@ async fn handle_actor_command_inner(
                     });
 
                     *active = Some(ActiveSession {
+                        workspace_root: req.workspace_root,
                         synchronizer,
+                        graph_documents: HashMap::new(),
                         summary,
                         target_key: req.target_key,
                         event_rx,
@@ -1106,6 +1132,7 @@ async fn handle_actor_command_inner(
         LspActorCommand::OpenDocument { doc } => {
             tracked_open_docs.insert(doc.document_id.0, doc.clone());
             if let Some(session) = active.as_mut() {
+                session.release_graph_path(&doc.path).await;
                 let _ = session.synchronizer.open_document(doc).await;
             }
         }
@@ -1196,6 +1223,7 @@ async fn handle_actor_command_inner(
                 },
             );
             if let Some(session) = active.as_mut() {
+                session.release_graph_path(&new_path).await;
                 let _ = session
                     .synchronizer
                     .update_document_identity(
@@ -1210,8 +1238,38 @@ async fn handle_actor_command_inner(
             }
         }
 
+        LspActorCommand::AcquireGraphDocument {
+            session_id,
+            path,
+            text,
+            reply,
+        } => {
+            if !reply.is_closed()
+                && let Some(session) = active
+                    .as_mut()
+                    .filter(|s| s.synchronizer.client().session_id() == session_id)
+            {
+                let result = session
+                    .acquire_graph_document(path, text, self_cmd_tx)
+                    .await;
+                let _ = reply.send(result);
+            }
+        }
+        LspActorCommand::ReleaseGraphDocument { session_id, doc_id } => {
+            if let Some(session) = active
+                .as_mut()
+                .filter(|s| s.synchronizer.client().session_id() == session_id)
+                && let Some(users) = session.graph_documents.get_mut(&doc_id)
+            {
+                *users -= 1;
+                if *users == 0 {
+                    session.close_graph_document(doc_id).await;
+                }
+            }
+        }
         LspActorCommand::DispatchFeature {
             doc_id,
+            expected_session,
             kind,
             method,
             params_builder,
@@ -1226,11 +1284,24 @@ async fn handle_actor_command_inner(
                 let _ = reply.send(Ok(None));
                 return false;
             };
+            let session_id = session.synchronizer.client().session_id();
+            if expected_session.is_some_and(|expected| expected != session_id) {
+                let _ = reply.send(Ok(None));
+                return false;
+            }
             let capability_ok = match kind {
                 LspRequestKind::Completion => session.summary.features.completion_supported,
                 LspRequestKind::Hover => session.summary.features.hover_supported,
                 LspRequestKind::Definition => session.summary.features.definition_supported,
                 LspRequestKind::References => session.summary.features.references_supported,
+                LspRequestKind::DocumentSymbols => {
+                    session.summary.features.document_symbols_supported
+                }
+                LspRequestKind::PrepareCallHierarchy => {
+                    session.summary.features.call_hierarchy_supported
+                }
+                LspRequestKind::IncomingCalls => session.summary.features.incoming_calls_supported,
+                LspRequestKind::OutgoingCalls => session.summary.features.outgoing_calls_supported,
                 LspRequestKind::Custom(_) => true,
             };
             if !capability_ok {
@@ -1245,7 +1316,6 @@ async fn handle_actor_command_inner(
             };
 
             let params = params_builder(&uri);
-            let session_id = session.synchronizer.client().session_id();
             let encoding = session.synchronizer.position_encoding();
             let dispatch = session.synchronizer.dispatch_document_request(
                 doc_id,
@@ -1278,9 +1348,35 @@ async fn handle_actor_command_inner(
             result,
             reply,
         } => {
-            let validated = match active.as_ref() {
+            let validated = match active.as_mut() {
                 Some(session) if session.synchronizer.client().session_id() == session_id => {
-                    session.synchronizer.validate_response(&stamp, result)
+                    let response = session.synchronizer.validate_response(&stamp, result);
+                    if matches!(
+                        &response,
+                        LspValidatedResponse::Error(LspError::RpcError {
+                            code: JsonRpcError::METHOD_NOT_FOUND,
+                            ..
+                        })
+                    ) {
+                        let features = &mut session.summary.features;
+                        match stamp.request_kind {
+                            LspRequestKind::IncomingCalls => {
+                                features.incoming_calls_supported = false
+                            }
+                            LspRequestKind::OutgoingCalls => {
+                                features.outgoing_calls_supported = false
+                            }
+                            LspRequestKind::PrepareCallHierarchy => {
+                                features.call_hierarchy_supported = false
+                            }
+                            LspRequestKind::DocumentSymbols => {
+                                features.document_symbols_supported = false
+                            }
+                            _ => {}
+                        }
+                        snapshot.write().expect("lsp snapshot rwlock").features = features.clone();
+                    }
+                    response
                 }
                 _ => LspValidatedResponse::Stale(LspFreshnessVerdict::StaleSession),
             };
@@ -1470,7 +1566,12 @@ async fn handle_server_event(
                                         &parsed.uri,
                                         parsed.version,
                                     );
-                                if verdict.is_fresh() {
+                                let graph_only = session
+                                    .synchronizer
+                                    .tracker()
+                                    .document_id_for_uri(&parsed.uri)
+                                    .is_some_and(|id| session.graph_documents.contains_key(&id));
+                                if verdict.is_fresh() && !graph_only {
                                     let _ =
                                         event_tx.try_send(LspServiceEvent::DiagnosticsPublished {
                                             session_id,

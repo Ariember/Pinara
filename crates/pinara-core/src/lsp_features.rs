@@ -25,9 +25,18 @@ pub struct LspServerFeatureCapabilities {
     pub hover_supported: bool,
     pub definition_supported: bool,
     pub references_supported: bool,
+    #[serde(default)]
+    pub document_symbols_supported: bool,
+    #[serde(default)]
+    pub call_hierarchy_supported: bool,
+    /// A server may advertise call hierarchy but reject one direction with MethodNotFound.
+    #[serde(default)]
+    pub incoming_calls_supported: bool,
+    #[serde(default)]
+    pub outgoing_calls_supported: bool,
 }
 
-/// Extracts completion, hover, and definition capabilities from `initialize.capabilities`.
+/// Extracts the language features used by the workbench from `initialize.capabilities`.
 pub fn parse_server_feature_capabilities(capabilities: &Value) -> LspServerFeatureCapabilities {
     let mut out = LspServerFeatureCapabilities::default();
 
@@ -46,17 +55,18 @@ pub fn parse_server_feature_capabilities(capabilities: &Value) -> LspServerFeatu
         }
     }
 
-    if let Some(hover) = capabilities.get("hoverProvider") {
-        out.hover_supported = hover.is_object() || hover.as_bool() == Some(true);
-    }
-
-    if let Some(def) = capabilities.get("definitionProvider") {
-        out.definition_supported = def.is_object() || def.as_bool() == Some(true);
-    }
-
-    if let Some(refs) = capabilities.get("referencesProvider") {
-        out.references_supported = refs.is_object() || refs.as_bool() == Some(true);
-    }
+    let supported = |key: &str| {
+        capabilities
+            .get(key)
+            .is_some_and(|v| v.is_object() || v.as_bool() == Some(true))
+    };
+    out.hover_supported = supported("hoverProvider");
+    out.definition_supported = supported("definitionProvider");
+    out.references_supported = supported("referencesProvider");
+    out.document_symbols_supported = supported("documentSymbolProvider");
+    out.call_hierarchy_supported = supported("callHierarchyProvider");
+    out.incoming_calls_supported = out.call_hierarchy_supported;
+    out.outgoing_calls_supported = out.call_hierarchy_supported;
 
     out
 }
@@ -914,7 +924,7 @@ fn parse_lsp_position(value: &Value) -> Option<LspPosition> {
     Some(LspPosition::new(line, character))
 }
 
-fn parse_lsp_range(value: &Value) -> Option<LspRange> {
+pub(crate) fn parse_lsp_range(value: &Value) -> Option<LspRange> {
     let obj = value.as_object()?;
     let start = parse_lsp_position(obj.get("start")?)?;
     let end = parse_lsp_position(obj.get("end")?)?;

@@ -103,6 +103,7 @@ pub enum JumpTarget {
     Location(u32, Option<u32>, ColumnUnit),
     Bookmark(u32),
     Definition(LspPosition, LspPositionEncoding),
+    GraphSource(LspPosition, LspPositionEncoding, gpui_kit::EntityId),
 }
 
 /// State owned by `BuildPanelState` for B-04 build diagnostics and L-03 clangd live diagnostics,

@@ -1,5 +1,6 @@
 pub mod artifact;
 pub mod build;
+pub mod code_graph;
 pub mod cubemx;
 pub mod diagnostics;
 pub mod document;

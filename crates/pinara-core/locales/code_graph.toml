@@ -1,0 +1,259 @@
+[stale]
+zh = "源码或语言服务已变化，请刷新图谱"
+en = "The source or language server changed. Refresh the graph."
+
+[unsupported]
+zh = "当前语言服务不支持调用层级，可使用「查找引用」"
+en = "The language server does not support call hierarchy. Try Find References."
+
+[symbols_unsupported]
+zh = "当前语言服务不支持文档符号，请从编辑器查看调用链"
+en = "The server does not support document symbols. Use Show Call Hierarchy in the editor."
+
+[no_source]
+zh = "当前范围未找到可分析的 C/C++ 源文件"
+en = "No C/C++ source files found in this scope."
+
+[too_large]
+zh = "文件超过图谱分析大小限制"
+en = "File exceeds the graph analysis size limit."
+
+[outside]
+zh = "图谱只扫描工程内的本地源码"
+en = "The graph scans only local sources inside the project."
+
+[title]
+zh = "代码图谱"
+en = "Code graph"
+
+[open_project]
+zh = "查看工程全局图谱"
+en = "Show project graph"
+
+[show_calls]
+zh = "查看调用链"
+en = "Show call hierarchy"
+
+[return]
+zh = "返回代码图谱"
+en = "Return to code graph"
+
+[need_project]
+zh = "请打开本地 C/C++ 工程后查看图谱"
+en = "Open a local C/C++ project to explore its graph"
+
+[need_trust]
+zh = "此工程尚未受信任，无法使用 clangd 分析源码"
+en = "Trust this project to analyze its sources with clangd"
+
+[disabled]
+zh = "语言服务已停用"
+en = "Language services are disabled"
+
+[need_server]
+zh = "clangd 尚未启动，请检查语言服务配置"
+en = "clangd is not running. Check the language server settings."
+
+[open_folder]
+zh = "打开文件夹"
+en = "Open folder"
+
+[trust]
+zh = "管理工程信任"
+en = "Manage project trust"
+
+[settings]
+zh = "语言服务设置"
+en = "Language server settings"
+
+[start]
+zh = "启动 clangd"
+en = "Start clangd"
+
+[refresh]
+zh = "刷新图谱"
+en = "Refresh graph"
+
+[close]
+zh = "关闭图谱"
+en = "Close graph"
+
+[global]
+zh = "全局"
+en = "Project"
+
+[back]
+zh = "返回上一个视图"
+en = "Back to previous view"
+
+[skipped]
+zh = "有 {count} 项未能分析，详情见输出日志"
+en = "Could not analyze {count} items. See the output log for details."
+
+[select_function]
+zh = "请将光标放在函数名上，再查看调用链"
+en = "Place the cursor on a function name to show its call hierarchy"
+
+[layout_timeout]
+zh = "图谱布局超时，请刷新或从单个函数查看调用链"
+en = "Graph layout timed out. Refresh or start with a single function."
+
+[try_again]
+zh = "检查语言服务状态后可重新查询"
+en = "Check the language server and try again"
+
+[query_failed]
+zh = "图谱查询失败 · {reason}"
+en = "Graph query failed · {reason}"
+
+[index_lag]
+zh = "正在刷新图谱，跨文件索引可能稍后才更新"
+en = "Refreshing graph. Cross-file indexing may still be in progress."
+
+[search]
+zh = "查找函数或文件"
+en = "Find function or file"
+
+[search_next]
+zh = "查找下一项 (Enter)"
+en = "Find next (Enter)"
+
+[choose]
+zh = "选择函数"
+en = "Choose a function"
+
+[loading]
+zh = "正在查询 clangd…"
+en = "Querying clangd…"
+
+[sources]
+zh = "正在分析源码 · {done}/{total}"
+en = "Analyzing sources · {done}/{total}"
+
+[relations]
+zh = "正在查询静态关系 · {done}/{total}"
+en = "Querying static relations · {done}/{total}"
+
+[empty]
+zh = "当前索引未找到关系"
+en = "No relations found in the current index"
+
+[indexing]
+zh = "clangd 正在建立索引，完成后可刷新"
+en = "clangd is indexing. Refresh when it finishes."
+
+[summary]
+zh = "静态关系 · {nodes} 个函数 · {edges} 条连线"
+en = "Static relations · {nodes} functions · {edges} edges"
+
+[summary_hint]
+zh = "箭头从调用方指向目标。数字表示不同的源码位置，可能包含函数取地址。"
+en = "Arrows point from caller to target. Counts show distinct source locations, including possible address references."
+
+[folder_scope]
+zh = "按工程目录扫描"
+en = "Folder scan"
+
+[conflicts]
+zh = "{count} 个文件有多条编译命令，采用 clangd 所选参数"
+en = "{count} files have multiple compile commands. Using clangd's selection."
+
+[limited]
+zh = "已达到扫描上限"
+en = "Scan limit reached"
+
+[partial]
+zh = "{count} 项未分析"
+en = "{count} skipped"
+
+[more]
+zh = "还有 {count} 项"
+en = "{count} more"
+
+[zoom_in]
+zh = "放大 (+)"
+en = "Zoom in (+)"
+
+[zoom_out]
+zh = "缩小 (−)"
+en = "Zoom out (−)"
+
+[fit]
+zh = "适应画布"
+en = "Fit graph"
+
+[center]
+zh = "居中选中函数"
+en = "Center selected function"
+
+[no_selection]
+zh = "请先选择一个函数"
+en = "Select a function first"
+
+[root]
+zh = "以此为根"
+en = "Set as root"
+
+[located]
+zh = "已定位到源码 · {path}（第 {line} 行，第 {col} 列）"
+en = "Opened source · {path} (line {line}, column {col})"
+
+[open_source]
+zh = "打开源码"
+en = "Open source"
+
+[incoming]
+zh = "上游"
+en = "Incoming"
+
+[outgoing]
+zh = "下游"
+en = "Outgoing"
+
+[expand]
+zh = "展开{side}"
+en = "Expand {side}"
+
+[collapse]
+zh = "收起{side}"
+en = "Collapse {side}"
+
+[cancel]
+zh = "取消查询"
+en = "Cancel query"
+
+[retry]
+zh = "重试{side}"
+en = "Retry {side}"
+
+[unsupported_direction]
+zh = "此 clangd 会话不支持该方向"
+en = "This clangd session does not support this direction"
+
+[empty_side]
+zh = "当前索引未找到{side}关系"
+en = "No {side} relations in the current index"
+
+[sites]
+zh = "共 {count} 处"
+en = "{count} locations"
+
+[no_sites]
+zh = "语言服务未返回源码位置"
+en = "The server returned no source locations"
+
+[dismiss_sites]
+zh = "收起位置列表"
+en = "Close location list"
+
+[hint]
+zh = "单击选择 · 双击打开源码 · 拖动画布 · 滚轮缩放"
+en = "Click to select · Double-click to open · Drag to pan · Scroll to zoom"
+
+[keyboard]
+zh = "方向键选择 · Enter 打开 · 空格居中 · Esc 关闭"
+en = "Arrows to select · Enter to open · Space to center · Esc to close"
+
+[stale_short]
+zh = "待刷新"
+en = "Out of date"

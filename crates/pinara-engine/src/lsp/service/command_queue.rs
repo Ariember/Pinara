@@ -358,6 +358,7 @@ mod tests {
             },
             LspActorCommand::DispatchFeature {
                 doc_id: DocumentId(1),
+                expected_session: None,
                 kind: LspRequestKind::Hover,
                 method: "textDocument/hover",
                 params_builder: Box::new(|_| serde_json::Value::Null),

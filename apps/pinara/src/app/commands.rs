@@ -187,6 +187,8 @@ catalog! {
     TriggerLspHover, "settings.shortcuts.show_hover_docs", Some("ctrl-shift-h"), Lsp;
     TriggerLspDefinition, "settings.shortcuts.go_to_definition", Some("f12"), Lsp;
     FindReferences, "workbench.commands.references", Some("shift-f12"), Lsp;
+    OpenCodeGraph, "code_graph.open_project", None, Lsp;
+    ShowCallHierarchy, "code_graph.show_calls", None, Lsp;
     OpenLspPanel, "settings.shortcuts.open_lsp_status", Some("ctrl-shift-y"), Lsp;
     RestartLsp, "workbench.commands.restart_lsp", None, Lsp;
     StopLsp, "workbench.commands.stop_lsp", None, Lsp;
@@ -232,6 +234,8 @@ impl Command {
             Self::TriggerLspHover => Box::new(TriggerLspHover),
             Self::TriggerLspDefinition => Box::new(TriggerLspDefinition),
             Self::FindReferences => Box::new(FindReferences),
+            Self::OpenCodeGraph => Box::new(OpenCodeGraph),
+            Self::ShowCallHierarchy => Box::new(ShowCallHierarchy),
             Self::OpenLspPanel => Box::new(OpenLspPanel),
             Self::RestartLsp => Box::new(RestartLspServer),
             Self::OpenToolSettings => Box::new(OpenToolSettings),

@@ -84,6 +84,7 @@ define_pinara_icons! {
     EyeOff => "eye-off.svg",
     CollapseAll => "collapse-all.svg",
     GitBranch => "git-branch.svg",
+    CodeGraph => "code-graph.svg",
     GitCommit => "git-commit.svg",
     GitSync => "git-sync.svg",
     Tag => "tag.svg",

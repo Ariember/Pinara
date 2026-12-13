@@ -29,8 +29,8 @@ use pinara_core::{
 use pinara_engine::process::CancelToken;
 
 use crate::app::{
-    FindReferences, FormatDocument, PasteAsPlainText, PinaraWorkbench, ToggleBreakpoint,
-    TriggerLspDefinition,
+    FindReferences, FormatDocument, PasteAsPlainText, PinaraWorkbench, ShowCallHierarchy,
+    ToggleBreakpoint, TriggerLspDefinition,
 };
 use crate::editor::lsp_bridge::LspDefinitionNavTarget;
 use crate::icons::PinaraIcon;
@@ -300,6 +300,7 @@ pub fn build_editor_context_menu(
             tr!("panels.editor_context.menu_find_references"),
             Box::new(FindReferences),
         )
+        .menu(tr!("code_graph.show_calls"), Box::new(ShowCallHierarchy))
         .separator()
         .menu(
             tr!("panels.editor_context.menu_toggle_breakpoint"),

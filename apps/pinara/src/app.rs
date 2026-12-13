@@ -1,4 +1,5 @@
 mod background;
+mod code_graph;
 pub(crate) mod commands;
 pub(crate) mod comparison;
 pub mod cubemx;
@@ -192,6 +193,8 @@ actions!(
         TriggerLspHover,
         TriggerLspDefinition,
         FindReferences,
+        ShowCallHierarchy,
+        OpenCodeGraph,
         OpenLspPanel,
         RestartLspServer,
         RunToolchainProbe,
@@ -428,6 +431,7 @@ pub struct PinaraWorkbench {
 
     // clangd Language Service Lifecycle, Diagnostics & Semantic Features (M2 / L-03)
     pub(crate) lsp_state: LspWorkbenchState,
+    code_graph: Option<code_graph::GraphOverlay>,
 
     // STM32CubeMX `.ioc` Integration & Top-Bar Workflow Pipeline (B2-05 / W2-01)
     pub(crate) cubemx_state: cubemx::CubeMxWorkbenchState,
@@ -752,6 +756,7 @@ impl PinaraWorkbench {
             terminal_panel: TerminalPanelState::new(),
             ssh: ssh::SshPanel::new(window, cx),
             lsp_state,
+            code_graph: None,
             cubemx_state,
             workflow_state: workflow::WorkflowPipelineState::new(),
             next_io_task_id: 1,
@@ -906,6 +911,7 @@ impl PinaraWorkbench {
         self.serial_view.reset_for_workspace(window, cx);
         self.refresh_debug_rows(cx);
         self.lsp_state.reset_for_workspace();
+        self.code_graph = None;
         self.cubemx_state.reset_for_workspace();
         self.workflow_state.reset_for_workspace();
         self.clear_all_editor_diagnostics(cx);
@@ -1504,6 +1510,8 @@ impl PinaraWorkbench {
             })
             .collect();
         for (doc_id, previous_path, path) in renamed {
+            self.invalidate_code_graph(&previous_path, cx);
+            self.invalidate_code_graph(&path, cx);
             let tab = self.tabs.get_mut(&doc_id).expect("open renamed tab");
             tab.meta.path = path.clone();
             tab.meta.path_key = FilePathKey::from_path(&path);
@@ -1889,6 +1897,7 @@ impl PinaraWorkbench {
             self.tab_strip.set_dirty(doc_id, dirty);
             self.document_banner = None;
             if !is_untitled {
+                self.invalidate_code_graph(&doc_path, cx);
                 self.lsp_state.service.update_document_identity(
                     doc_id,
                     doc_path,
@@ -2121,6 +2130,7 @@ impl PinaraWorkbench {
                             existing.set_comparison(None);
                             existing.is_saving = false;
                             this.tab_strip.set_dirty(target_id, false);
+                            this.invalidate_code_graph(&path_ref, cx);
                             this.lsp_state.service.update_document_identity(
                                 target_id,
                                 path_ref.clone(),
@@ -2387,6 +2397,7 @@ impl PinaraWorkbench {
                         this.tab_strip.set_dirty(assigned_id, tab.meta.is_dirty());
                         if !tab.meta.is_untitled {
                             let edited_path = tab.meta.path.clone();
+                            this.invalidate_code_graph(&edited_path, cx);
                             this.mark_document_changed(&edited_path);
                             this.schedule_delayed_save(assigned_id, window, cx);
                         }
@@ -3252,6 +3263,10 @@ impl PinaraWorkbench {
 
                             let byte_len = tab.meta.disk_fingerprint.byte_len;
                             let cur_ver = tab.meta.version;
+                            if let Some(previous) = &old_path_to_cleanup {
+                                this.invalidate_code_graph(previous, cx);
+                            }
+                            this.invalidate_code_graph(&new_path, cx);
                             let lsp_note = enc
                                 .lsp_compatibility_note()
                                 .map(|n| format!(" | {n}"))
@@ -3659,6 +3674,7 @@ impl PinaraWorkbench {
             let format = self.format_tasks.remove(&doc_id);
             self.pending_save_as_queue
                 .retain(|(queued_id, _, _)| *queued_id != doc_id);
+            self.close_graph_document(doc_id, cx);
             self.tabs.remove(&doc_id);
             self.ssh.files.remove(&doc_id);
             if let Some(format) = format {
@@ -3929,6 +3945,11 @@ impl PinaraWorkbench {
         {
             return;
         }
+        if let WatchEvent::DocumentExternallyModified { path, .. }
+        | WatchEvent::DocumentExternallyRemoved { path, .. } = &event
+        {
+            self.invalidate_code_graph(path, cx);
+        }
         match event {
             WatchEvent::DocumentExternallyModified {
                 path,
@@ -4094,6 +4115,7 @@ impl PinaraWorkbench {
                 }
                 self.breadcrumb_picker.invalidate_cache();
                 for (path, observed_at) in source_changes {
+                    self.invalidate_code_graph(&path, cx);
                     if !self.is_path_in_active_build_dir(&path) {
                         // A debounced edit from a previous build can arrive during the next one.
                         if self.build_panel.running && observed_at >= self.build_panel.started_at_ms
@@ -8228,7 +8250,11 @@ impl PinaraWorkbench {
             return false;
         };
         let landed = match nav.target {
-            JumpTarget::Definition(pos, enc) => {
+            JumpTarget::GraphSource(_, _, panel) if !self.graph_navigation_is_current(panel) => {
+                self.finish_navigation(false, cx);
+                return false;
+            }
+            JumpTarget::Definition(pos, enc) | JumpTarget::GraphSource(pos, enc, _) => {
                 tab.editor.jump_to_lsp_position(pos, enc, window, cx)
             }
             JumpTarget::Bookmark(line) => {
@@ -8249,6 +8275,12 @@ impl PinaraWorkbench {
             }
             JumpTarget::Definition(..) => pinara_core::tr!(
                 "workbench.build.nav_jumped_to_definition",
+                path = tab.meta.path.display(),
+                line = landed.line + 1,
+                col = landed.character + 1
+            ),
+            JumpTarget::GraphSource(..) => pinara_core::tr!(
+                "code_graph.located",
                 path = tab.meta.path.display(),
                 line = landed.line + 1,
                 col = landed.character + 1
@@ -9631,10 +9663,25 @@ impl PinaraWorkbench {
             cx.notify();
             return;
         };
+        self.navigate_to_lsp_location(
+            path,
+            JumpTarget::Definition(target.lsp_position, target.encoding),
+            window,
+            cx,
+        );
+    }
+
+    fn navigate_to_lsp_location(
+        &mut self,
+        path: PathBuf,
+        target: JumpTarget,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.tools_settings.open = false;
         self.build_panel.diagnostics.pending_navigation = Some(PendingDiagnosticNavigation {
             target_key: FilePathKey::from_path(&path),
-            target: JumpTarget::Definition(target.lsp_position, target.encoding),
+            target,
             workspace_epoch: self.workspace_epoch,
         });
         self.open_path(path, window, cx);
@@ -9646,6 +9693,7 @@ impl PinaraWorkbench {
     }
 
     pub fn stop_lsp_server(&mut self, cx: &mut Context<Self>) {
+        self.code_graph = None;
         self.lsp_state.service.stop_session_nowait();
         self.lsp_state.clear_binding();
         self.lsp_state.unavailable_reason =
@@ -9960,7 +10008,7 @@ impl PinaraWorkbench {
     fn handle_lsp_service_event(
         &mut self,
         event: LspServiceEvent,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let current_epoch = self.workspace_epoch;
@@ -9993,6 +10041,9 @@ impl PinaraWorkbench {
                     self.lsp_state.indexing_message = Some(msg);
                 }
                 self.lsp_state.status = status;
+                if self.lsp_state.status != LspLifecycleStatus::Starting {
+                    self.resume_waiting_graph(window, cx);
+                }
                 cx.notify();
             }
 
@@ -11399,6 +11450,28 @@ impl PinaraWorkbench {
                         commands::Command::SearchFiles.run(this, window, cx);
                     })),
             )
+            .child(
+                Button::new("btn-sidebar-code-graph")
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_HEADER))
+                    .icon(PinaraIcon::CodeGraph)
+                    .tooltip(pinara_core::tr!("code_graph.open_project"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.on_open_code_graph(&OpenCodeGraph, window, cx);
+                    })),
+            )
+            .when(self.has_suspended_graph(), |bar| {
+                bar.child(
+                    Button::new("btn-return-code-graph")
+                        .ghost()
+                        .with_size(px(ui::ICON_BTN_HEADER))
+                        .icon(PinaraIcon::Undo)
+                        .tooltip(pinara_core::tr!("code_graph.return"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.return_to_code_graph(window, cx);
+                        })),
+                )
+            })
             .child(
                 Button::new("btn-sidebar-ssh")
                     .ghost()
@@ -14716,6 +14789,7 @@ impl PinaraWorkbench {
 
 impl Render for PinaraWorkbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.check_code_graph_session();
         self.sync_modal_editor_focus(window, cx);
         self.sync_active_outline(cx);
         self.sync_serial_view();
@@ -14869,6 +14943,8 @@ impl Render for PinaraWorkbench {
             .on_action(cx.listener(Self::on_trigger_lsp_hover))
             .on_action(cx.listener(Self::on_trigger_lsp_definition))
             .on_action(cx.listener(Self::on_find_references))
+            .on_action(cx.listener(Self::on_show_call_hierarchy))
+            .on_action(cx.listener(Self::on_open_code_graph))
             .on_action(cx.listener(Self::on_open_lsp_panel))
             .on_action(cx.listener(Self::on_restart_lsp_server))
             .on_action(cx.listener(Self::on_run_toolchain_probe))
@@ -15027,18 +15103,20 @@ impl Render for PinaraWorkbench {
             .children(stlink_maint_modal)
             .children(probe_picker_modal)
             .children(self.render_ssh_dialog(cx))
+            .children(self.render_code_graph())
             .children(workspace_trust_modal)
             .children(self.render_quick_open(cx))
             .children(self.render_recent(cx))
             .when(has_notices, |root| {
+                let bottom = px(if self.is_code_graph_open() { 104. } else { 40. });
                 root.child(
                     v_flex()
                         .id("workbench-notices")
-                        .max_h((window.viewport_size().height - px(64.)).max(px(100.)))
+                        .max_h((window.viewport_size().height - bottom - px(24.)).max(px(100.)))
                         .overflow_y_scroll()
                         .absolute()
                         .right(px(16.))
-                        .bottom(px(40.))
+                        .bottom(bottom)
                         .gap_2()
                         .items_end()
                         .children(notices)

@@ -461,12 +461,7 @@ pub(crate) fn inspect_editor_database(
 
     let mut commands_by_file: HashMap<FilePathKey, (String, HashSet<String>)> = HashMap::new();
     for entry in &entries {
-        let file_path = PathBuf::from(&entry.file);
-        let full = if file_path.is_absolute() {
-            file_path
-        } else {
-            PathBuf::from(&entry.directory).join(file_path)
-        };
+        let full = entry.source();
         let key = FilePathKey::from_path(&full);
         let normalized_cmd = entry
             .command
@@ -799,7 +794,7 @@ struct RawCmakeFileInput {
 }
 
 #[derive(Debug, Deserialize)]
-struct RawCompileCommandEntry {
+pub(crate) struct RawCompileCommandEntry {
     directory: String,
     file: String,
     command: Option<String>,
@@ -807,6 +802,10 @@ struct RawCompileCommandEntry {
 }
 
 impl RawCompileCommandEntry {
+    pub(crate) fn source(&self) -> PathBuf {
+        Path::new(&self.directory).join(&self.file)
+    }
+
     fn compiler(&self) -> Option<&Path> {
         if let Some(args) = &self.arguments {
             return args.first().map(Path::new);
