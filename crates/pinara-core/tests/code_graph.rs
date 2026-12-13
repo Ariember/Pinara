@@ -4,8 +4,8 @@ use std::sync::Arc;
 use pinara_core::code_graph::{
     BRANCH_PAGE,
     CallDirection::{Incoming, Outgoing},
-    CallItem, CallNeighbor, CodeGraph, GraphView, parse_call_items, parse_call_neighbors,
-    parse_function_positions,
+    CallItem, CallNeighbor, CodeGraph, GraphView, MAX_PATH_HOPS, MAX_PATHS, PathLimit,
+    parse_call_items, parse_call_neighbors, parse_function_positions,
 };
 use pinara_core::{LspPosition, LspRange, parse_server_feature_capabilities, path_to_file_uri};
 use serde_json::{Value, json};
@@ -107,6 +107,94 @@ fn code_graph_merges_sites_in_the_caller_file_from_both_directions() {
     assert_eq!(graph.nodes()[0].neighbors(Outgoing), &[1]);
     assert_eq!(graph.nodes()[0].item.path.file_name().unwrap(), "graph.c");
     assert_eq!(graph.nodes()[1].item.path.file_name().unwrap(), "report.c");
+    assert_eq!(graph.edge_count(), 1);
+    assert_eq!(graph.find_paths(0, 1, || false).paths, [vec![0, 1]]);
+    assert!(graph.find_paths(1, 0, || false).paths.is_empty());
+}
+
+fn graph_with_nodes(count: usize) -> CodeGraph {
+    let mut graph = CodeGraph::default();
+    for id in 0..count {
+        graph.insert(item(id as u32), None);
+    }
+    graph
+}
+
+#[test]
+fn code_graph_paths_keep_shared_suffixes_and_skip_cycles_in_length_order() {
+    // All symbols have the same name at different source positions.
+    let mut graph = graph_with_nodes(7);
+    graph.connect((0, Outgoing), [call(0), call(2), call(1), call(4)]);
+    graph.connect((3, Incoming), [call(1), call(2)]);
+    graph.connect((2, Outgoing), [call(1), call(6)]);
+    graph.connect((3, Outgoing), [call(0), call(2), call(3), call(4)]);
+    graph.connect((4, Outgoing), [call(5)]);
+    let result = graph.find_paths(0, 4, || false);
+    assert_eq!(result.truncated, None);
+    assert_eq!(
+        result.paths,
+        [
+            vec![0, 4],
+            vec![0, 2, 3, 4],
+            vec![0, 1, 3, 4],
+            vec![0, 2, 1, 3, 4],
+        ]
+    );
+    assert!(graph.find_paths(0, 0, || false).paths.is_empty());
+    let missing = graph.find_paths(6, 5, || false);
+    assert!(missing.paths.is_empty());
+    assert_eq!(missing.truncated, None);
+}
+
+#[test]
+fn code_graph_paths_use_all_loaded_edges_and_report_only_omitted_results() {
+    let mut graph = graph_with_nodes(MAX_PATHS + 3);
+    for id in 2..MAX_PATHS + 2 {
+        graph.connect((0, Outgoing), [call(id as u32)]);
+        graph.connect((id, Outgoing), [call(1)]);
+    }
+    let page = graph.layout(&GraphView::focused(0), || false).unwrap();
+    assert!(page.position(MAX_PATHS + 1).is_none());
+    let full = graph.find_paths(0, 1, || false);
+    assert_eq!(full.paths.len(), MAX_PATHS);
+    assert_eq!(full.truncated, None);
+    graph.connect((0, Outgoing), [call(MAX_PATHS as u32 + 2)]);
+    graph.connect((MAX_PATHS + 2, Outgoing), [call(1)]);
+    let capped = graph.find_paths(0, 1, || false);
+    assert_eq!(capped.paths, full.paths);
+    assert_eq!(capped.truncated, Some(PathLimit::Results));
+}
+
+#[test]
+fn code_graph_paths_distinguish_depth_work_and_interruption_from_no_path() {
+    let mut graph = graph_with_nodes(MAX_PATH_HOPS + 2);
+    for id in 0..=MAX_PATH_HOPS {
+        graph.connect((id, Outgoing), [call(id as u32 + 1)]);
+    }
+    let exact = graph.find_paths(0, MAX_PATH_HOPS, || false);
+    assert_eq!(exact.paths[0].len(), MAX_PATH_HOPS + 1);
+    assert_eq!(exact.truncated, None);
+    let deeper = graph.find_paths(0, MAX_PATH_HOPS + 1, || false);
+    assert!(deeper.paths.is_empty());
+    assert_eq!(deeper.truncated, Some(PathLimit::Hops));
+
+    // Every detour would have to revisit 1. Bound the work even with few results.
+    let mut dense = graph_with_nodes(12);
+    dense.connect((0, Outgoing), [call(1)]);
+    dense.connect((1, Outgoing), [call(11)]);
+    for id in 1..=10 {
+        dense.connect((id, Outgoing), (1..=10).map(call));
+    }
+    let capped = dense.find_paths(0, 11, || false);
+    assert_eq!(capped.paths, [vec![0, 1, 11]]);
+    assert_eq!(capped.truncated, Some(PathLimit::EdgeChecks));
+    let mut checks = 0;
+    let interrupted = dense.find_paths(0, 11, || {
+        checks += 1;
+        checks > 200
+    });
+    assert_eq!(interrupted.paths, capped.paths);
+    assert_eq!(interrupted.truncated, Some(PathLimit::Interrupted));
 }
 
 #[test]

@@ -18,9 +18,22 @@
 | 方向键、Tab、Shift+Tab | 逐项选择，适用于画布、候选函数和位置列表 |
 | 空格、底部定位按钮 | 居中选中函数 |
 | `Ctrl+F` | 按函数名或文件名定位当前图中的节点 |
-| Esc | 先收起位置列表，再关闭图谱并取消查询 |
+| Esc | 依次收起位置列表、退出路径搜索、关闭图谱 |
 
 **如何读箭头**　箭头由调用方指向目标，数字表示去重后的源码位置数。clangd 可能把函数取地址也列入调用层级。图上没有执行次数、时序或运行时路径信息。函数指针、虚调用、弱符号、HAL 回调和跨任务队列可能缺少关系。可在源码中用 Shift+F12 查找注册处或队列变量的引用。
+
+## 两点路径搜索（CG-04）
+
+1. 在全局图或调用链中选中一个函数，例如 `Reset_Handler`，点击 **查找路径**。选中的函数会成为起点。也可以先进入搜索，再选中函数点 **设为起点**。
+2. 单击另一个函数，或用 `Ctrl+F` 定位，例如 `delay_200ms`。点 **设为终点** 后立即沿箭头搜索。用 **⇄** 交换起终点。重名函数可悬停核对签名、文件和行列。
+3. 候选按步数从少到多排列。画布按顺序标出函数，路径栏右侧的上下箭头切换候选。底部点函数名居中，点相邻函数间的数字检查调用方源码。返回图谱时保留当前候选。
+4. **退出路径搜索** 会恢复进入前的选择、缩放和展开状态。要补查未加载的关系，请退出搜索后展开相应分支，或打开全局图。
+
+画布获得焦点时，`P` 进入或退出搜索，`S` 和 `T` 设置起点和终点，`PageUp` 和 `PageDown` 切换候选，左右键沿当前路径移动。输入框内可按 Tab 返回画布。
+
+**搜索范围**　顶部显示当前图已加载的函数和连线总数。全局图使用本次扫描取得的关系。调用链使用当前根节点下已经查过的分支，临时显示已收起及分页隐藏的关系。搜索不会追加 clangd 请求，也不会合并历史视图。每条候选最多经过同一函数一次，同一连线的多个源码位置合并为一步。未找到路径时，仍可能存在未被索引的调用。
+
+**搜索上限**　每次最多显示 20 条候选，每条最多 16 步。检查连线最多 200,000 次，超时为 2 秒。触及限制而停止时，路径栏显示具体原因并保留已经找到的候选。全局扫描的上限和跳过项另见顶部摘要。
 
 ## 查询范围与刷新
 
@@ -35,6 +48,8 @@
 [工作台](../apps/pinara/src/app/code_graph.rs)负责弹窗、视图历史和源码导航。[语言服务](../crates/pinara-engine/src/lsp/service/code_graph.rs)将全局查询分为收集函数与查询关系两步。通过 [documentSymbol](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/language/documentSymbol.md) 取得候选位置，识别 [clangd 的声明和定义标签](https://github.com/llvm/llvm-project/blob/release/23.x/clang-tools-extra/clangd/Protocol.h#L1031-L1052)。关系使用 [LSP 3.17 Call Hierarchy](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/language/callHierarchy.md) 返回的条目和位置。
 
 全局图优先查下游。若服务器返回方法不存在，在本次会话停用该方向，改查上游。函数视图两个方向独立查询，同向分支排队，收起时取消对应请求。[图模型与布局](../crates/pinara-core/src/code_graph.rs)按规范化路径、选区、符号种类、名称及可用的条目详情区分符号，保留服务器原始 `data`。两种方向的 `fromRanges` 都按调用方文件解释。普通引用搜索不会生成图谱连线。
+
+[路径搜索](../crates/pinara-core/src/code_graph/paths.rs)从终点反向 BFS 计算剩余步数下界，再按长度逐层枚举不重复节点的路径。枚举时只保留当前分支和已找到的候选。[工作台](../apps/pinara/src/app/code_graph/paths.rs)在后台搜索固定图快照，端点变化、退出或源码失效时取消旧任务。
 
 ## Windows 验证
 
@@ -116,4 +131,23 @@ git diff --check
 cargo build --locked --release -p pinara
 ```
 
-图谱验证无需连接开发板，硬件链路未验证。下一步为 CG-04，在已加载的图中按起点和终点查找路径，明确标出覆盖范围。函数内部控制流、跨任务时序和调试现场联动分别留在 CG-05 至 CG-07。
+### CG-04 定向验证
+
+2026-12-13，Windows x64，clangd 23.1.7。Debug 下 7 项图谱核心测试、1 项语言切换测试、4 项工作台测试和 3 组原生窗口场景均通过。格式检查、工作区 Clippy 和 Release 构建通过。
+
+核心测试覆盖方向、同名函数、环、共用后缀、重复位置、刚好 20 条与超出上限、步数上限、检查次数上限和中断。工作台测试覆盖两条候选切换、反向搜索、改选端点、从第二处引用返回、收起分支和源码变更。原生窗口分别核对 F103 LED 的 `Reset_Handler → main → delay_200ms`、显示示例的 3 步路径和 100 个函数中的 9 步路径。
+
+```powershell
+$env:PINARA_CLANGD = 'C:\Program Files\LLVM\bin\clangd.exe'
+cargo test --locked -p pinara-core --test code_graph --test display_language
+cargo test --locked -p pinara code_graph -- --include-ignored --test-threads=1 --nocapture --skip code_graph_native
+$env:PINARA_ARM_GCC = (Get-Command arm-none-eabi-gcc.exe).Source
+$env:RUST_MIN_STACK = '16777216'
+$env:PINARA_GRAPH_CAPTURE_DIR = "$PWD\target\graph-check-cg04"
+foreach ($sample in 'display', '100', 'led') {
+    $env:PINARA_GRAPH_SAMPLE = $sample
+    cargo test --locked -p pinara code_graph_native_release -- --ignored --test-threads=1 --nocapture
+}
+```
+
+图谱验证无需连接开发板，硬件链路未验证。下一步为 CG-05 函数内部控制流。跨任务时序和调试现场联动分别留在 CG-06、CG-07。

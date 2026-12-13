@@ -367,6 +367,61 @@ fn code_graph_native_release() {
                     captured.borrow_mut().push((suffix, image));
                 }
                 eprintln!("120 drag frames P95 {:?}", drag_frames(handle, cx));
+                let (start, end, steps) = match expected {
+                    4 => ("Reset_Handler", "delay_200ms", 2),
+                    100 => ("task_0_9", "output_0", 9),
+                    _ => ("main", "DrawText", 3),
+                };
+                handle
+                    .update(cx, |_, window, cx| {
+                        let panel = wb.read(cx).code_graph.as_ref().unwrap().panel.read(cx);
+                        let [from, to] = [start, end].map(|name| {
+                            let id = panel
+                                .frame
+                                .graph
+                                .nodes()
+                                .iter()
+                                .position(|n| n.item.name == name)
+                                .unwrap();
+                            SharedString::from(format!("code-graph-node-{id}"))
+                        });
+                        window.click(from, cx);
+                        window.click("code-graph-paths", cx);
+                        window.click("code-graph-fit", cx);
+                        window.click(to, cx);
+                        window.click("code-graph-path-end", cx);
+                    })
+                    .unwrap();
+                until(cx, |cx| {
+                    let panel = wb.read(cx).code_graph.as_ref().unwrap().panel.read(cx);
+                    !panel.any_busy()
+                })
+                .await;
+                let image = handle
+                    .update(cx, |_, window, cx| {
+                        window.render_frame(cx);
+                        window.render_frame(cx);
+                        let panel = wb.read(cx).code_graph.as_ref().unwrap().panel.read(cx);
+                        assert_eq!(panel.current_path().len(), steps + 1);
+                        let bounds = window.find("code-graph-canvas").bounds();
+                        for id in panel.current_path() {
+                            let node =
+                                window.find(SharedString::from(format!("code-graph-node-{id}")));
+                            assert!(bounds.contains(&node.bounds().center()));
+                        }
+                        let strip = window.find("code-graph-path-steps").bounds();
+                        let last = window.find(("code-graph-path-node", steps)).bounds();
+                        assert!(strip.contains(&last.center()), "{strip:?} / {last:?}");
+                        let image = window.render_to_image().unwrap();
+                        window.press("right", cx);
+                        window.render_frame(cx);
+                        let first = window.find(("code-graph-path-node", 0usize)).bounds();
+                        assert!(strip.contains(&first.center()), "{strip:?} / {first:?}");
+                        window.click("code-graph-paths", cx);
+                        image
+                    })
+                    .unwrap();
+                captured.borrow_mut().push(("paths", image));
                 if expected == 4 {
                     measure_focus(handle, &wb, cx).await;
                     let image = handle
@@ -387,7 +442,7 @@ fn code_graph_native_release() {
             })
             .detach();
         });
-    assert_eq!(frames.borrow().len(), if expected == 4 { 3 } else { 2 });
+    assert_eq!(frames.borrow().len(), if expected == 4 { 4 } else { 3 });
     if let Some(out) = std::env::var_os("PINARA_GRAPH_CAPTURE_DIR") {
         std::fs::create_dir_all(&out).unwrap();
         for (suffix, image) in frames.borrow().iter() {

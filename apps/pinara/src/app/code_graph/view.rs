@@ -1,3 +1,5 @@
+mod path_bar;
+
 use super::*;
 use crate::icons::PinaraIcon;
 use crate::ui;
@@ -135,6 +137,9 @@ impl GraphPanel {
                 self.clear_edge();
                 self.focus.focus(window, cx);
                 cx.notify();
+            } else if self.paths.is_some() && !self.stale {
+                self.toggle_paths(cx);
+                self.focus.focus(window, cx);
             } else {
                 self.dismiss(window, cx);
             }
@@ -148,6 +153,15 @@ impl GraphPanel {
                 cx.stop_propagation();
             }
             return;
+        } else if key == "p" && !modifiers.modified() {
+            self.toggle_paths(cx);
+        } else if self.paths.is_some() && !modifiers.modified() && matches!(key, "s" | "t") {
+            self.set_endpoint(key == "s", cx);
+        } else if self.paths.is_some()
+            && !modifiers.modified()
+            && matches!(key, "pageup" | "pagedown")
+        {
+            self.change_path(key == "pageup", cx);
         } else if key == "enter" {
             if !self.choices.is_empty() {
                 self.choose(self.choice, cx);
@@ -176,6 +190,10 @@ impl GraphPanel {
                     self.list_scroll
                         .scroll_to_item(self.site_index, gpui_kit::ScrollStrategy::Center);
                 }
+            } else if matches!(key, "left" | "right") && !self.current_path().is_empty() {
+                let path = self.current_path();
+                let current = path.iter().position(|&id| Some(id) == self.frame.selected);
+                self.center_on(path[step(current, path.len())], cx);
             } else if !self.frame.layout.nodes.is_empty() {
                 let nodes = &self.frame.layout.nodes;
                 let current = nodes
@@ -242,29 +260,48 @@ impl GraphPanel {
                 }
             });
         } else if self.blocked.is_none() && self.choices.is_empty() {
-            parts.push(tr!(
-                "code_graph.summary",
-                nodes = layout.nodes.len(),
-                edges = layout.edges.len()
-            ));
-            let hidden = layout.hidden.values().sum::<usize>();
-            if hidden > 0 {
-                parts.push(tr!("code_graph.more", count = hidden));
+            if self.paths.is_some() {
+                parts.push(tr!(
+                    "code_graph.path_scope",
+                    nodes = self.frame.graph.nodes().len(),
+                    edges = self.frame.graph.edge_count()
+                ));
+            } else {
+                parts.push(tr!(
+                    "code_graph.summary",
+                    nodes = layout.nodes.len(),
+                    edges = layout.edges.len()
+                ));
+                let hidden = layout.hidden.values().sum::<usize>();
+                if hidden > 0 {
+                    parts.push(tr!("code_graph.more", count = hidden));
+                }
             }
-            if self.limited {
+            if self.is_project_view() && self.limited {
                 parts.push(tr!("code_graph.limited").into());
             }
-            if self.skipped > 0 {
-                parts.push(tr!("code_graph.partial", count = self.skipped));
+            let skipped = if self.is_project_view() {
+                self.skipped
+            } else {
+                self.paths
+                    .as_ref()
+                    .map_or(&self.frame, |p| &p.original)
+                    .errors
+                    .len()
+            };
+            if skipped > 0 {
+                parts.push(tr!("code_graph.partial", count = skipped));
             }
             if self.stale {
                 parts.push(tr!("code_graph.stale_short").into());
             } else if self.context.service.snapshot().active_indexing_tokens > 0 {
                 parts.push(tr!("code_graph.indexing").into());
-            } else if self.any_busy() {
-                parts.push(tr!("code_graph.loading").into());
-            } else if layout.edges.is_empty() {
-                parts.push(tr!("code_graph.empty").into());
+            } else if self.paths.is_none() {
+                if self.any_busy() {
+                    parts.push(tr!("code_graph.loading").into());
+                } else if layout.edges.is_empty() {
+                    parts.push(tr!("code_graph.empty").into());
+                }
             }
         }
         parts.join(" · ")
@@ -272,7 +309,11 @@ impl GraphPanel {
 
     fn header(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let summary = self.summary();
-        let info = format!("{summary}\n{}", tr!("code_graph.summary_hint"));
+        let mut info = format!("{summary}\n{}", tr!("code_graph.summary_hint"));
+        if self.paths.is_some() {
+            info.push('\n');
+            info.push_str(tr!("code_graph.path_scope_hint"));
+        }
         let visible = !self.frame.layout.nodes.is_empty() && !self.stale && self.blocked.is_none();
         let compact = window.viewport_size().width < px(760.);
         let has_search = visible && !self.search.read(cx).value().trim().is_empty();
@@ -299,16 +340,19 @@ impl GraphPanel {
                         .child(tr!("code_graph.title")),
                 )
             })
-            .when(visible && !self.history.is_empty(), |h| {
-                h.child(
-                    Button::new("code-graph-back")
-                        .ghost()
-                        .small()
-                        .icon(PinaraIcon::Undo)
-                        .tooltip(tr!("code_graph.back"))
-                        .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
-                )
-            })
+            .when(
+                visible && self.paths.is_none() && !self.history.is_empty(),
+                |h| {
+                    h.child(
+                        Button::new("code-graph-back")
+                            .ghost()
+                            .small()
+                            .icon(PinaraIcon::Undo)
+                            .tooltip(tr!("code_graph.back"))
+                            .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
+                    )
+                },
+            )
             .when(!self.is_project_view(), |h| {
                 h.child(
                     Button::new("code-graph-project")
@@ -331,7 +375,7 @@ impl GraphPanel {
                     .child(summary),
             )
             .when(visible, |h| {
-                h.child(
+                h.child(self.path_toggle(cx)).child(
                     div().w(px(if compact { 132. } else { 208. })).child(
                         Input::new(&self.search)
                             .id("code-graph-search")
@@ -608,27 +652,35 @@ impl GraphPanel {
                         }
                     })),
             );
+        let has_path = !self.current_path().is_empty();
+        if let Some(paths) = &self.paths
+            && has_path
+        {
+            bar = bar.child(self.path_steps(paths, cx));
+        }
         if let Some(id) = selected {
-            let node = &self.frame.graph.nodes()[id];
-            let detail = self.label_for(&node.item, node.signature.as_deref());
-            bar = bar.child(
-                div()
-                    .id("code-graph-selection")
-                    .flex_1()
-                    .min_w_0()
-                    .mx_2()
-                    .truncate()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .tooltip(move |w, cx| Tooltip::new(detail.clone()).build(w, cx))
-                    .child(node.item.name.clone()),
-            );
-            if !self.is_project_view() {
+            if !has_path {
+                let node = &self.frame.graph.nodes()[id];
+                let detail = self.label_for(&node.item, node.signature.as_deref());
+                bar = bar.child(
+                    div()
+                        .id("code-graph-selection")
+                        .flex_1()
+                        .min_w_0()
+                        .mx_2()
+                        .truncate()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .tooltip(move |w, cx| Tooltip::new(detail.clone()).build(w, cx))
+                        .child(node.item.name.clone()),
+                );
+            }
+            if self.paths.is_none() && !self.is_project_view() {
                 for direction in CallDirection::BOTH {
                     bar = bar.child(self.branch_control((id, direction), cx));
                 }
             }
-            if self.frame.view.root != Some(id) {
+            if self.paths.is_none() && self.frame.view.root != Some(id) {
                 bar = bar.child(
                     Button::new("code-graph-root")
                         .small()
@@ -645,7 +697,7 @@ impl GraphPanel {
                     .tooltip(tr!("code_graph.open_source"))
                     .on_click(cx.listener(move |this, _, window, cx| this.jump(id, window, cx))),
             );
-        } else {
+        } else if !has_path {
             bar = bar
                 .child(
                     div()
@@ -798,11 +850,17 @@ impl GraphPanel {
         let item = &node.item;
         let selected = self.frame.selected == Some(id);
         let root = self.frame.view.root == Some(id);
-        let linked = self.frame.selected.is_some_and(|other| {
-            CallDirection::BOTH
-                .iter()
-                .any(|&d| node.neighbors(d).contains(&other))
-        });
+        let path = self.current_path();
+        let step = path.iter().position(|&node| node == id);
+        let linked = if let Some(paths) = &self.paths {
+            step.is_some() || paths.start == Some(id) || paths.end == Some(id)
+        } else {
+            self.frame.selected.is_some_and(|other| {
+                CallDirection::BOTH
+                    .iter()
+                    .any(|&d| node.neighbors(d).contains(&other))
+            })
+        };
         let primary = cx.theme().primary;
         let weak = cx.theme().muted_foreground;
         let border = if selected || root || linked {
@@ -863,7 +921,12 @@ impl GraphPanel {
             file_name(&item.path),
             item.selection.start.line + 1
         );
-        let faded = self.frame.selected.is_some() && !linked && !selected && !root;
+        let faded =
+            (self.frame.selected.is_some() || !path.is_empty()) && !linked && !selected && !root;
+        let title = step.map_or_else(
+            || item.name.clone(),
+            |i| format!("{} · {}", i + 1, item.name),
+        );
         card = card
             .px(px(12. * zoom))
             .gap(px(3. * zoom))
@@ -874,7 +937,7 @@ impl GraphPanel {
                     .font_weight(FontWeight::SEMIBOLD)
                     .truncate()
                     .text_color(if faded { weak } else { cx.theme().foreground })
-                    .child(item.name.clone()),
+                    .child(title),
             )
             .when(!compact, |card| {
                 card.child(
@@ -886,7 +949,7 @@ impl GraphPanel {
                         .child(subtitle),
                 )
             })
-            .when(selected || root, |card| {
+            .when(selected || root || step.is_some(), |card| {
                 card.child(
                     div()
                         .absolute()
@@ -906,10 +969,7 @@ impl GraphPanel {
         let from = &self.frame.graph.nodes()[edge.0].item.name;
         let to = &self.frame.graph.nodes()[edge.1].item.name;
         let hint = format!("{from} → {to} · {}", tr!("code_graph.sites", count = count));
-        let emphasized = self
-            .frame
-            .selected
-            .is_some_and(|n| edge.0 == n || edge.1 == n);
+        let emphasized = highlighted(self.current_path(), self.neighbor_focus(), edge);
         let primary = cx.theme().primary;
         let width = if count > 99 { 40. } else { 26. };
         div()
@@ -953,11 +1013,16 @@ impl GraphPanel {
             .into_any_element()
     }
 
+    fn neighbor_focus(&self) -> Option<NodeId> {
+        self.frame.selected.filter(|_| self.paths.is_none())
+    }
+
     fn graph_surface(&self, cx: &mut Context<Self>) -> AnyElement {
         let camera = self.camera();
         let viewport = self.canvas_bounds.get();
         let layout = self.frame.layout.clone();
-        let current = self.frame.selected;
+        let current = self.neighbor_focus();
+        let path = self.current_path().to_vec();
         let rect = self.canvas_bounds.clone();
         let active = cx.theme().primary;
         let line = cx.theme().muted_foreground;
@@ -987,21 +1052,20 @@ impl GraphPanel {
                     y += step;
                 }
                 for highlight in [false, true] {
-                    if highlight && current.is_none() {
+                    if highlight && current.is_none() && path.is_empty() {
                         continue;
                     }
                     let mut lines = PathBuilder::stroke(px(if highlight { 2.2 } else { 1.35 }));
                     let color = if highlight {
                         active
-                    } else if current.is_some() {
+                    } else if current.is_some() || !path.is_empty() {
                         line.opacity(0.29)
                     } else {
                         line.opacity(0.78)
                     };
                     let arrow = px((7. * camera.zoom).clamp(3., 10.));
                     for edge in &layout.edges {
-                        if current.is_some_and(|id| id == edge.id.0 || id == edge.id.1) != highlight
-                        {
+                        if highlighted(&path, current, edge.id) != highlight {
                             continue;
                         }
                         if !edge_visible(edge, camera, bounds) {
@@ -1151,6 +1215,14 @@ impl GraphPanel {
     }
 }
 
+fn highlighted(path: &[NodeId], selected: Option<NodeId>, edge: EdgeId) -> bool {
+    if path.is_empty() {
+        selected.is_some_and(|id| id == edge.0 || id == edge.1)
+    } else {
+        path.windows(2).any(|pair| pair == [edge.0, edge.1])
+    }
+}
+
 fn file_name(path: &Path) -> String {
     path.file_name()
         .unwrap_or_default()
@@ -1219,6 +1291,9 @@ impl Render for GraphPanel {
                 .flex_1()
                 .min_h_0()
                 .w_full()
+                .when_some(self.paths.as_ref(), |body, paths| {
+                    body.child(self.path_bar(paths, cx))
+                })
                 .child(
                     div()
                         .relative()

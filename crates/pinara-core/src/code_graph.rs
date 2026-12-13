@@ -6,9 +6,11 @@ use std::sync::Arc;
 use crate::{FilePathKey, LspRange};
 
 mod layout;
+mod paths;
 mod protocol;
 
 pub use layout::{GraphLayout, GraphPoint, NODE_HEIGHT, NODE_WIDTH, PlacedEdge, PlacedNode};
+pub use paths::{MAX_PATH_CHECKS, MAX_PATH_HOPS, MAX_PATHS, PathLimit, PathSearch};
 pub use protocol::{
     CallItem, CallNeighbor, FunctionPosition, parse_call_items, parse_call_neighbors,
     parse_function_positions,
@@ -100,6 +102,10 @@ impl CodeGraph {
 
     pub fn sites(&self, edge: EdgeId) -> &[LspRange] {
         self.sites.get(&edge).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn edge_count(&self) -> usize {
+        self.sites.len()
     }
 
     pub fn insert(&mut self, item: Arc<CallItem>, signature: Option<String>) -> NodeId {

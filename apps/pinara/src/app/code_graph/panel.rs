@@ -1,3 +1,4 @@
+use super::paths::PathMode;
 use super::view::Camera;
 use super::*;
 use gpui_kit::Window;
@@ -59,6 +60,7 @@ pub(in crate::app) struct GraphPanel {
     pub(super) search: Entity<InputState>,
     _subscription: Subscription,
     pub(super) frame: Frame,
+    pub(super) paths: Option<PathMode>,
     pub(super) history: VecDeque<Frame>,
     pub(super) anchor: Option<GraphAnchor>,
     pub(super) blocked: Option<(String, Recovery)>,
@@ -104,6 +106,7 @@ impl GraphPanel {
             search,
             _subscription: subscription,
             frame: Frame::default(),
+            paths: None,
             history: VecDeque::new(),
             anchor: None,
             blocked: None,
@@ -150,7 +153,8 @@ impl GraphPanel {
     }
 
     pub(super) fn is_project_view(&self) -> bool {
-        self.context.origin == Origin::Project && self.frame.view.root.is_none()
+        let frame = self.paths.as_ref().map_or(&self.frame, |p| &p.original);
+        self.context.origin == Origin::Project && frame.view.root.is_none()
     }
 
     fn query(&self) -> pinara_engine::lsp::CodeGraphQuery {
@@ -282,7 +286,7 @@ impl GraphPanel {
         self.error(detail, cx);
     }
 
-    fn error(&self, detail: String, cx: &mut Context<Self>) {
+    pub(super) fn error(&self, detail: String, cx: &mut Context<Self>) {
         let _ = self.context.wb.update(cx, |wb, cx| {
             wb.push_log(detail.clone());
             wb.report_error(tr!("code_graph.query_failed", reason = detail));
@@ -300,7 +304,10 @@ impl GraphPanel {
         }
     }
 
-    fn cancel_queries(&mut self) {
+    pub(super) fn cancel_queries(&mut self) {
+        if let Some(paths) = &mut self.paths {
+            paths.cancel();
+        }
         self.queues.clear();
         self.pending_calls.clear();
         if let Some(token) = self.layout_cancel.take() {
@@ -385,6 +392,7 @@ impl GraphPanel {
 
     pub(super) fn any_busy(&self) -> bool {
         self.loading
+            || self.paths.as_ref().is_some_and(PathMode::searching)
             || self.layout_cancel.is_some()
             || self.queues.values().any(|q| q.running.is_some())
     }
@@ -506,7 +514,7 @@ impl GraphPanel {
         cx.notify();
     }
 
-    fn relayout(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn relayout(&mut self, cx: &mut Context<Self>) {
         let token = CancelToken::new();
         if let Some(old) = self.layout_cancel.replace(token.clone()) {
             old.cancel();
@@ -583,6 +591,7 @@ impl GraphPanel {
             }
         }
         self.frame.layout = Arc::new(layout);
+        self.fit_path();
         for direction in CallDirection::BOTH {
             self.dispatch(direction, cx);
         }
@@ -591,6 +600,7 @@ impl GraphPanel {
 
     pub(super) fn select(&mut self, id: Option<NodeId>, cx: &mut Context<Self>) {
         self.frame.selected = id;
+        self.reveal_path_step();
         self.clear_edge();
         cx.notify();
     }

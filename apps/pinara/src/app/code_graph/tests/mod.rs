@@ -119,6 +119,17 @@ fn real_config(root: &Path) -> LspProcessConfig {
     ])
 }
 
+fn write_database(root: &Path, files: &[&Path]) {
+    let entries = files.iter().map(|file| {
+        serde_json::json!({"directory":root, "file":file, "arguments":["clang","-c",file]})
+    }).collect::<Vec<_>>();
+    std::fs::write(
+        root.join("compile_commands.json"),
+        serde_json::to_string(&entries).unwrap(),
+    )
+    .unwrap();
+}
+
 fn start_real(wb: &Entity<PinaraWorkbench>, vcx: &mut VisualTestContext, root: &Path) {
     let config = real_config(root);
     VisualTestContext::update(vcx, |window, cx| {
@@ -144,16 +155,7 @@ fn code_graph_project_to_display_task_and_caller_sites(cx: &mut TestAppContext) 
     let display = root.join("display.c");
     std::fs::write(&caller, "void Display_Update(void);\nvoid ReadInput(void) {}\nvoid DisplayTask(void) { ReadInput(); Display_Update(); Display_Update(); }\nint main(void) { DisplayTask(); return 0; }").unwrap();
     std::fs::write(&display, "void Display_Update(void) {}").unwrap();
-    let entries = [&caller, &display].map(|file| {
-        serde_json::json!({
-            "directory":root, "file":file, "arguments":["clang","-c",file]
-        })
-    });
-    std::fs::write(
-        root.join("compile_commands.json"),
-        serde_json::to_string(&entries).unwrap(),
-    )
-    .unwrap();
+    write_database(&root, &[&caller, &display]);
     let (wb, vcx) = setup(cx, &root);
     start_real(&wb, vcx, &root);
     click(vcx, "btn-sidebar-code-graph");
@@ -297,6 +299,12 @@ fn code_graph_project_to_display_task_and_caller_sites(cx: &mut TestAppContext) 
     let local = graph(&wb, vcx);
     ready(&local, vcx);
     local.read_with(vcx, |p, _| assert_eq!(p.frame.layout.edges.len(), 1));
+    click(vcx, "code-graph-paths");
+    click(vcx, "code-graph-path-swap");
+    click(vcx, "code-graph-node-1");
+    click(vcx, "code-graph-path-start");
+    ready(&local, vcx);
+    local.read_with(vcx, |p, _| assert_eq!(p.current_path(), [1, 0]));
     VisualTestContext::update(vcx, |window, cx| {
         wb.update(cx, |wb, cx| {
             wb.editor_adapter().apply_formatted_text(
@@ -310,13 +318,17 @@ fn code_graph_project_to_display_task_and_caller_sites(cx: &mut TestAppContext) 
     VisualTestContext::update(vcx, |window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("code-graph-canvas").is_none());
+        assert!(window.try_find("code-graph-path-bar").is_none());
         local.update(cx, |p, cx| p.jump(0, window, cx));
         assert!(wb.read(cx).is_code_graph_open());
         window.click("code-graph-refresh", cx);
     });
     let refreshed = graph(&wb, vcx);
     ready(&refreshed, vcx);
-    refreshed.read_with(vcx, |p, _| assert_eq!(p.frame.graph.sites((0, 0)).len(), 1));
+    refreshed.read_with(vcx, |p, _| {
+        assert_eq!(p.frame.graph.sites((0, 0)).len(), 1);
+        assert!(p.paths.is_none());
+    });
     assert_eq!(
         std::fs::read_to_string(&display).unwrap(),
         "void Display_Update(void) {}"
@@ -326,6 +338,115 @@ fn code_graph_project_to_display_task_and_caller_sites(cx: &mut TestAppContext) 
         window.render_frame(cx);
     });
     wb.read_with(vcx, |wb, _| assert!(wb.code_graph.is_none()));
+    wb.update(vcx, |wb, cx| wb.stop_lsp_server(cx));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
+#[ignore = "requires PINARA_CLANGD with outgoingCalls support"]
+fn code_graph_paths_select_candidates_and_return_from_caller(cx: &mut TestAppContext) {
+    let root = unique_test_dir("graph-paths");
+    let file = root.join("main.c");
+    let bridge = "void bridge(void) { sink(); sink(); }";
+    let source =
+        format!("void sink(void) {{}}\n{bridge}\nvoid start(void) {{ bridge(); sink(); }}");
+    std::fs::write(&file, source).unwrap();
+    write_database(&root, &[&file]);
+    let (wb, vcx) = setup(cx, &root);
+    start_real(&wb, vcx, &root);
+    click(vcx, "btn-sidebar-code-graph");
+    let panel = graph(&wb, vcx);
+    ready(&panel, vcx);
+    let [start, middle, end] = panel.read_with(vcx, |p, _| {
+        ["start", "bridge", "sink"].map(|name| {
+            p.frame
+                .graph
+                .nodes()
+                .iter()
+                .position(|n| n.item.name == name)
+                .unwrap()
+        })
+    });
+    click(vcx, &format!("code-graph-node-{start}"));
+    vcx.simulate_keystrokes("p");
+    click(vcx, "code-graph-path-end");
+    panel.read_with(vcx, |p, _| {
+        assert_eq!(
+            p.paths.as_ref().unwrap().status(),
+            tr!("code_graph.different_endpoints")
+        );
+    });
+    vcx.simulate_keystrokes("ctrl-f s i n k");
+    panel.read_with(vcx, |p, _| {
+        assert_eq!(p.frame.selected, Some(end));
+        assert_eq!(p.paths.as_ref().unwrap().start, Some(start));
+    });
+    click(vcx, "code-graph-path-end");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        assert_eq!(p.current_path(), [start, end]);
+        assert_eq!(p.paths.as_ref().unwrap().result.paths.len(), 2);
+    });
+    click(vcx, "code-graph-path-next");
+    panel.read_with(vcx, |p, _| {
+        assert_eq!(p.current_path(), [start, middle, end])
+    });
+    vcx.simulate_keystrokes("pageup");
+    panel.read_with(vcx, |p, _| assert_eq!(p.current_path(), [start, end]));
+    click(vcx, "code-graph-path-prev");
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        window.click(("code-graph-path-node", 0usize), cx);
+        window.press("right", cx);
+        assert_eq!(panel.read(cx).frame.selected, Some(middle));
+        window.click(("code-graph-path-edge", 2usize), cx);
+        assert_eq!(panel.read(cx).frame.edge, Some((middle, end)));
+        window.press("down", cx);
+        window.press("enter", cx);
+    });
+    pump_until(vcx, 600, |cx| {
+        wb.read_with(cx, |wb, _| {
+            wb.active_tab_path() == Some(&file) && !wb.has_pending_diagnostic_navigation()
+        })
+    });
+    wb.read_with(vcx, |wb, cx| {
+        assert!(wb.has_suspended_graph());
+        assert_eq!(
+            wb.editor_adapter()
+                .cursor_lsp_position(LspPositionEncoding::Utf16, cx),
+            LspPosition::new(1, bridge.rfind("sink").unwrap() as u32)
+        );
+    });
+    click(vcx, "btn-return-code-graph");
+    vcx.simulate_keystrokes("escape");
+    panel.read_with(vcx, |p, _| {
+        assert!(p.frame.edge.is_none());
+        assert_eq!(p.current_path(), [start, middle, end]);
+    });
+    click(vcx, "code-graph-path-swap");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| {
+        assert!(p.current_path().is_empty());
+        assert_eq!(
+            p.paths.as_ref().unwrap().status(),
+            tr!("code_graph.no_path")
+        );
+    });
+    panel.update(vcx, |p, cx| {
+        // Replace a pending search before GPUI can publish the first result.
+        p.swap_endpoints(cx);
+        p.select(Some(middle), cx);
+        p.set_endpoint(false, cx);
+    });
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| assert_eq!(p.current_path(), [start, middle]));
+    vcx.simulate_keystrokes("escape");
+    panel.read_with(vcx, |p, _| {
+        assert!(p.paths.is_none());
+        assert_eq!(p.frame.selected, Some(start));
+        assert!(p.frame.camera.is_none());
+    });
+    click(vcx, "code-graph-close");
     wb.update(vcx, |wb, cx| wb.stop_lsp_server(cx));
     let _ = std::fs::remove_dir_all(root);
 }
@@ -346,13 +467,7 @@ fn code_graph_queued_siblings_paging_refresh_and_cancellation(cx: &mut TestAppCo
     }
     text.push_str(" }\nvoid root_task(void) { A(); B(); }\n");
     std::fs::write(&file, &text).unwrap();
-    let entries =
-        [serde_json::json!({"directory":root,"file":file,"arguments":["clang","-c",file]})];
-    std::fs::write(
-        root.join("compile_commands.json"),
-        serde_json::to_string(&entries).unwrap(),
-    )
-    .unwrap();
+    write_database(&root, &[&file]);
     let (wb, vcx) = setup(cx, &root);
     VisualTestContext::update(vcx, |window, cx| {
         wb.update(cx, |wb, cx| {
@@ -437,6 +552,28 @@ fn code_graph_queued_siblings_paging_refresh_and_cancellation(cx: &mut TestAppCo
     click(vcx, "code-graph-outgoing");
     ready(&panel, vcx);
     panel.read_with(vcx, |p, _| assert_eq!(p.frame.layout.nodes.len(), 3));
+    click(vcx, "code-graph-paths");
+    ready(&panel, vcx);
+    let hidden = panel.read_with(vcx, |p, _| {
+        assert_eq!(p.frame.layout.nodes.len(), 18);
+        assert_eq!(p.paths.as_ref().unwrap().start, Some(b));
+        p.frame
+            .graph
+            .nodes()
+            .iter()
+            .position(|n| n.item.name == "leaf14")
+            .unwrap()
+    });
+    click(vcx, &format!("code-graph-node-{hidden}"));
+    vcx.simulate_keystrokes("t");
+    ready(&panel, vcx);
+    panel.read_with(vcx, |p, _| assert_eq!(p.current_path(), [b, hidden]));
+    click(vcx, "code-graph-paths");
+    panel.read_with(vcx, |p, _| {
+        assert_eq!(p.frame.layout.nodes.len(), 3);
+        assert_eq!(p.frame.selected, Some(b));
+        assert!(!p.frame.view.expanded.contains_key(&(b, Outgoing)));
+    });
     click(vcx, "code-graph-project");
     let scanning = graph(&wb, vcx);
     click(vcx, "code-graph-close");

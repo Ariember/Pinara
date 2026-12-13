@@ -118,6 +118,98 @@ en = "Find function or file"
 zh = "查找下一项 (Enter)"
 en = "Find next (Enter)"
 
+[find_paths]
+zh = "查找路径"
+en = "Find paths"
+
+[find_paths_hint]
+zh = "在已加载的关系中查找路径，默认以选中的函数为起点 (P)"
+en = "Find paths in loaded relations, starting at the selected function (P)"
+
+[paths_wait]
+zh = "请等待图谱查询完成"
+en = "Wait for the graph query to finish"
+
+[exit_paths]
+zh = "退出路径搜索"
+en = "Exit path search"
+
+[set_start]
+zh = "设为起点"
+en = "Set start"
+
+[set_end]
+zh = "设为终点"
+en = "Set end"
+
+[swap]
+zh = "交换起点和终点"
+en = "Swap start and end"
+
+[pick_endpoints]
+zh = "选择函数，设置起点和终点"
+en = "Select functions to set the start and end"
+
+[pick_start]
+zh = "请选择起点函数 (S)"
+en = "Choose a start function (S)"
+
+[pick_end]
+zh = "请选择终点函数 (T)"
+en = "Choose an end function (T)"
+
+[different_endpoints]
+zh = "请选择不同的起点和终点"
+en = "Choose two different functions"
+
+[paths_searching]
+zh = "正在查找候选路径…"
+en = "Finding candidate paths…"
+
+[path_scope]
+zh = "仅已加载的静态关系 · {nodes} 个函数 · {edges} 条连线"
+en = "Loaded static relations only · {nodes} functions · {edges} edges"
+
+[path_scope_hint]
+zh = "包含本图中已收起和未显示的关系，不再查询 clangd。按箭头方向从短到长列出候选路径，无法据此确认运行时调用。"
+en = "Includes collapsed and paged relations in this graph. No new clangd queries. Candidates follow the arrows, shortest first. They cannot confirm runtime calls."
+
+[path_candidate]
+zh = "候选路径 {index}/{count} · {hops} 步"
+en = "Candidate {index}/{count} · Steps {hops}"
+
+[no_path]
+zh = "已加载的关系中未找到从起点到终点的路径"
+en = "No path in this direction in the loaded relations"
+
+[path_unresolved]
+zh = "搜索停止前未找到路径"
+en = "No path found before the search stopped"
+
+[path_count_limit]
+zh = "仅显示前 {limit} 条"
+en = "Showing the first {limit} paths"
+
+[path_hop_limit]
+zh = "已达到 {limit} 步上限"
+en = "Reached the {limit}-hop limit"
+
+[path_work_limit]
+zh = "已达到 {limit} 次连线检查上限"
+en = "Reached the limit of {limit} edge checks"
+
+[path_timeout]
+zh = "路径搜索超时"
+en = "Path search timed out"
+
+[previous_path]
+zh = "上一条候选路径 (PageUp)"
+en = "Previous candidate (PageUp)"
+
+[next_path]
+zh = "下一条候选路径 (PageDown)"
+en = "Next candidate (PageDown)"
+
 [choose]
 zh = "选择函数"
 en = "Choose a function"
