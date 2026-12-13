@@ -138,7 +138,7 @@ impl Broker {
             ("SSH_ASKPASS_REQUIRE".into(), "force".into()),
             (
                 ENDPOINT.into(),
-                format!("{}:{port}:{token}", std::process::id()).into(),
+                format!("{}:{port}:{token}", std::process::id()),
             ),
         ];
         Ok((Self { listener, token }, environment))
