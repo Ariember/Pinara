@@ -59,6 +59,8 @@ pub struct LocalVariable {
 
 #[derive(Debug)]
 pub struct StopOverview {
+    /// GDB thread used for this stack, if identified by the stop record.
+    pub thread_id: Option<String>,
     pub frames: Result<Vec<StackFrame>, String>,
     pub registers: Result<Vec<(String, String)>, String>,
 }
@@ -832,7 +834,15 @@ impl Gdb {
     }
 
     pub(super) async fn stop_overview(&mut self, stop: StopId) -> Result<StopOverview, String> {
-        let stack_reply = self.request("-stack-list-frames", &["0", "63"]).await?;
+        // The CLI's selected thread can differ from the one that hit the breakpoint.
+        let thread_id = self.stopped_thread.clone();
+        let stack_reply = match thread_id.as_deref() {
+            Some(thread) => {
+                self.request("-stack-list-frames", &["--thread", thread, "0", "63"])
+                    .await?
+            }
+            None => self.request("-stack-list-frames", &["0", "63"]).await?,
+        };
         let frames = self.stack_frames(stack_reply).await;
         let registers = if self.at_stop(stop) {
             let names = core_registers(self.request("-data-list-register-names", &[]).await?);
@@ -850,7 +860,11 @@ impl Gdb {
         } else {
             Err(pinara_core::tr!("engine.debug.stop_expired").into())
         };
-        Ok(StopOverview { frames, registers })
+        Ok(StopOverview {
+            thread_id,
+            frames,
+            registers,
+        })
     }
 
     pub(super) async fn frame_locals(

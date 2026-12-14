@@ -56,6 +56,8 @@ Open your own STM32 project and build it with debug symbols. These steps assume 
 2. Press **F9** on a line inside the main loop to set a breakpoint.
 3. Start source debugging. When execution stops, add a variable in scope to Watch. Continue to the next stop to compare its value.
 
+While paused, click the graph icon beside the selected stack frame to see the thread’s call stack and breakpoints in the [code graph](docs/code-graph.md). Select a frame and choose **Frame source** to open its exact line.
+
 ### Useful shortcuts
 
 | Action | Shortcut |

@@ -15,6 +15,8 @@ pub struct CallItem {
     pub kind: u32,
     pub detail: Option<String>,
     pub path: PathBuf,
+    /// Full symbol extent when supplied. Index-only neighbors may have just the name.
+    pub range: LspRange,
     pub selection: LspRange,
     raw: Value,
 }
@@ -34,6 +36,7 @@ pub struct CallNeighbor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPosition {
     pub position: LspPosition,
+    pub range: LspRange,
     pub signature: Option<String>,
 }
 
@@ -90,6 +93,7 @@ fn parse_item(raw: &Value) -> Result<Arc<CallItem>, LspError> {
             .filter(|s| !s.is_empty())
             .map(str::to_owned),
         path: crate::normalize_lexical_path(&path),
+        range,
         selection,
         raw: raw.clone(),
     }))
@@ -141,7 +145,7 @@ pub fn parse_function_positions(
         {
             continue;
         }
-        let range = if let Some(location) = symbol.get("location") {
+        let selection = if let Some(location) = symbol.get("location") {
             let file = location["uri"]
                 .as_str()
                 .and_then(file_uri_to_path)
@@ -153,8 +157,18 @@ pub fn parse_function_positions(
         } else {
             &symbol["selectionRange"]
         };
+        let selection = checked_range(selection)?;
+        let range = symbol
+            .get("range")
+            .map(checked_range)
+            .transpose()?
+            .unwrap_or(selection);
+        if selection.start < range.start || selection.end > range.end {
+            return Err(invalid("selectionRange"));
+        }
         positions.push(FunctionPosition {
-            position: checked_range(range)?.start,
+            position: selection.start,
+            range,
             signature: symbol["detail"].as_str().map(str::to_owned),
         });
     }

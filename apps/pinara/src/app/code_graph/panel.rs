@@ -62,6 +62,7 @@ pub(in crate::app) struct GraphPanel {
     pub(super) search: Entity<InputState>,
     _subscription: Subscription,
     pub(super) frame: Frame,
+    pub(super) debug: debug::DebugOverlay,
     pub(super) paths: Option<PathMode>,
     pub(super) flow: Option<FlowMode>,
     pub(super) flow_cancel: Option<CancelToken>,
@@ -121,6 +122,7 @@ impl GraphPanel {
             search,
             _subscription: subscription,
             frame: Frame::default(),
+            debug: debug::DebugOverlay::default(),
             paths: None,
             flow: None,
             flow_cancel: None,
@@ -285,7 +287,7 @@ impl GraphPanel {
                         this.frame.graph = Arc::new(graph);
                         this.frame.layout = Arc::new(layout);
                         this.report_skipped(failures, cx);
-                        this.find_nodes(false, cx);
+                        this.layout_changed(cx);
                     }
                     Ok(Err(err)) => this.failed(err.to_string(), cx),
                     Err(err) => this.failed(err.to_string(), cx),
@@ -364,11 +366,15 @@ impl GraphPanel {
             self.loading = false;
             self.context.cancel.cancel();
             self.cancel_queries();
+            self.debug = Default::default();
             cx.notify();
         }
     }
 
     pub(super) fn cancel_queries(&mut self) {
+        if let Some(token) = self.debug.fetch.take() {
+            token.cancel();
+        }
         if let Some(token) = self.sequence_cancel.take() {
             token.cancel();
         }
@@ -418,6 +424,8 @@ impl GraphPanel {
     ) {
         self.cancel_queries();
         self.frame = Frame::focused(item, signature);
+        // Discard IDs from the old graph before D or Enter can use them.
+        self.update_debug_marks(cx);
         self.relayout(cx);
         self.query_expanded(cx);
         cx.notify();
@@ -428,6 +436,7 @@ impl GraphPanel {
             self.cancel_queries();
             self.clear_edge();
             self.frame = frame;
+            self.update_debug_marks(cx);
             self.relayout(cx);
             self.query_expanded(cx);
             cx.notify();
@@ -462,6 +471,7 @@ impl GraphPanel {
 
     pub(super) fn any_busy(&self) -> bool {
         self.loading
+            || self.debug.fetch.is_some()
             || self.loading_detail()
             || self.paths.as_ref().is_some_and(PathMode::searching)
             || self.layout_cancel.is_some()
@@ -666,6 +676,11 @@ impl GraphPanel {
         for direction in CallDirection::BOTH {
             self.dispatch(direction, cx);
         }
+        self.layout_changed(cx);
+    }
+
+    pub(super) fn layout_changed(&mut self, cx: &mut Context<Self>) {
+        self.update_debug_marks(cx);
         self.find_nodes(false, cx);
     }
 
@@ -675,6 +690,11 @@ impl GraphPanel {
             .sequence
             .as_ref()
             .is_some_and(|mode| mode.camera.is_none())
+            || (!self.showing_detail()
+                && self.frame.camera.is_none()
+                && self.frame.selected.is_some()
+                && self.frame.selected == self.debug.current_node()
+                && self.frame.selected != id)
         {
             self.set_camera(self.camera());
         }

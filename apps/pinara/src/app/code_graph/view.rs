@@ -1,3 +1,4 @@
+mod debug;
 mod flow;
 mod path_bar;
 mod sequence;
@@ -99,6 +100,12 @@ impl GraphPanel {
         }
         self.frame.camera.unwrap_or_else(|| {
             let graph = &self.frame.layout;
+            if let Some(id) = self.debug.current_node()
+                && self.frame.selected == Some(id)
+                && let Some(center) = graph.position(id)
+            {
+                return self.stack_camera(center);
+            }
             let mut camera = Camera::fit(graph, self.canvas_bounds.get());
             if let Some(root) = self.frame.view.root.and_then(|id| graph.position(id)) {
                 camera.center = root;
@@ -204,6 +211,8 @@ impl GraphPanel {
                 cx.stop_propagation();
             }
             return;
+        } else if key == "d" && !modifiers.modified() && self.debug.data.current.is_some() {
+            self.center_debug_frame(cx);
         } else if key == "q" && !modifiers.modified() {
             self.toggle_sequence(window, cx);
         } else if key == "f" && !modifiers.modified() {
@@ -983,16 +992,16 @@ impl GraphPanel {
                     .any(|&d| node.neighbors(d).contains(&other))
             })
         };
+        let line = self
+            .debug
+            .frame_line(id)
+            .unwrap_or(item.selection.start.line + 1);
         NodeCard {
             title: step.map_or_else(
                 || item.name.clone(),
                 |i| format!("{} · {}", i + 1, item.name),
             ),
-            subtitle: format!(
-                "{} · {}",
-                file_name(&item.path),
-                item.selection.start.line + 1
-            ),
+            subtitle: format!("{} · {line}", file_name(&item.path)),
             hint: self.label_for(item, node.signature.as_deref()),
             linked,
             root,
@@ -1011,7 +1020,7 @@ impl GraphPanel {
         let NodeCard {
             title,
             subtitle,
-            hint,
+            mut hint,
             linked,
             root,
             stripe,
@@ -1020,9 +1029,17 @@ impl GraphPanel {
             (_, Some(sequence)) => self.sequence_card(sequence, id, cx),
             _ => self.call_card(id, cx),
         };
+        let badges = self.debug_badges(id, zoom, &mut hint, cx);
+        let on_stack = self
+            .debug
+            .marks
+            .get(&id)
+            .is_some_and(|mark| !mark.levels.is_empty());
         let primary = cx.theme().primary;
         let weak = cx.theme().muted_foreground;
-        let border = if selected || root || linked {
+        let border = if on_stack && !selected {
+            cx.theme().warning
+        } else if selected || root || linked {
             primary
         } else {
             cx.theme().border
@@ -1074,7 +1091,11 @@ impl GraphPanel {
             }));
         if zoom < 0.24 {
             return card
-                .bg(if selected || linked || root {
+                .bg(if on_stack {
+                    cx.theme().warning
+                } else if badges.is_some() {
+                    cx.theme().danger
+                } else if selected || linked || root {
                     primary
                 } else {
                     weak.opacity(0.52)
@@ -1083,21 +1104,30 @@ impl GraphPanel {
         }
         let faded = !self.showing_detail()
             && (self.frame.selected.is_some() || !self.current_path().is_empty())
+            && badges.is_none()
             && !linked
             && !selected
             && !root;
+        let title = div()
+            .text_size(px((14. * zoom).max(9.)))
+            .line_height(px((18. * zoom).max(11.)))
+            .font_weight(FontWeight::SEMIBOLD)
+            .truncate()
+            .text_color(if faded { weak } else { cx.theme().foreground })
+            .child(title);
+        let title = if let Some(badges) = badges {
+            h_flex()
+                .w_full()
+                .gap(px(6. * zoom))
+                .child(badges)
+                .child(title.flex_1().min_w_0())
+        } else {
+            title
+        };
         card = card
             .px(px(12. * zoom))
             .gap(px(3. * zoom))
-            .child(
-                div()
-                    .text_size(px((14. * zoom).max(9.)))
-                    .line_height(px((18. * zoom).max(11.)))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .truncate()
-                    .text_color(if faded { weak } else { cx.theme().foreground })
-                    .child(title),
-            )
+            .child(title)
             .when(!compact, |card| {
                 card.child(
                     div()
@@ -1127,7 +1157,12 @@ impl GraphPanel {
         let count = self.frame.graph.sites(edge).len();
         let from = &self.frame.graph.nodes()[edge.0].item.name;
         let to = &self.frame.graph.nodes()[edge.1].item.name;
-        let hint = format!("{from} → {to} · {}", tr!("code_graph.sites", count = count));
+        let mut hint = format!("{from} → {to} · {}", tr!("code_graph.sites", count = count));
+        let on_stack = self.debug.edges.contains(&edge);
+        if on_stack {
+            hint.push('\n');
+            hint.push_str(tr!("code_graph.debug_edge"));
+        }
         let emphasized = highlighted(self.current_path(), self.neighbor_focus(), edge);
         let primary = cx.theme().primary;
         let width = if count > 99 { 40. } else { 26. };
@@ -1145,7 +1180,9 @@ impl GraphPanel {
             .rounded(px(10.))
             .bg(cx.theme().popover)
             .border_1()
-            .border_color(if emphasized {
+            .border_color(if on_stack {
+                cx.theme().warning
+            } else if emphasized {
                 primary
             } else {
                 cx.theme().border
@@ -1195,6 +1232,8 @@ impl GraphPanel {
         let lanes = self.sequence.as_ref().map(|sequence| sequence.guides());
         let current = self.neighbor_focus();
         let path = self.current_path().to_vec();
+        let stack = self.debug.edges.clone();
+        let stack_color = cx.theme().warning;
         let rect = self.canvas_bounds.clone();
         let active = cx.theme().primary;
         let line = cx.theme().muted_foreground;
@@ -1233,17 +1272,27 @@ impl GraphPanel {
                         ));
                     }
                 }
-                for highlight in [false, true] {
-                    if highlight && current.is_none() && path.is_empty() {
+                for (highlight, on_stack) in [(false, false), (true, false), (false, true)] {
+                    if (highlight && current.is_none() && path.is_empty())
+                        || (on_stack && stack.is_empty())
+                    {
                         continue;
                     }
-                    let width = px(if highlight { 2.2 } else { 1.35 });
+                    let width = px(if on_stack {
+                        3.
+                    } else if highlight {
+                        2.2
+                    } else {
+                        1.35
+                    });
                     let mut lines = PathBuilder::stroke(width);
                     let mut tips = lanes.as_ref().map(|_| PathBuilder::stroke(width));
                     if lanes.is_some() {
                         lines = lines.dash_array(&[px(6.), px(4.)]);
                     }
-                    let color = if highlight {
+                    let color = if on_stack {
+                        stack_color
+                    } else if highlight {
                         active
                     } else if current.is_some() || !path.is_empty() {
                         line.opacity(if vertical { 0.56 } else { 0.29 })
@@ -1252,7 +1301,9 @@ impl GraphPanel {
                     };
                     let arrow = px((7. * camera.zoom).clamp(3., 10.));
                     for edge in &layout.edges {
-                        if highlighted(&path, current, edge.id) != highlight {
+                        if on_stack != stack.contains(&edge.id)
+                            || (!on_stack && highlighted(&path, current, edge.id) != highlight)
+                        {
                             continue;
                         }
                         if !edge_visible(edge, camera, bounds) {
@@ -1543,6 +1594,13 @@ impl Render for GraphPanel {
             .on_key_down(cx.listener(Self::on_key))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(self.header(window, cx))
+            .when_some(
+                self.debug
+                    .data
+                    .current
+                    .filter(|_| !self.stale && self.blocked.is_none() && !self.loading_detail()),
+                |card, frame| card.child(self.debug_bar(frame, window, cx)),
+            )
             .child(body);
         let pad = (f32::from(window.viewport_size().width) * 0.025).clamp(8., 40.);
         div()

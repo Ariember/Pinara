@@ -51,7 +51,7 @@ impl GraphPanel {
                 token.cancel();
             }
             self.flow = None;
-            self.find_nodes(false, cx);
+            self.layout_changed(cx);
             return;
         }
         let Some(id) = self.frame.selected else {
@@ -98,14 +98,16 @@ impl GraphPanel {
                             search,
                             _subscription: subscription,
                         });
-                        this.find_nodes(false, cx);
                     }
                     Ok(Some(Err(LspError::InvalidConfig { message }))) => this.error(message, cx),
                     Ok(Some(Err(err))) => this.error(err.to_string(), cx),
                     Err(err) => this.error(err.to_string(), cx),
                     Ok(None) => return,
                 }
-                cx.notify();
+                this.layout_changed(cx);
+                if this.showing_detail() {
+                    this.center_debug_frame(cx);
+                }
             });
         })
         .detach();

@@ -17,6 +17,7 @@
 | `+`、`-`、底部百分比 | 放大、缩小、适应整个画布 |
 | 方向键、Tab、Shift+Tab | 逐项选择，适用于画布、候选函数和位置列表 |
 | 空格、底部定位按钮 | 居中选中的函数、语句或交互位置 |
+| `D`、暂停栏的定位按钮 | 回到当前调试栈帧 |
 | `Ctrl+F` | 定位函数、文件、控制流语句、队列或回调 |
 | `F` | 查看选中函数的控制流，或返回先前的图 |
 | `Q` | 打开跨任务时序，或返回先前的图 |
@@ -68,6 +69,22 @@
 
 **识别范围**　支持 FreeRTOS 的 `xQueueSend`、前后插入、覆盖、`xQueueGenericSend`、`xQueueReceive` 及对应的 `FromISR` 形式，CMSIS-RTOS 的 `osMessagePut/Get` 和 `osMessageQueuePut/Get`。任务入口支持 `xTaskCreate`、静态及 ESP-IDF 绑核变体和 `osThreadNew`。注册入口包括 STM32 HAL 的 `HAL_*_Register*Callback`、`xTimerCreate`、`xTimerCreateStatic`、`osTimerNew`、`esp_event_handler_register` 和 `esp_event_handler_instance_register`。这些规则按直接调用和约定的参数位置识别。自定义封装、隐式弱回调和间接调用可能缺失。
 
+## 调试现场联动（CG-07）
+
+1. 调试暂停后，点调试面板当前栈帧旁的图谱按钮，或从左侧打开全局图。图谱已经打开时，新一次暂停会在当前视图中定位栈帧，焦点留在图谱里。
+2. 顶部一行显示暂停线程和调用栈，`#0` 是最内层。点击其他帧会同步切换调试面板的局部变量和监视表达式。查看其他节点后，在画布按 `D` 回到当前帧。
+3. 点 **栈帧源码** 打开 GDB 报告的行，再点 **返回代码图谱** 继续查看。普通的 **打开源码**、双击节点和 Enter 仍跳到静态图中的符号或语句位置。
+
+| 标记 | 含义 |
+| --- | --- |
+| `→ #0`、`#1` | 箭头标出当前帧，其余数字为栈帧编号。函数卡片显示对应帧的源码行。递归帧合并在同一节点上，`+N` 表示另有 N 帧，悬停可看各帧位置。 |
+| 加粗的金色连线 | 调用栈中相邻的两帧在图上已有同方向的调用关系。缺帧时不会跨过缺口连线。 |
+| 实心、空心红点 | 实心表示有已绑定断点，位置以 GDB 实际绑定的源码行为准。空心表示仅有未绑定、禁用或绑定失败的断点。悬停可查看各断点的请求位置和状态。 |
+
+图谱显示当前暂停线程最多 64 帧。工程外的帧和只有地址的帧仍可在暂停栏查看。缺少源码、同一行有多个候选或节点不在当前视图中时，不猜测位置。控制流和跨任务时序只标出能唯一对应的语句或交互位置。源码或构建目标与调试产物不一致时，先重新构建并启动调试。
+
+继续运行时清除栈帧和连线标记，保留断点。若源码已改动，图谱会隐藏旧固件中的调试位置。会话结束后，仍保留在编辑器中的断点按请求行显示为空心圆。栈帧标记只反映这次暂停，不修改静态调用图、路径搜索结果或跨任务时序。
+
 ## 查询范围与刷新
 
 - 图谱复用当前 clangd 会话、构建目标、位置编码和编译数据库。没有工程信任或语言服务时，弹窗给出相应入口。SSH 远程文件不交给本地图谱分析。
@@ -89,6 +106,10 @@
 [时序查询](../crates/pinara-engine/src/lsp/service/code_graph/sequence.rs)按需扫描与全局图相同的翻译单元，通过 `documentSymbol` 取得函数位置，逐个请求 AST。用 [clangd 的 `textDocument/symbolInfo`](https://clangd.llvm.org/extensions#symbol-info-request) 核对标识符的 USR。文件内符号同时按翻译单元区分。[时序分析](../crates/pinara-core/src/code_graph/sequence.rs)只从 [AST 调用表达式](../crates/pinara-core/src/code_graph/sequence/ast.rs)提取操作，保留宏调用处及各端位置。[布局](../crates/pinara-core/src/code_graph/sequence_layout.rs)优先保持列内顺序，循环关系允许回边。时序连线不参与调用图的路径搜索。
 
 单次分析最多查看 512 个翻译单元、4096 个函数位置，发出 16,384 次符号查询，超时为 120 秒。按入口展开辅助函数最多 24 层，总共检查 65,536 处调用，画布最多 512 个节点和 1024 条候选关系。达到上限会在摘要注明，跳过项可查看工作台日志。取消、超时或源码失效时不会发布过期结果。
+
+[调试引擎](../crates/pinara-engine/src/debug/inspection.rs)在收到暂停线程 ID 时，用 [GDB/MI 的 `--thread` 选项](https://sourceware.org/gdb/download/onlinedocs/gdb.html/Context-management.html)限定 [`-stack-list-frames`](https://sourceware.org/gdb/current/onlinedocs/gdb.html/GDB_002fMI-Stack-Manipulation.html) 的查询线程。缺少 ID 时沿用 GDB 当前选中的线程，界面只显示“调用栈”。栈尚未返回或展开失败时，可先用 `*stopped` 的源码位置定位第 0 帧。
+
+[图谱标记](../apps/pinara/src/app/code_graph/debug.rs)按规范化文件路径和源码行匹配函数范围，栈帧提供函数名时也会核对名称。若相邻函数的范围只包含标识符，按需向 clangd 查询同版工程内文档的 `documentSymbol`，每批限时 10 秒。只缓存当前图谱版本的源码范围。结果返回时按最新暂停状态重新匹配，关闭图谱或源码失效时取消查询。
 
 ## Windows 验证
 
@@ -256,4 +277,51 @@ git diff --check
 cargo build --locked --release -p pinara
 ```
 
-图谱验证无需连接开发板，硬件链路未验证。下一步为 CG-07 调试现场联动。
+### CG-07 定向验证
+
+2026-12-14，Windows x64，clangd 23.1.7。38 项定向测试通过，含核心 8 项、调试协议 4 项、语言服务 13 项、工作台 12 项和原生窗口 1 项。Windows Release 构建通过。下列命令在仓库根目录运行，STM32 和 ESP-IDF 示例路径沿用 CG-06。
+
+```powershell
+$env:PINARA_CLANGD = 'C:\Program Files\LLVM\bin\clangd.exe'
+$env:PINARA_ARM_GCC = (Get-Command arm-none-eabi-gcc.exe).Source
+$env:PINARA_STM32CUBE_F1 = "$env:USERPROFILE\STM32Cube\Repository\STM32Cube_FW_F1_V1.8.7"
+$env:PINARA_ESP_SOURCE = "$PWD\target\graph-esp-check\main\main.c"
+$env:PINARA_ESP_QUEUE_SOURCE = "$PWD\target\cg06-queue-check\main\queue_example.c"
+$env:RUST_MIN_STACK = '16777216'
+$env:PINARA_GRAPH_CAPTURE_DIR = "$PWD\target\graph-check-cg07"
+$env:PINARA_GRAPH_SAMPLE = 'debug'
+cargo test --locked --target-dir target/cg07 -p pinara-core --test code_graph -p pinara-engine --test debug_inspection_protocol -- --test-threads=1
+cargo test --locked --target-dir target/cg07 -p pinara-engine --test lsp_features code_graph -- --include-ignored --test-threads=1
+cargo test --locked --target-dir target/cg07 -p pinara --bin pinara --message-format=short -- code_graph d04_discards_late_inspection_replies f9_toggles_source_intent_without_a_session inspection_sidebar_resize_and_collapse --include-ignored --test-threads=1 --skip code_graph_native
+cargo test --locked --target-dir target/cg07 -p pinara --bin pinara code_graph_native_release -- --ignored --test-threads=1 --nocapture
+```
+
+- [协议测试](../crates/pinara-engine/tests/debug_inspection_protocol.rs)跨两次暂停切换线程，核对栈查询中的线程 ID 和过期请求处理。[定位测试](../apps/pinara/src/app/code_graph/tests/debug_locations.rs)检查同名文件、同一行的多个候选和函数范围的结束位置。
+- [工作台测试](../apps/pinara/src/app/code_graph/tests/paused.rs)用测试事件驱动暂停和断点变化，实际启动 clangd，检查先打开图谱和先暂停两种顺序、递归、缺帧、源码跳转、控制流、继续运行和断开连接。[原生窗口测试](../apps/pinara/src/app/code_graph/tests/native.rs)在浅色、深色主题下检查节点和标记的位置，截图保存在 `target\graph-check-cg07`。
+- 在 Windows 主机用 MinGW GCC 16.1.0 和 GDB 17.2 独立调试测试程序。两次断点和一次单步分别停在 `Display_Update` 第 5、6、8 行，调用方为 `DisplayTask` 第 11 行和 `main` 第 15 行。在多线程程序中，工作线程 3 命中断点后手动选择主线程 1，`-stack-list-frames --thread 3 0 63` 仍返回工作线程中的 `Display_Update`、`DisplayTask`、`worker`。
+
+单线程主机检查使用工作台测试中的 `SOURCE`。将它保存为 `target\cg07\main.c`，在该目录运行以下命令。
+
+```powershell
+gcc.exe -O0 -g -fno-inline main.c -o cg07.exe
+@('1-break-insert main.c:5', '2-break-insert main.c:6', '3-exec-run', '4-stack-list-frames --thread 1 0 63',
+  '5-exec-continue', '6-stack-list-frames --thread 1 0 63', '7-exec-next', '8-stack-list-frames --thread 1 0 63',
+  '9-gdb-exit') | gdb.exe -nx -q --interpreter=mi3 cg07.exe | Select-String 'done,bkpt|\*stopped|done,stack|\^error|\^exit'
+```
+
+工作区首次并行运行通过 1077 项，失败 32 项，忽略 62 项。按 [Windows CI](../.github/workflows/windows.yml) 的单线程设置逐项复跑失败项，工作台 24 项和引擎 8 项全部通过。最后补充了切换根节点和运行中源码变更的检查，复跑了上述工作台与原生窗口测试。
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked --target-dir target/cg07 --message-format=short -- -D warnings
+cargo test --workspace --locked --target-dir target/cg07 -j 6 --no-fail-fast *> target/cg07/workspace.log
+$failed = @(Get-Content target/cg07/workspace.log | ForEach-Object { if ($_ -match '^test (\S+) \.\.\. FAILED$') { $Matches[1] } })
+$app = @($failed -match '^(app|panels)::')
+$engine = @($failed -match '^(format|git|process|tools)::')
+if ($app.Count) { cargo test --locked --target-dir target/cg07 -p pinara --bin pinara -- --exact --test-threads=1 @app }
+if ($engine.Count) { cargo test --locked --target-dir target/cg07 -p pinara-engine --lib -- --exact --test-threads=1 @engine }
+cargo build --locked --target-dir target/cg07 --release -p pinara -j 8
+git diff --check
+```
+
+硬件链路未验证。下一步在 F103 上对照 GDB 核对实际断点、切换栈帧、单步与继续运行后的图谱。

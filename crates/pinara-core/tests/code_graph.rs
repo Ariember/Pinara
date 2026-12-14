@@ -89,6 +89,22 @@ fn code_graph_preserves_data_and_distinguishes_static_functions_and_overloads() 
 }
 
 #[test]
+fn code_graph_keeps_full_source_extents_separate_from_the_identifier() {
+    let mut raw = symbol("main.c", "main", 2);
+    let body = LspRange::new(LspPosition::new(1, 0), LspPosition::new(7, 1));
+    raw["range"] = json!(body);
+    let item = parse_call_items(&json!([raw])).unwrap().remove(0);
+    assert_eq!(item.range, body);
+    assert_ne!(item.selection, body);
+    assert_eq!(item.params(), json!({"item": raw}));
+    let positions = parse_function_positions(&json!([raw]), &item.path).unwrap();
+    assert_eq!(positions[0].range, body);
+    assert_eq!(positions[0].position, item.selection.start);
+    raw["range"]["end"]["line"] = json!(1);
+    assert!(parse_function_positions(&json!([raw]), &item.path).is_err());
+}
+
+#[test]
 fn code_graph_merges_sites_in_the_caller_file_from_both_directions() {
     let mut graph = CodeGraph::default();
     let a = symbol("graph.c", "run", 1);

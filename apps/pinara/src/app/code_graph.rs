@@ -1,4 +1,5 @@
 //! Sidebar project graph and editor call hierarchy share a modal and navigation state.
+mod debug;
 mod flow;
 mod panel;
 mod paths;
@@ -287,6 +288,7 @@ impl PinaraWorkbench {
             return_focus,
             cancel,
         });
+        self.sync_graph_debug(cx);
         cx.notify();
     }
 
@@ -359,6 +361,7 @@ impl PinaraWorkbench {
             graph.visible = true;
             graph.return_focus = window.focused(cx);
             graph.panel.read(cx).focus.clone().focus(window, cx);
+            self.sync_graph_debug(cx);
             cx.notify();
         }
     }

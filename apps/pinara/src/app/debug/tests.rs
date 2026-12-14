@@ -8,6 +8,43 @@ use crate::app::{
 };
 use gpui_kit::TestAppContext;
 
+impl PinaraWorkbench {
+    pub(in crate::app) fn test_graph_debug_snapshot(&mut self, root: &Path) -> u64 {
+        use crate::app::flash::tests::{build_synthetic_arm_elf, inject_admitted_build_artifact};
+        let artifact = inject_admitted_build_artifact(
+            self,
+            &root.join("firmware.elf"),
+            &build_synthetic_arm_elf(&[(0x0800_0000, &[0x11; 64])]),
+            "graph-debug",
+        );
+        let finished = artifact.build_finished_at_ms;
+        self.debug_panel.snapshot = Some(Box::new(artifact));
+        finished
+    }
+
+    pub(in crate::app) fn test_graph_debug_event(
+        &mut self,
+        event: DebugEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(event, DebugEvent::Stopped { .. }) {
+            let (stop, _) = oneshot::channel();
+            self.debug_panel.stop = Some(DebugStopHandle::new(CancelToken::new(), stop));
+        }
+        if let DebugEvent::Breakpoint(cmd, _) = &event
+            && !self
+                .debug_panel
+                .breakpoints
+                .iter()
+                .any(|bp| bp.requested == cmd.requested)
+        {
+            self.toggle_breakpoint(cmd.requested.clone(), cx);
+        }
+        self.apply_debug_event(event, window, cx);
+    }
+}
+
 #[gpui_kit::test]
 fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
     use gpui_kit::{point, px, size, test::TestWindowExt as _};
@@ -47,6 +84,7 @@ fn inspection_sidebar_resize_and_collapse(cx: &mut TestAppContext) {
                 level: 0,
             });
             state.overview = Some(StopOverview {
+                thread_id: Some("1".into()),
                 frames: Ok(vec![]),
                 registers: Ok(vec![
                     ("r0".into(), "0x4".into()),
@@ -282,6 +320,7 @@ fn d04_discards_late_inspection_replies(cx: &mut TestAppContext) {
                 DebugEvent::Overview(
                     frame.stop,
                     StopOverview {
+                        thread_id: Some("1".into()),
                         frames: Ok(vec![]),
                         registers: Ok(vec![]),
                     },
@@ -1308,6 +1347,7 @@ fn d2_03_04_05_workbench_watch_memory_svd_fault_and_running_freeze(cx: &mut Test
                 DebugEvent::Overview(
                     stop2,
                     StopOverview {
+                        thread_id: Some("1".into()),
                         frames: Ok(vec![StackFrame {
                             level: 0,
                             function: Some("HardFault_Handler".into()),

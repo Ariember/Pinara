@@ -51,7 +51,7 @@ impl GraphPanel {
             }
             self.sequence = None;
             self.progress = None;
-            self.find_nodes(false, cx);
+            self.layout_changed(cx);
             return;
         }
         if self.sequence_disabled().is_some() {
@@ -128,14 +128,16 @@ impl GraphPanel {
                             skipped: failures.len(),
                         });
                         this.report_skipped(failures, cx);
-                        this.find_nodes(false, cx);
                     }
                     Ok(Some(Err(LspError::InvalidConfig { message }))) => this.error(message, cx),
                     Ok(Some(Err(err))) => this.error(err.to_string(), cx),
                     Err(err) => this.error(err.to_string(), cx),
                     Ok(None) => return,
                 }
-                cx.notify();
+                this.layout_changed(cx);
+                if this.showing_detail() {
+                    this.center_debug_frame(cx);
+                }
             });
         })
         .detach();

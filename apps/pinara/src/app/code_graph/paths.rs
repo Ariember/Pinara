@@ -65,7 +65,7 @@ impl GraphPanel {
                 self.relayout(cx);
             }
         }
-        self.find_nodes(false, cx);
+        self.layout_changed(cx);
     }
 
     pub(super) fn current_path(&self) -> &[NodeId] {

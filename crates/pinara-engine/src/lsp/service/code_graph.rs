@@ -285,6 +285,17 @@ impl CodeGraphQuery {
         parse_function_positions(&value, path)
     }
 
+    /// Index-only neighbors can have a range covering just the identifier.
+    /// Borrow the same synchronized buffer as the graph without opening a tab.
+    pub async fn function_ranges(
+        &self,
+        path: &Path,
+        cancel: &CancelToken,
+    ) -> Result<Vec<FunctionPosition>, LspError> {
+        let doc = self.document(path).await?;
+        self.symbols(&doc, path, cancel).await
+    }
+
     async fn calls(
         &self,
         id: DocumentId,

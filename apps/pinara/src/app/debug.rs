@@ -21,7 +21,7 @@ use pinara_core::{
 use pinara_engine::cmake::esp_idf::EspIdf;
 use pinara_engine::debug::{
     BoundBreakpoint, BreakpointCommand, BreakpointEdit, DebugCommand, DebugControls, DebugEvent,
-    RunAction, SourceLine,
+    FrameContext, RunAction, SourceLine, StackFrame,
 };
 use pinara_engine::debug::{
     DebugMode, DebugState, RoutedDebugRequest, StopPolicy,
@@ -140,12 +140,73 @@ impl Verification {
     }
 }
 
-#[cfg_attr(test, derive(Debug))]
-struct Breakpoint {
+#[derive(Clone, Debug)]
+pub(super) struct Breakpoint {
     requested: SourceLine,
     enabled: bool,
     bound: Option<BoundBreakpoint>,
     error: Option<String>,
+}
+
+impl Breakpoint {
+    pub(super) fn location(&self) -> &SourceLine {
+        self.bound.as_ref().map_or(&self.requested, |b| &b.actual)
+    }
+
+    pub(super) fn is_bound(&self) -> bool {
+        self.bound.is_some()
+    }
+
+    pub(super) fn requested(&self) -> &SourceLine {
+        &self.requested
+    }
+
+    pub(super) fn status(&self, root: Option<&Path>) -> String {
+        if let Some(err) = &self.error {
+            tr!("devices.debug.bp_failed", error = err.as_str())
+        } else if let Some(b) = &self.bound {
+            if b.actual == self.requested {
+                tr!("devices.debug.bp_bound_here", number = b.number)
+            } else {
+                tr!(
+                    "devices.debug.bp_bound",
+                    number = b.number,
+                    path = root
+                        .and_then(|p| super::tree_relative_path(&b.actual.path, p))
+                        .unwrap_or(&b.actual.path)
+                        .display(),
+                    line = b.actual.line
+                )
+            }
+        } else if self.enabled {
+            tr!("devices.debug.bp_unbound").into()
+        } else {
+            tr!("devices.debug.bp_disabled").into()
+        }
+    }
+}
+
+/// Only the stop and source breakpoints needed by the graph. No register or watch data.
+#[derive(Default)]
+pub(super) struct GraphDebug {
+    pub current: Option<FrameContext>,
+    pub thread_id: Option<String>,
+    pub frames: Vec<StackFrame>,
+    pub loading: bool,
+    pub error: Option<String>,
+    pub breakpoints: Vec<Breakpoint>,
+    pub source_changed: bool,
+}
+
+impl GraphDebug {
+    pub(super) fn current_source(&self) -> Option<&SourceLine> {
+        let level = self.current?.level;
+        self.frames
+            .iter()
+            .find(|f| f.level == level)?
+            .source
+            .as_ref()
+    }
 }
 
 impl DebugPanel {
@@ -237,6 +298,79 @@ impl DebugPanel {
 }
 
 impl PinaraWorkbench {
+    pub(super) fn graph_debug(&self) -> GraphDebug {
+        let panel = &self.debug_panel;
+        let mut data = GraphDebug {
+            current: panel.inspection.frame.filter(|_| panel.halted()),
+            breakpoints: panel.breakpoints.clone(),
+            ..GraphDebug::default()
+        };
+        // Bound breakpoint locations still refer to the running image after resume.
+        if data.current.is_some() || panel.breakpoints.iter().any(Breakpoint::is_bound) {
+            data.source_changed = panel.snapshot.as_ref().is_some_and(|artifact| {
+                self.changed_debug_source(artifact).is_some()
+                    || self
+                        .active_build_target_identity()
+                        .is_some_and(|target| !artifact.matches_target_identity(&target))
+            });
+        }
+        if data.current.is_none() {
+            return data;
+        }
+        if let Some(overview) = &panel.inspection.overview {
+            data.thread_id.clone_from(&overview.thread_id);
+            match &overview.frames {
+                Ok(frames) => data.frames.clone_from(frames),
+                Err(error) => data.error = Some(error.clone()),
+            }
+        } else {
+            data.loading = true;
+        }
+        // *stopped can provide a location before the stack is available, or
+        // when unwinding failed. It only describes the innermost frame.
+        if let Some(source) = &panel.stopped {
+            if let Some(top) = data.frames.iter_mut().find(|f| f.level == 0) {
+                top.source.get_or_insert_with(|| source.clone());
+            } else if data.frames.is_empty() {
+                data.frames.push(StackFrame {
+                    level: 0,
+                    function: None,
+                    address: None,
+                    source: Some(source.clone()),
+                });
+            }
+        }
+        data
+    }
+
+    pub(super) fn select_graph_frame(
+        &mut self,
+        frame: FrameContext,
+        cx: &mut Context<Self>,
+    ) -> Option<GraphDebug> {
+        let panel = &mut self.debug_panel;
+        if !panel.halted() || panel.inspection.frame?.stop != frame.stop {
+            return None;
+        }
+        if panel.inspection.frame != Some(frame) {
+            if !panel
+                .inspection
+                .overview
+                .as_ref()?
+                .frames
+                .as_ref()
+                .ok()?
+                .iter()
+                .any(|f| f.level == frame.level)
+            {
+                return None;
+            }
+            panel.inspect_frame(frame);
+            cx.notify();
+        }
+        Some(self.graph_debug())
+    }
+
     fn changed_debug_source(&self, artifact: &BuildArtifact) -> Option<&Path> {
         if let Some((path, observed_at)) = &self.debug_panel.latest_source_change
             && *observed_at > artifact.build_started_at_ms
@@ -383,6 +517,7 @@ impl PinaraWorkbench {
             bp.error = None;
         }
         self.refresh_debug_rows(cx);
+        self.sync_graph_debug(cx);
         cx.notify();
     }
 
@@ -398,9 +533,11 @@ impl PinaraWorkbench {
         };
         let mut rows = Vec::new();
         for b in &self.debug_panel.breakpoints {
-            let (loc, marker) = match &b.bound {
-                Some(bound) => (&bound.actual, DebugMarker::Bound),
-                None => (&b.requested, DebugMarker::Requested),
+            let loc = b.location();
+            let marker = if b.bound.is_some() {
+                DebugMarker::Bound
+            } else {
+                DebugMarker::Requested
             };
             if FilePathKey::from_path(&loc.path) == tab.meta.path_key {
                 rows.push(((loc.line - 1) as usize, marker));
@@ -436,7 +573,7 @@ impl PinaraWorkbench {
         true
     }
 
-    fn can_navigate_debug_source(&self, loc: &SourceLine) -> bool {
+    pub(super) fn can_navigate_debug_source(&self, loc: &SourceLine) -> bool {
         self.is_path_in_workspace(&loc.path)
             && !loc
                 .path
@@ -444,7 +581,7 @@ impl PinaraWorkbench {
                 .any(|part| matches!(part, std::path::Component::ParentDir))
     }
 
-    fn navigate_debug_source(
+    pub(super) fn navigate_debug_source(
         &mut self,
         source: Option<SourceLine>,
         window: &mut Window,
@@ -472,6 +609,13 @@ impl PinaraWorkbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let graph_changed = matches!(
+            event,
+            DebugEvent::State(_)
+                | DebugEvent::Stopped { .. }
+                | DebugEvent::Overview(..)
+                | DebugEvent::Breakpoint(..)
+        );
         let panel = &mut self.debug_panel;
         match event {
             DebugEvent::State(state) => {
@@ -581,7 +725,9 @@ impl PinaraWorkbench {
                 if has_live_stop {
                     panel.inspect_stop(stop);
                     self.ensure_svd_resolved_on_demand(window, cx);
-                    self.navigate_debug_source(source, window, cx);
+                    if !self.is_code_graph_open() {
+                        self.navigate_debug_source(source, window, cx);
+                    }
                 }
                 if let Some(lease) = lease_to_resume {
                     self.resume_suspended_serial(&lease, cx);
@@ -705,6 +851,9 @@ impl PinaraWorkbench {
             }
         }
         self.refresh_debug_rows(cx);
+        if graph_changed {
+            self.sync_graph_debug(cx);
+        }
         cx.notify();
     }
 
@@ -1498,6 +1647,7 @@ impl PinaraWorkbench {
                         )
                         .on_click(cx.listener(move |wb, _, _, cx| {
                             wb.debug_panel.stop(policy);
+                            wb.sync_graph_debug(cx);
                             cx.notify();
                         })),
                 );
@@ -1941,27 +2091,13 @@ impl PinaraWorkbench {
                 self.debug_source_path(&source.path).display(),
                 source.line
             );
-            let (state, color) = if let Some(err) = &bp.error {
-                (
-                    tr!("devices.debug.bp_failed", error = err.as_str()),
-                    cx.theme().danger,
-                )
-            } else if let Some(b) = &bp.bound {
-                let text = if b.actual == *source {
-                    tr!("devices.debug.bp_bound_here", number = b.number)
-                } else {
-                    tr!(
-                        "devices.debug.bp_bound",
-                        number = b.number,
-                        path = self.debug_source_path(&b.actual.path).display(),
-                        line = b.actual.line
-                    )
-                };
-                (text, cx.theme().success)
-            } else if bp.enabled {
-                (tr!("devices.debug.bp_unbound").into(), muted)
+            let state = bp.status(self.workspace_root_path());
+            let color = if bp.error.is_some() {
+                cx.theme().danger
+            } else if bp.bound.is_some() {
+                cx.theme().success
             } else {
-                (tr!("devices.debug.bp_disabled").into(), muted)
+                muted
             };
             let (edit, action) = if bp.enabled {
                 (BreakpointEdit::Disable, tr!("devices.debug.action_disable"))

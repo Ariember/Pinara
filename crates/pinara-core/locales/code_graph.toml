@@ -26,6 +26,50 @@ en = "The graph scans only local sources inside the project."
 zh = "代码图谱"
 en = "Code graph"
 
+[debug_thread]
+zh = "线程 {id}"
+en = "Thread {id}"
+
+[debug_locate]
+zh = "定位当前栈帧 (D)"
+en = "Center on the current frame (D)"
+
+[debug_frame]
+zh = "当前栈帧 #{level}"
+en = "Current frame #{level}"
+
+[debug_hint]
+zh = "选择栈帧可同步切换调试面板。箭头指向当前帧，数字为栈帧编号。实心圆为已绑定断点，空心圆为未绑定或已禁用断点。"
+en = "Selecting a frame also updates the debugger. The arrow marks the current frame. Numbers are frame levels. Solid dots mark bound breakpoints and hollow dots mark unbound or disabled ones."
+
+[debug_no_source]
+zh = "此帧没有可打开的工程内源码"
+en = "No project source available for this frame"
+
+[debug_unmapped]
+zh = "当前视图中无法唯一定位此帧"
+en = "No unique match for this frame in this view"
+
+[debug_stale]
+zh = "源码或目标已变化，无法对应调试位置"
+en = "Source or target changed. Debug locations cannot be mapped."
+
+[debug_edge]
+zh = "当前线程的相邻栈帧"
+en = "Adjacent frames on the current thread"
+
+[debug_open]
+zh = "打开当前栈帧的源码"
+en = "Open source at the current frame"
+
+[debug_source]
+zh = "栈帧源码"
+en = "Frame source"
+
+[debug_show]
+zh = "在代码图谱中定位当前栈帧"
+en = "Show current frame in the code graph"
+
 [open_project]
 zh = "查看工程全局图谱"
 en = "Show project graph"

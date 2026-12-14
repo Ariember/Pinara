@@ -446,7 +446,20 @@ impl PinaraWorkbench {
                                 .truncate()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(location),
-                        );
+                        )
+                        .when(active, |row| {
+                            row.child(
+                                Button::new("debug-frame-graph")
+                                    .ghost()
+                                    .with_size(px(ui::ICON_BTN_COMPACT))
+                                    .icon(PinaraIcon::CodeGraph)
+                                    .tooltip(tr!("code_graph.debug_show"))
+                                    .on_click(cx.listener(|wb, _, window, cx| {
+                                        cx.stop_propagation();
+                                        wb.show_debug_graph(window, cx);
+                                    })),
+                            )
+                        });
                     body = body.child(button.on_click(cx.listener(move |wb, _, window, cx| {
                         if wb
                             .debug_panel
@@ -456,6 +469,7 @@ impl PinaraWorkbench {
                         {
                             wb.debug_panel
                                 .inspect_frame(FrameContext { level, ..frame });
+                            wb.sync_graph_debug(cx);
                             wb.navigate_debug_source(source.clone(), window, cx);
                             cx.notify();
                         }

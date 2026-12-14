@@ -19,7 +19,9 @@ fn prepare_sample(dir: &Path, sample: &str) -> (PathBuf, PathBuf, usize) {
         );
         return (root.clone(), root.join("build/Debug"), 4);
     }
-    let (text, expected) = if sample == "sequence" {
+    let (text, expected) = if sample == "debug" {
+        (paused::SOURCE.to_owned(), 5)
+    } else if sample == "sequence" {
         (sequence::QUEUE_EXAMPLE.to_owned(), 10)
     } else if sample == "100" {
         let mut text = String::new();
@@ -209,6 +211,7 @@ fn code_graph_native_release() {
     let sample = std::env::var("PINARA_GRAPH_SAMPLE").unwrap_or_else(|_| "display".into());
     let (root, db, expected) = prepare_sample(&dir, &sample);
     let sequence_sample = sample == "sequence";
+    let debug_sample = sample == "debug";
     let mut cfg = real_config(&root);
     cfg.args
         .push(format!("--compile-commands-dir={}", db.display()).into());
@@ -372,12 +375,52 @@ fn code_graph_native_release() {
                     })
                     .await;
                 }
+                if debug_sample {
+                    handle
+                        .update(cx, |_, window, cx| {
+                            wb.update(cx, |wb, cx| paused::halt(wb, window, cx));
+                            window.render_frame(cx);
+                            window.render_frame(cx);
+                            window.click(("code-graph-frame", 1usize), cx);
+                            assert_eq!(wb.read(cx).graph_debug().current.unwrap().level, 1);
+                            window.render_frame(cx);
+                            window.click(("code-graph-frame", 0usize), cx);
+                        })
+                        .unwrap();
+                }
                 for (mode, suffix) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
                     let image = handle
                         .update(cx, |_, window, cx| {
                             Theme::change(mode, None, cx);
                             window.render_frame(cx);
                             window.render_frame(cx);
+                            if debug_sample {
+                                let panel = wb.read(cx).code_graph.as_ref().unwrap().panel.read(cx);
+                                let id = panel.debug.levels[&0];
+                                assert_eq!(panel.frame.selected, Some(id));
+                                assert_eq!(panel.debug.edges.len(), 2);
+                                let canvas = window.find("code-graph-canvas").bounds();
+                                for &frame in panel.debug.levels.values() {
+                                    let bounds = window
+                                        .find(SharedString::from(format!(
+                                            "code-graph-node-{frame}"
+                                        )))
+                                        .bounds();
+                                    assert!(
+                                        bounds.left() >= canvas.left()
+                                            && bounds.right() <= canvas.right()
+                                    );
+                                }
+                                let card = window
+                                    .find(SharedString::from(format!("code-graph-node-{id}")))
+                                    .bounds();
+                                for mark in ["code-graph-breakpoint-mark", "code-graph-stack-mark"]
+                                {
+                                    assert!(
+                                        card.contains(&window.find((mark, id)).bounds().center())
+                                    );
+                                }
+                            }
                             if sequence_sample {
                                 let panel = wb.read(cx).code_graph.as_ref().unwrap().panel.clone();
                                 let sequence = panel.read(cx).sequence.as_ref().unwrap();
@@ -413,7 +456,7 @@ fn code_graph_native_release() {
                     assert!(image.width() > 800 && image.height() > 450);
                     captured.borrow_mut().push((suffix, image));
                 }
-                if sequence_sample {
+                if sequence_sample || debug_sample {
                     handle
                         .update(cx, |_, window, cx| {
                             window.click("code-graph-close", cx);
@@ -584,7 +627,7 @@ fn code_graph_native_release() {
     assert_eq!(
         frames.borrow().len(),
         match expected {
-            10 => 2,
+            5 | 10 => 2,
             4 => 6,
             100 => 3,
             _ => 5,

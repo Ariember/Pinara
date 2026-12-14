@@ -127,9 +127,13 @@ async fn d2_03_watch_pagination_memory_views_and_stop_id_invalidation() {
                 format!(
                     "{tok}^done,memory=[{{begin=\"0x20000000\",offset=\"0x00000000\",end=\"0x20000010\",contents=\"{hex}\"}}]\n"
                 )
+            } else if rest.starts_with("-stack-list-frames") {
+                format!(
+                    "{tok}^done,stack=[frame={{level=\"0\",func=\"main\",file=\"main.c\",line=\"24\"}}]\n"
+                )
             } else if rest.starts_with("-exec-next") {
                 format!(
-                    "{tok}^running\n*running,thread-id=\"all\"\n*stopped,reason=\"end-stepping-range\",thread-id=\"1\",frame={{addr=\"0x08000104\",func=\"main\",file=\"main.c\",fullname=\"E:/proj/main.c\",line=\"24\"}}\n"
+                    "{tok}^running\n*running,thread-id=\"all\"\n*stopped,reason=\"end-stepping-range\",thread-id=\"7\",frame={{addr=\"0x08000104\",func=\"main\",file=\"main.c\",fullname=\"E:/proj/main.c\",line=\"24\"}}\n"
                 )
             } else {
                 format!("{tok}^done\n")
@@ -296,6 +300,31 @@ async fn d2_03_watch_pagination_memory_views_and_stop_id_invalidation() {
         DebugEvent::Stopped { stop, .. } => stop,
         _ => unreachable!(),
     };
+    // A new stop can be on another thread. Never query the previous stack
+    // or rely on whichever thread the CLI happens to have selected.
+    cmd_tx.send(DebugCommand::InspectStop(stop1)).unwrap();
+    cmd_tx.send(DebugCommand::InspectStop(stop2)).unwrap();
+    let DebugEvent::Overview(at, overview) =
+        recv_event(&mut evt_rx, |e| matches!(e, DebugEvent::Overview(..))).await
+    else {
+        unreachable!()
+    };
+    assert_eq!(at, stop2);
+    assert_eq!(overview.thread_id.as_deref(), Some("7"));
+    assert_eq!(
+        overview.frames.unwrap()[0].source.as_ref().unwrap().line,
+        24
+    );
+    assert_eq!(
+        seen_commands
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|line| parse_token(line).1)
+            .filter(|cmd| cmd.starts_with("-stack-list-frames"))
+            .collect::<Vec<_>>(),
+        ["-stack-list-frames --thread 7 0 63"]
+    );
     let count_before_stale = seen_commands.lock().unwrap().len();
     // Stale frame1 (stop1) request MUST be ignored without issuing MI traffic!
     cmd_tx

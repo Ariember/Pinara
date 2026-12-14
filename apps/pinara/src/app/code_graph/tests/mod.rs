@@ -1,5 +1,6 @@
 #[cfg(target_os = "windows")]
 mod native;
+mod paused;
 mod sequence;
 
 use super::*;
@@ -27,6 +28,7 @@ fn setup<'a>(
             None,
             WorkbenchConfig {
                 config_dir: Some(root.join(".test-config")),
+                artifact_cache_dir: Some(root.join(".test-artifacts")),
                 auto_probe_tools_on_startup: false,
                 ..WorkbenchConfig::default()
             },
