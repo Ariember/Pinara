@@ -1410,10 +1410,22 @@ fn render_commit_file_row(
         .cursor_pointer()
         .when(is_selected, |row| row.bg(accent_bg.opacity(0.85)))
         .hover(move |s| s.bg(accent_bg))
-        .on_click(cx.listener(move |this, _, window, cx| {
-            this.git_panel.last_selected_file = Some(rel_diff.clone());
-            this.open_git_file_diff(rel_diff.clone(), staging_area.then_some(group), window, cx);
-        }))
+        .on_click(
+            cx.listener(move |this, event: &gpui_kit::ClickEvent, window, cx| {
+                let preview = matches!(
+                    event,
+                    gpui_kit::ClickEvent::Mouse(click) if click.down.click_count == 1
+                ) && this.settings_ui.config.preview_tabs;
+                this.git_panel.last_selected_file = Some(rel_diff.clone());
+                this.open_git_file_diff_with_mode(
+                    rel_diff.clone(),
+                    staging_area.then_some(group),
+                    preview,
+                    window,
+                    cx,
+                );
+            }),
+        )
         .context_menu(move |mut menu, window, cx| {
             let v1 = view_ctx.clone();
             let v2 = view_ctx.clone();
@@ -1434,9 +1446,10 @@ fn render_commit_file_row(
                 .item(PopupMenuItem::new(tr!("git.panel.show_diff")).on_click(
                     move |_, window, cx| {
                         v1.update(cx, |this, cx| {
-                            this.open_git_file_diff(
+                            this.open_git_file_diff_with_mode(
                                 r1.clone(),
                                 staging_area.then_some(group),
+                                false,
                                 window,
                                 cx,
                             );

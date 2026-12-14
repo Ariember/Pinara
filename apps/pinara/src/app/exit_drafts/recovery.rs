@@ -149,6 +149,8 @@ impl PinaraWorkbench {
                     disk_snapshot: None,
                     comparison: Default::default(),
                     comparison_label: None,
+                    comparison_right_label: None,
+                    git_diff: None,
                     pending_comparison: None,
                     is_saving: false,
                     delayed_save: None,

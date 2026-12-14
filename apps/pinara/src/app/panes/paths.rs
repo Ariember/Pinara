@@ -25,11 +25,16 @@ impl PinaraWorkbench {
         command: PaneCommand,
         cx: &mut Context<Self>,
     ) {
-        let text = self
-            .tabs
-            .get(&id)
-            .filter(|tab| !tab.meta.is_untitled)
-            .and_then(|tab| path_text(&tab.meta.path, self.workspace_root_path(), command));
+        let text = self.tabs.get(&id).and_then(|tab| {
+            let target = if let Some(git_diff) = &tab.git_diff {
+                &git_diff.abs_path
+            } else if !tab.meta.is_untitled {
+                &tab.meta.path
+            } else {
+                return None;
+            };
+            path_text(target, self.workspace_root_path(), command)
+        });
         let text = text.and_then(|text| match command {
             PaneCommand::CopyAbsolutePath => super::super::file_preferences::path_with_separator(
                 Path::new(&text),

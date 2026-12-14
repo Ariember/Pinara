@@ -1,5 +1,216 @@
+use std::ops::Range;
+
+use gpui_kit::{
+    FontWeight, HighlightStyle, Hsla, Role, SharedString, StyledText, px, relative, uniform_list,
+};
+use pinara_markdown::{MarkdownTheme, SyntaxTheme, TokenKind};
+
 use super::*;
-use gpui_kit::{Role, uniform_list};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CellTone {
+    Context,
+    Removed,
+    Added,
+    EmptyGap,
+}
+
+struct DiffColors {
+    fg: Hsla,
+    muted: Hsla,
+    border: Hsla,
+    gutter_border: Hsla,
+    primary: Hsla,
+    hover_bg: Hsla,
+    fold_bg: Hsla,
+    ctx_gutter_bg: Hsla,
+    empty_bg: Hsla,
+    empty_gutter_bg: Hsla,
+    del_bg: Hsla,
+    del_selected_bg: Hsla,
+    del_gutter_bg: Hsla,
+    del_gutter_fg: Hsla,
+    del_inline_bg: Hsla,
+    add_bg: Hsla,
+    add_selected_bg: Hsla,
+    add_gutter_bg: Hsla,
+    add_gutter_fg: Hsla,
+    add_inline_bg: Hsla,
+}
+
+impl DiffColors {
+    fn from_theme(theme: &gpui_kit::component::Theme) -> Self {
+        let dark = theme.is_dark();
+        let border = theme.border;
+        Self {
+            fg: theme.foreground,
+            muted: theme.muted_foreground,
+            border,
+            gutter_border: border.opacity(if dark { 0.45 } else { 0.55 }),
+            primary: theme.primary,
+            hover_bg: theme.list_hover,
+            fold_bg: theme.muted.opacity(if dark { 0.42 } else { 0.62 }),
+            ctx_gutter_bg: theme.muted.opacity(if dark { 0.18 } else { 0.28 }),
+            empty_bg: theme.muted.opacity(if dark { 0.30 } else { 0.46 }),
+            empty_gutter_bg: theme.muted.opacity(if dark { 0.38 } else { 0.56 }),
+            del_bg: theme.danger.opacity(if dark { 0.13 } else { 0.085 }),
+            del_selected_bg: theme.danger.opacity(if dark { 0.19 } else { 0.13 }),
+            del_gutter_bg: theme.danger.opacity(if dark { 0.22 } else { 0.145 }),
+            del_gutter_fg: theme.danger.opacity(if dark { 0.92 } else { 0.86 }),
+            del_inline_bg: theme.danger.opacity(if dark { 0.35 } else { 0.23 }),
+            add_bg: theme.success.opacity(if dark { 0.13 } else { 0.085 }),
+            add_selected_bg: theme.success.opacity(if dark { 0.19 } else { 0.13 }),
+            add_gutter_bg: theme.success.opacity(if dark { 0.22 } else { 0.145 }),
+            add_gutter_fg: theme.success.opacity(if dark { 0.92 } else { 0.86 }),
+            add_inline_bg: theme.success.opacity(if dark { 0.35 } else { 0.23 }),
+        }
+    }
+}
+
+fn expand_tabs_and_map(raw: &str) -> (SharedString, Option<Vec<usize>>) {
+    if !raw.contains('\t') {
+        return (SharedString::from(raw.to_string()), None);
+    }
+    let mut expanded = String::with_capacity(raw.len() + 12);
+    let mut byte_map = Vec::with_capacity(raw.len() + 1);
+    for (idx, b) in raw.bytes().enumerate() {
+        byte_map.push(expanded.len());
+        if b == b'\t' {
+            expanded.push_str("    ");
+        } else {
+            // Safe to slice original UTF-8 chunks at char boundaries below; push raw byte via char loop instead.
+            let _ = idx;
+        }
+    }
+    // Rebuild cleanly per UTF-8 char so multi-byte characters stay valid while filling exact byte offsets.
+    expanded.clear();
+    byte_map.clear();
+    byte_map.resize(raw.len() + 1, 0);
+    for (byte_idx, ch) in raw.char_indices() {
+        let start_out = expanded.len();
+        for slot in &mut byte_map[byte_idx..byte_idx + ch.len_utf8()] {
+            *slot = start_out;
+        }
+        if ch == '\t' {
+            expanded.push_str("    ");
+        } else {
+            expanded.push(ch);
+        }
+    }
+    byte_map[raw.len()] = expanded.len();
+    (SharedString::from(expanded), Some(byte_map))
+}
+
+fn map_range(range: &Range<usize>, raw_len: usize, map: Option<&[usize]>) -> Option<Range<usize>> {
+    let s = range.start.min(raw_len);
+    let e = range.end.min(raw_len);
+    if s >= e {
+        return None;
+    }
+    let mapped = match map {
+        Some(m) => m[s]..m[e],
+        None => s..e,
+    };
+    (mapped.start < mapped.end).then_some(mapped)
+}
+
+fn build_styled_code_line(
+    raw: &str,
+    syntax_spans: Option<&[(Range<usize>, TokenKind)]>,
+    inline_spans: Option<&[Range<usize>]>,
+    syntax_theme: &SyntaxTheme,
+    inline_bg: Option<Hsla>,
+) -> StyledText {
+    let raw_len = raw.len();
+    let (display, map) = expand_tabs_and_map(raw);
+    let map_ref = map.as_deref();
+    let text_str: &str = display.as_ref();
+
+    let syn_mapped: Vec<(Range<usize>, HighlightStyle)> = syntax_spans
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|(r, kind)| {
+            let mr = map_range(r, raw_len, map_ref)?;
+            (text_str.is_char_boundary(mr.start) && text_str.is_char_boundary(mr.end))
+                .then(|| (mr, kind.highlight_style(syntax_theme)))
+        })
+        .collect();
+
+    let inl_mapped: Vec<Range<usize>> = if inline_bg.is_some() {
+        inline_spans
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|r| {
+                let mr = map_range(r, raw_len, map_ref)?;
+                (text_str.is_char_boundary(mr.start) && text_str.is_char_boundary(mr.end))
+                    .then_some(mr)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    if syn_mapped.is_empty() && inl_mapped.is_empty() {
+        return StyledText::new(display);
+    }
+    if inl_mapped.is_empty() {
+        return StyledText::new(display).with_highlights(syn_mapped);
+    }
+    if syn_mapped.is_empty() {
+        let style = HighlightStyle {
+            background_color: inline_bg,
+            ..Default::default()
+        };
+        return StyledText::new(display)
+            .with_highlights(inl_mapped.into_iter().map(|r| (r, style)));
+    }
+
+    let mut cuts = Vec::with_capacity((syn_mapped.len() + inl_mapped.len()) * 2);
+    for (r, _) in &syn_mapped {
+        cuts.push(r.start);
+        cuts.push(r.end);
+    }
+    for r in &inl_mapped {
+        cuts.push(r.start);
+        cuts.push(r.end);
+    }
+    cuts.sort_unstable();
+    cuts.dedup();
+
+    let mut merged: Vec<(Range<usize>, HighlightStyle)> = Vec::with_capacity(cuts.len());
+    for pair in cuts.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        if a >= b {
+            continue;
+        }
+        let tok_style = syn_mapped
+            .iter()
+            .find_map(|(r, st)| (r.start <= a && b <= r.end).then_some(*st));
+        let has_bg = inl_mapped.iter().any(|r| r.start <= a && b <= r.end);
+        let combined = match (tok_style, has_bg) {
+            (None, false) => continue,
+            (Some(st), false) => st,
+            (None, true) => HighlightStyle {
+                background_color: inline_bg,
+                ..Default::default()
+            },
+            (Some(mut st), true) => {
+                st.background_color = inline_bg;
+                st
+            }
+        };
+        if let Some((last_r, last_st)) = merged.last_mut()
+            && last_r.end == a
+            && *last_st == combined
+        {
+            last_r.end = b;
+        } else {
+            merged.push((a..b, combined));
+        }
+    }
+
+    StyledText::new(display).with_highlights(merged)
+}
 
 impl PinaraWorkbench {
     #[inline(never)]
@@ -12,16 +223,49 @@ impl PinaraWorkbench {
         self.ensure_comparison(doc, cx);
         let inline = self.settings_ui.config.diff_inline;
         let collapse = self.settings_ui.config.diff_collapse_unchanged;
+        let ws_root = self.workspace_root_path().map(Path::to_path_buf);
+
         let tab = self.tabs.get_mut(&doc).unwrap();
+        let is_git_diff = tab.git_diff.is_some();
+        let is_binary = tab.git_diff.as_ref().is_some_and(|d| d.is_binary);
+        let openable_worktree_path = tab
+            .git_diff
+            .as_ref()
+            .filter(|d| d.abs_path.is_file())
+            .map(|d| d.abs_path.clone());
+        let display_path = if let Some(git_diff) = &tab.git_diff {
+            git_diff.display_path.clone()
+        } else if !tab.meta.is_untitled {
+            ws_root
+                .as_deref()
+                .and_then(|root| tab.meta.path.strip_prefix(root).ok())
+                .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_else(|| tab.meta.display_name())
+        } else {
+            tab.meta.display_name()
+        };
+
         let readonly = tab.is_readonly() || !tab.editor.entity().read(cx).is_editable();
+        let is_dirty = tab.meta.is_dirty();
+        let left_label = tab
+            .comparison_label
+            .clone()
+            .unwrap_or_else(|| tr!("editor.comparison.snapshot").to_string());
+        let right_label = if !is_git_diff && is_dirty {
+            tr!("editor.comparison.buffer").to_string()
+        } else {
+            tab.comparison_right_label
+                .clone()
+                .unwrap_or_else(|| tr!("editor.comparison.buffer").to_string())
+        };
+
         let state = &mut tab.comparison;
+        let show_editor = !is_git_diff && state.show_editor;
         if state.presentation != Some((inline, collapse)) {
-            state.rows = Arc::new(
-                state
-                    .result
-                    .as_ref()
-                    .map_or_else(Vec::new, |result| result.visible_rows(inline, collapse)),
-            );
+            let expanded = &state.expanded_sections;
+            state.rows = Arc::new(state.result.as_ref().map_or_else(Vec::new, |result| {
+                result.visible_rows_with_expanded(inline, collapse, expanded)
+            }));
             state.presentation = Some((inline, collapse));
             if let Some(index) = state.selected
                 && let Some(row) = state.rows.iter().position(|row| row.hunk == Some(index))
@@ -30,45 +274,141 @@ impl PinaraWorkbench {
             }
         }
         let pending = state.worker.is_some();
-        let count = state.result.as_ref().map_or(0, |result| result.hunks.len());
+        let (count, added_lines, removed_lines) = state.result.as_ref().map_or((0, 0, 0), |r| {
+            (r.hunks.len(), r.added_lines, r.removed_lines)
+        });
+        let has_result = state.result.is_some();
+        let failure = state.failure;
         let selected = state.selected;
         let composing = tab.editor.is_composing(cx);
-        let status = if let Some(failure) = state.failure {
-            match failure {
+
+        let theme = cx.theme();
+        let dark = theme.is_dark();
+        let border = theme.border;
+        let muted = theme.muted_foreground;
+        let fg = theme.foreground;
+        let warning_fg = theme.warning;
+        let primary = theme.primary;
+        let header_bg = theme.title_bar;
+        let pill_bg = theme.muted.opacity(if dark { 0.55 } else { 0.72 });
+        let subheader_bg = theme.muted.opacity(if dark { 0.24 } else { 0.36 });
+        let danger_dot = theme.danger.opacity(0.8);
+        let success_dot = theme.success.opacity(0.8);
+
+        let (status_text, is_error_status) = if is_binary {
+            (String::new(), false)
+        } else if let Some(fail) = failure {
+            let msg = match fail {
                 Failure::TooLarge => tr!("editor.comparison.limit").to_string(),
                 Failure::Timeout => tr!("editor.comparison.timeout").to_string(),
                 Failure::Cancelled | Failure::Worker => tr!("editor.comparison.failed").to_string(),
-            }
+            };
+            (msg, true)
         } else if pending {
-            tr!("editor.comparison.computing").to_string()
+            (tr!("editor.comparison.computing").to_string(), false)
         } else if count == 0 {
-            tr!("editor.comparison.equal").to_string()
-        } else {
-            tr!(
-                "editor.comparison.position",
-                current = selected.map_or(0, |index| index + 1),
-                total = count
+            (tr!("editor.comparison.no_changes_badge").to_string(), false)
+        } else if let Some(idx) = selected {
+            (
+                tr!(
+                    "editor.comparison.hunk_counter",
+                    current = idx + 1,
+                    total = count
+                ),
+                false,
             )
+        } else {
+            (tr!("editor.comparison.hunk_total", total = count), false)
         };
-        let label = tab
-            .comparison_label
-            .clone()
-            .unwrap_or_else(|| tr!("editor.comparison.snapshot").to_string());
-        let toolbar = h_flex()
-            .w_full()
+
+        let line_stats_el = (has_result && !is_binary)
+            .then(|| crate::panels::git::render_line_stats(added_lines, removed_lines, cx))
+            .flatten();
+
+        let toolbar_left = h_flex()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .gap_2()
+            .child(PinaraIcon::FileDiff.sized(14.).text_color(primary))
+            .child(
+                div()
+                    .text_xs()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(fg)
+                    .truncate()
+                    .child(display_path),
+            )
+            .child(
+                h_flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .h(px(19.))
+                    .px(px(7.))
+                    .rounded(px(5.))
+                    .bg(pill_bg)
+                    .border_1()
+                    .border_color(border.opacity(0.6))
+                    .text_size(px(11.))
+                    .text_color(muted)
+                    .child(format!("{left_label} → {right_label}")),
+            )
+            .children(line_stats_el)
+            .when(!status_text.is_empty(), |row| {
+                row.child(
+                    div()
+                        .flex_shrink_0()
+                        .text_size(px(11.))
+                        .text_color(if is_error_status { warning_fg } else { muted })
+                        .child(status_text.clone()),
+                )
+            });
+
+        let toolbar_right = h_flex()
+            .flex_shrink_0()
+            .items_center()
             .gap_1()
-            .px_2()
-            .py_1()
-            .flex_wrap()
+            .child(
+                Button::new(("comparison-prev", doc.0))
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_COMPACT))
+                    .icon(PinaraIcon::ArrowUp)
+                    .tooltip(tr!("editor.comparison.previous"))
+                    .disabled(count == 0 || pending || composing || is_binary)
+                    .on_click(cx.listener(move |wb, _, window, cx| {
+                        wb.activate_tab(doc, window, cx);
+                        wb.step_comparison(true, window, cx);
+                    })),
+            )
+            .child(
+                Button::new(("comparison-next", doc.0))
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_COMPACT))
+                    .icon(PinaraIcon::ArrowDown)
+                    .tooltip(tr!("editor.comparison.next"))
+                    .disabled(count == 0 || pending || composing || is_binary)
+                    .on_click(cx.listener(move |wb, _, window, cx| {
+                        wb.activate_tab(doc, window, cx);
+                        wb.step_comparison(false, window, cx);
+                    })),
+            )
+            .child(div().w(px(1.)).h(px(14.)).mx_0p5().bg(border))
             .child(
                 Button::new(("comparison-layout", doc.0))
                     .small()
                     .ghost()
+                    .icon(PinaraIcon::SplitView)
                     .label(if inline {
+                        tr!("editor.comparison.layout_side_short")
+                    } else {
+                        tr!("editor.comparison.layout_inline_short")
+                    })
+                    .tooltip(if inline {
                         tr!("editor.comparison.side")
                     } else {
                         tr!("editor.comparison.inline")
                     })
+                    .disabled(is_binary)
                     .on_click(cx.listener(|wb, _, window, cx| {
                         wb.update_app_settings(
                             |settings| settings.diff_inline = !settings.diff_inline,
@@ -81,12 +421,22 @@ impl PinaraWorkbench {
                 Button::new(("comparison-collapse", doc.0))
                     .small()
                     .ghost()
+                    .icon(PinaraIcon::ChevronsUpDown)
                     .label(if collapse {
+                        tr!("editor.comparison.expand_short")
+                    } else {
+                        tr!("editor.comparison.collapse_short")
+                    })
+                    .tooltip(if collapse {
                         tr!("editor.comparison.expand")
                     } else {
                         tr!("editor.comparison.collapse")
                     })
-                    .on_click(cx.listener(|wb, _, window, cx| {
+                    .disabled(is_binary)
+                    .on_click(cx.listener(move |wb, _, window, cx| {
+                        if let Some(tab) = wb.tabs.get_mut(&doc) {
+                            tab.comparison.expanded_sections.clear();
+                        }
                         wb.update_app_settings(
                             |settings| {
                                 settings.diff_collapse_unchanged = !settings.diff_collapse_unchanged
@@ -96,85 +446,220 @@ impl PinaraWorkbench {
                         )
                     })),
             )
+            .when(!is_git_diff, |bar| {
+                bar.child(
+                    Button::new(("comparison-restore", doc.0))
+                        .small()
+                        .ghost()
+                        .icon(PinaraIcon::Undo)
+                        .label(tr!("editor.comparison.restore_short"))
+                        .tooltip(tr!("editor.comparison.restore"))
+                        .disabled(
+                            selected.is_none() || count == 0 || pending || readonly || composing,
+                        )
+                        .on_click(cx.listener(move |wb, _, window, cx| {
+                            wb.activate_tab(doc, window, cx);
+                            wb.restore_comparison_hunk(window, cx);
+                        })),
+                )
+                .child(
+                    Button::new(("comparison-toggle-editor", doc.0))
+                        .small()
+                        .ghost()
+                        .icon(PinaraIcon::Code)
+                        .label(if show_editor {
+                            tr!("editor.comparison.hide_editor")
+                        } else {
+                            tr!("editor.comparison.toggle_editor")
+                        })
+                        .tooltip(tr!("editor.comparison.edit_below"))
+                        .on_click(cx.listener(move |wb, _, window, cx| {
+                            if let Some(tab) = wb.tabs.get_mut(&doc) {
+                                let next = !tab.comparison.show_editor;
+                                tab.comparison.show_editor = next;
+                                if next {
+                                    let entity = tab.editor.entity().clone();
+                                    entity.update(cx, |state, cx| state.focus(window, cx));
+                                }
+                            }
+                            cx.notify();
+                        })),
+                )
+            })
+            .when_some(openable_worktree_path, |bar, target_path| {
+                bar.child(
+                    Button::new(("comparison-open-file", doc.0))
+                        .small()
+                        .ghost()
+                        .icon(PinaraIcon::Code)
+                        .label(tr!("editor.comparison.open_file"))
+                        .on_click(cx.listener(move |wb, _, window, cx| {
+                            wb.open_permanent_pane_path(target_path.clone(), window, cx);
+                        })),
+                )
+            })
+            .child(div().w(px(1.)).h(px(14.)).mx_0p5().bg(border))
             .child(
-                Button::new(("comparison-prev", doc.0))
-                    .small()
+                Button::new(("comparison-close", doc.0))
                     .ghost()
-                    .label(tr!("editor.comparison.previous"))
-                    .disabled(count == 0 || pending || composing)
+                    .with_size(px(ui::ICON_BTN_COMPACT))
+                    .icon(PinaraIcon::Close)
+                    .tooltip(if is_git_diff {
+                        tr!("editor.comparison.close_diff_tab")
+                    } else {
+                        tr!("editor.comparison.close_diff")
+                    })
                     .on_click(cx.listener(move |wb, _, window, cx| {
-                        wb.activate_tab(doc, window, cx);
-                        wb.step_comparison(true, window, cx);
-                    })),
-            )
-            .child(
-                Button::new(("comparison-next", doc.0))
-                    .small()
-                    .ghost()
-                    .label(tr!("editor.comparison.next"))
-                    .disabled(count == 0 || pending || composing)
-                    .on_click(cx.listener(move |wb, _, window, cx| {
-                        wb.activate_tab(doc, window, cx);
-                        wb.step_comparison(false, window, cx);
-                    })),
-            )
-            .child(
-                Button::new(("comparison-restore", doc.0))
-                    .small()
-                    .ghost()
-                    .label(tr!("editor.comparison.restore"))
-                    .disabled(selected.is_none() || count == 0 || pending || readonly || composing)
-                    .on_click(cx.listener(move |wb, _, window, cx| {
-                        wb.activate_tab(doc, window, cx);
-                        wb.restore_comparison_hunk(window, cx);
+                        if wb.tabs.get(&doc).is_some_and(|t| t.git_diff.is_some()) {
+                            wb.request_close_tab(doc, window, cx);
+                        } else if let Some(tab) = wb.tabs.get_mut(&doc) {
+                            tab.set_comparison(None);
+                            let entity = tab.editor.entity().clone();
+                            entity.update(cx, |state, cx| state.focus(window, cx));
+                            cx.notify();
+                        }
                     })),
             );
-        let body = self.comparison_rows(doc, inline, cx);
-        v_flex()
+
+        let header = h_flex()
+            .w_full()
+            .h(px(34.))
+            .px_3()
+            .gap_2()
+            .items_center()
+            .justify_between()
+            .bg(header_bg)
+            .border_b_1()
+            .border_color(border)
+            .child(toolbar_left)
+            .child(toolbar_right);
+
+        let column_header = (!inline && !is_binary).then(|| {
+            h_flex()
+                .w_full()
+                .h(px(24.))
+                .bg(subheader_bg)
+                .border_b_1()
+                .border_color(border)
+                .text_size(px(11.5))
+                .text_color(muted)
+                .child(
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .px_3()
+                        .gap_1p5()
+                        .items_center()
+                        .child(div().size(px(6.)).rounded_full().bg(danger_dot))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .truncate()
+                                .child(left_label),
+                        ),
+                )
+                .child(div().w(px(1.)).h_full().bg(border))
+                .child(
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .px_3()
+                        .gap_1p5()
+                        .items_center()
+                        .child(div().size(px(6.)).rounded_full().bg(success_dot))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .truncate()
+                                .child(right_label),
+                        ),
+                )
+        });
+
+        let body = if is_binary {
+            v_flex()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .gap_2()
+                .text_color(muted)
+                .child(PinaraIcon::FileBinary.sized(24.).text_color(muted))
+                .child(
+                    div()
+                        .text_sm()
+                        .child(tr!("editor.comparison.binary_unsupported")),
+                )
+                .into_any_element()
+        } else if failure.is_some() {
+            v_flex()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .px_4()
+                .text_sm()
+                .text_color(warning_fg)
+                .child(status_text)
+                .into_any_element()
+        } else if !has_result && pending {
+            v_flex()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .text_sm()
+                .text_color(muted)
+                .child(tr!("editor.comparison.computing"))
+                .into_any_element()
+        } else {
+            self.comparison_rows(doc, inline, cx)
+        };
+
+        let root = v_flex()
+            .id(("comparison-view", doc.0))
             .size_full()
             .min_h_0()
             .min_w_0()
             .overflow_hidden()
-            .child(toolbar)
-            .child(
+            .bg(cx.theme().background)
+            .child(header)
+            .children(column_header);
+
+        if show_editor {
+            root.child(
                 div()
-                    .px_2()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(status),
-            )
-            .child(
-                h_flex()
-                    .px_2()
-                    .gap_2()
-                    .text_xs()
-                    .child(div().flex_1().truncate().child(label))
-                    .child(
-                        div()
-                            .flex_1()
-                            .truncate()
-                            .child(tr!("editor.comparison.buffer")),
-                    ),
-            )
-            .child(
-                div()
-                    .h(relative(0.42))
-                    .min_h(px(60.))
+                    .h(relative(0.46))
+                    .min_h(px(96.))
                     .w_full()
                     .overflow_hidden()
                     .child(body),
             )
             .child(
-                div()
+                h_flex()
+                    .h(px(24.))
+                    .px_3()
+                    .items_center()
+                    .bg(subheader_bg)
                     .border_t_1()
-                    .border_color(cx.theme().border)
-                    .px_2()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .border_b_1()
+                    .border_color(border)
+                    .text_size(px(11.))
+                    .text_color(muted)
                     .child(tr!("editor.comparison.edit_below")),
             )
             .child(div().flex_1().min_h_0().w_full().child(editor))
             .into_any_element()
+        } else {
+            root.child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .overflow_hidden()
+                    .child(body),
+            )
+            .into_any_element()
+        }
     }
 
     fn comparison_rows(&self, doc: DocumentId, inline: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -182,15 +667,39 @@ impl PinaraWorkbench {
         let Some(result) = state.result.clone() else {
             return div().into_any_element();
         };
+        if state.rows.is_empty() {
+            let muted = cx.theme().muted_foreground;
+            return v_flex()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .text_sm()
+                .text_color(muted)
+                .child(tr!("editor.comparison.equal"))
+                .into_any_element();
+        }
         let rows = state.rows.clone();
+        let syntax = state.syntax.clone();
         let selected = state.selected;
         let key = state.key;
-        let accent = cx.theme().list_active;
-        let muted = cx.theme().muted_foreground;
-        let foreground = cx.theme().foreground;
-        let border = cx.theme().border;
-        let font = crate::ui::resolved_editor_font_family(&self.settings_ui.config);
+        let colors = DiffColors::from_theme(cx.theme());
+        let syntax_theme = if cx.theme().is_dark() {
+            MarkdownTheme::dark().syntax
+        } else {
+            MarkdownTheme::light().syntax
+        };
+        let cfg = &self.settings_ui.config;
+        let font = crate::ui::resolved_editor_font_family(cfg);
+        let font_px = cfg.editor_font_size.clamp(
+            pinara_core::MIN_EDITOR_FONT_SIZE,
+            pinara_core::MAX_EDITOR_FONT_SIZE,
+        ) as f32
+            * f32::from(cfg.ui_zoom_percent)
+            / 100.;
+        let row_h = (font_px * 1.62).round().max(22.);
+        let gutter_font_px = (font_px - 1.5).max(10.5);
         let row_id = SharedString::from(format!("comparison-row-{}", doc.0));
+
         uniform_list(
             ("comparison-lines", doc.0),
             rows.len(),
@@ -199,8 +708,57 @@ impl PinaraWorkbench {
                     .map(|index| {
                         let row = &rows[index];
                         let hunk = row.hunk;
+                        let is_selected = hunk.is_some() && hunk == selected;
+
+                        if row.hidden > 0 {
+                            let section_start = row.section_start;
+                            let gutter_w = if inline { px(102.) } else { px(62.) };
+                            return h_flex()
+                                .id(SharedString::from(format!("{row_id}-{index}")))
+                                .test_support()
+                                .role(Role::ListItem)
+                                .h(px(24.))
+                                .w_full()
+                                .min_w_0()
+                                .items_center()
+                                .bg(colors.fold_bg)
+                                .cursor_pointer()
+                                .hover(move |s| s.bg(colors.hover_bg))
+                                .on_click(cx.listener(move |wb, _, _, cx| {
+                                    wb.expand_comparison_section(doc, section_start, cx);
+                                }))
+                                .child(
+                                    h_flex()
+                                        .w(gutter_w)
+                                        .h_full()
+                                        .flex_shrink_0()
+                                        .items_center()
+                                        .justify_center()
+                                        .border_r_1()
+                                        .border_color(colors.gutter_border)
+                                        .child(
+                                            PinaraIcon::ChevronsUpDown
+                                                .sized(12.)
+                                                .text_color(colors.muted),
+                                        ),
+                                )
+                                .child(
+                                    h_flex()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .px_3()
+                                        .gap_2()
+                                        .items_center()
+                                        .text_size(px(11.5))
+                                        .text_color(colors.muted)
+                                        .child(tr!("editor.comparison.hidden", count = row.hidden)),
+                                )
+                                .into_any_element();
+                        }
+
                         let old = row.old.map(|line| {
                             (
+                                line,
                                 line + 1,
                                 result.old[result.old_lines[line].clone()]
                                     .trim_end_matches(['\r', '\n']),
@@ -208,22 +766,25 @@ impl PinaraWorkbench {
                         });
                         let new = row.new.map(|line| {
                             (
+                                line,
                                 line + 1,
                                 result.new[result.new_lines[line].clone()]
                                     .trim_end_matches(['\r', '\n']),
                             )
                         });
+
                         let line = h_flex()
                             .id(SharedString::from(format!("{row_id}-{index}")))
                             .test_support()
                             .role(Role::ListItem)
-                            .aria_selected(hunk.is_some() && hunk == selected)
-                            .h(px(22.))
+                            .aria_selected(is_selected)
+                            .relative()
+                            .h(px(row_h))
                             .w_full()
                             .min_w_0()
+                            .items_center()
                             .font_family(font.clone())
-                            .text_sm()
-                            .when(hunk.is_some() && hunk == selected, |row| row.bg(accent))
+                            .text_size(px(font_px))
                             .when(hunk.is_some(), |row| row.cursor_pointer())
                             .on_click(cx.listener(move |wb, _, window, cx| {
                                 if let Some(hunk) = hunk
@@ -235,44 +796,248 @@ impl PinaraWorkbench {
                                     wb.select_comparison_hunk(doc, hunk, window, cx);
                                 }
                             }));
-                        if row.hidden > 0 {
-                            return line
-                                .text_color(muted)
-                                .px_2()
-                                .child(tr!("editor.comparison.hidden", count = row.hidden))
-                                .into_any_element();
-                        }
-                        let cell = |value: Option<(usize, &str)>, sign: &'static str| {
-                            h_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .gap_2()
-                                .px_2()
-                                .child(div().w(px(56.)).flex_shrink_0().text_color(muted).child(
-                                    value.map_or_else(String::new, |(line, _)| {
-                                        format!("{sign}{line}")
-                                    }),
-                                ))
-                                .child(div().min_w_0().truncate().text_color(foreground).child(
-                                    value.map_or_else(String::new, |(_, text)| text.to_string()),
-                                ))
-                        };
-                        if inline {
-                            let sign = if hunk.is_none() {
-                                " "
-                            } else if old.is_some() {
-                                "−"
-                            } else {
-                                "+"
+
+                        let render_side_cell =
+                            |value: Option<(usize, usize, &str)>, tone: CellTone, is_old: bool| {
+                                let (cell_bg, gutter_bg, gutter_fg, sign, inline_bg) = match tone {
+                                    CellTone::Context => (
+                                        None,
+                                        colors.ctx_gutter_bg,
+                                        colors.muted.opacity(0.78),
+                                        " ",
+                                        None,
+                                    ),
+                                    CellTone::Removed => (
+                                        Some(if is_selected {
+                                            colors.del_selected_bg
+                                        } else {
+                                            colors.del_bg
+                                        }),
+                                        colors.del_gutter_bg,
+                                        colors.del_gutter_fg,
+                                        "−",
+                                        Some(colors.del_inline_bg),
+                                    ),
+                                    CellTone::Added => (
+                                        Some(if is_selected {
+                                            colors.add_selected_bg
+                                        } else {
+                                            colors.add_bg
+                                        }),
+                                        colors.add_gutter_bg,
+                                        colors.add_gutter_fg,
+                                        "+",
+                                        Some(colors.add_inline_bg),
+                                    ),
+                                    CellTone::EmptyGap => (
+                                        Some(colors.empty_bg),
+                                        colors.empty_gutter_bg,
+                                        colors.muted.opacity(0.4),
+                                        " ",
+                                        None,
+                                    ),
+                                };
+
+                                let code_el = if let Some((line_idx, _, text)) = value {
+                                    let syn_spans = syntax.as_ref().and_then(|syn| {
+                                        if is_old {
+                                            syn.old.get(line_idx).map(Vec::as_slice)
+                                        } else {
+                                            syn.new.get(line_idx).map(Vec::as_slice)
+                                        }
+                                    });
+                                    let inl_spans = if is_old {
+                                        result.old_inline.get(&line_idx).map(Vec::as_slice)
+                                    } else {
+                                        result.new_inline.get(&line_idx).map(Vec::as_slice)
+                                    };
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .pl(px(10.))
+                                        .pr_2()
+                                        .overflow_hidden()
+                                        .whitespace_nowrap()
+                                        .text_color(colors.fg)
+                                        .child(build_styled_code_line(
+                                            text,
+                                            syn_spans,
+                                            inl_spans,
+                                            &syntax_theme,
+                                            inline_bg,
+                                        ))
+                                } else {
+                                    div().flex_1().min_w_0()
+                                };
+
+                                h_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .h_full()
+                                    .items_center()
+                                    .overflow_hidden()
+                                    .when_some(cell_bg, |el, bg| el.bg(bg))
+                                    .child(
+                                        h_flex()
+                                            .w(px(62.))
+                                            .h_full()
+                                            .flex_shrink_0()
+                                            .items_center()
+                                            .bg(gutter_bg)
+                                            .border_r_1()
+                                            .border_color(colors.gutter_border)
+                                            .text_size(px(gutter_font_px))
+                                            .text_color(gutter_fg)
+                                            .child(
+                                                h_flex().w(px(44.)).pr(px(6.)).justify_end().child(
+                                                    value
+                                                        .map_or_else(String::new, |(_, num, _)| {
+                                                            num.to_string()
+                                                        }),
+                                                ),
+                                            )
+                                            .child(
+                                                h_flex()
+                                                    .w(px(18.))
+                                                    .justify_center()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .child(if value.is_some() { sign } else { "" }),
+                                            ),
+                                    )
+                                    .child(code_el)
                             };
-                            line.child(cell(new.or(old), sign)).into_any_element()
+
+                        let row_el = if inline {
+                            let (tone, is_old, active_val) = if hunk.is_none() {
+                                (CellTone::Context, false, new.or(old))
+                            } else if old.is_some() {
+                                (CellTone::Removed, true, old)
+                            } else {
+                                (CellTone::Added, false, new)
+                            };
+                            let (cell_bg, gutter_bg, gutter_fg, sign, inline_bg) = match tone {
+                                CellTone::Context => (
+                                    None,
+                                    colors.ctx_gutter_bg,
+                                    colors.muted.opacity(0.78),
+                                    " ",
+                                    None,
+                                ),
+                                CellTone::Removed => (
+                                    Some(if is_selected {
+                                        colors.del_selected_bg
+                                    } else {
+                                        colors.del_bg
+                                    }),
+                                    colors.del_gutter_bg,
+                                    colors.del_gutter_fg,
+                                    "−",
+                                    Some(colors.del_inline_bg),
+                                ),
+                                CellTone::Added | CellTone::EmptyGap => (
+                                    Some(if is_selected {
+                                        colors.add_selected_bg
+                                    } else {
+                                        colors.add_bg
+                                    }),
+                                    colors.add_gutter_bg,
+                                    colors.add_gutter_fg,
+                                    "+",
+                                    Some(colors.add_inline_bg),
+                                ),
+                            };
+                            let code_el = if let Some((line_idx, _, text)) = active_val {
+                                let syn_spans = syntax.as_ref().and_then(|syn| {
+                                    if is_old {
+                                        syn.old.get(line_idx).map(Vec::as_slice)
+                                    } else {
+                                        syn.new.get(line_idx).map(Vec::as_slice)
+                                    }
+                                });
+                                let inl_spans = if is_old {
+                                    result.old_inline.get(&line_idx).map(Vec::as_slice)
+                                } else {
+                                    result.new_inline.get(&line_idx).map(Vec::as_slice)
+                                };
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .pl(px(10.))
+                                    .pr_2()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_color(colors.fg)
+                                    .child(build_styled_code_line(
+                                        text,
+                                        syn_spans,
+                                        inl_spans,
+                                        &syntax_theme,
+                                        inline_bg,
+                                    ))
+                            } else {
+                                div().flex_1().min_w_0()
+                            };
+
+                            line.when_some(cell_bg, |el, bg| el.bg(bg))
+                                .child(
+                                    h_flex()
+                                        .w(px(102.))
+                                        .h_full()
+                                        .flex_shrink_0()
+                                        .items_center()
+                                        .bg(gutter_bg)
+                                        .border_r_1()
+                                        .border_color(colors.gutter_border)
+                                        .text_size(px(gutter_font_px))
+                                        .text_color(gutter_fg)
+                                        .child(h_flex().w(px(42.)).pr(px(5.)).justify_end().child(
+                                            old.map_or_else(String::new, |(_, n, _)| n.to_string()),
+                                        ))
+                                        .child(h_flex().w(px(42.)).pr(px(5.)).justify_end().child(
+                                            new.map_or_else(String::new, |(_, n, _)| n.to_string()),
+                                        ))
+                                        .child(
+                                            h_flex()
+                                                .w(px(18.))
+                                                .justify_center()
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .child(sign),
+                                        ),
+                                )
+                                .child(code_el)
                         } else {
-                            line.child(cell(old, if hunk.is_some() { "−" } else { " " }))
-                                .child(div().w(px(1.)).h_full().bg(border))
-                                .child(cell(new, if hunk.is_some() { "+" } else { " " }))
-                                .into_any_element()
-                        }
+                            let left_tone = if hunk.is_none() {
+                                CellTone::Context
+                            } else if old.is_some() {
+                                CellTone::Removed
+                            } else {
+                                CellTone::EmptyGap
+                            };
+                            let right_tone = if hunk.is_none() {
+                                CellTone::Context
+                            } else if new.is_some() {
+                                CellTone::Added
+                            } else {
+                                CellTone::EmptyGap
+                            };
+                            line.child(render_side_cell(old, left_tone, true))
+                                .child(div().w(px(1.)).h_full().flex_shrink_0().bg(colors.border))
+                                .child(render_side_cell(new, right_tone, false))
+                        };
+
+                        row_el
+                            .when(is_selected, |row| {
+                                row.child(
+                                    div()
+                                        .absolute()
+                                        .left_0()
+                                        .top_0()
+                                        .bottom_0()
+                                        .w(px(2.5))
+                                        .bg(colors.primary),
+                                )
+                            })
+                            .into_any_element()
                     })
                     .collect::<Vec<_>>()
             }),

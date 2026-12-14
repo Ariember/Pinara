@@ -9,9 +9,36 @@ use super::*;
 use gpui_kit::{EntityId, UniformListScrollHandle};
 use model::{Difference, Failure, Row};
 use pinara_core::tr;
+use std::collections::HashSet;
+use std::ops::Range;
 use std::sync::Arc;
 
 static COMPUTATIONS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+const MAX_SYNTAX_BYTES: usize = 256 * 1024;
+
+pub(crate) struct DiffSyntax {
+    pub old: Vec<Vec<(Range<usize>, pinara_markdown::TokenKind)>>,
+    pub new: Vec<Vec<(Range<usize>, pinara_markdown::TokenKind)>>,
+}
+
+fn highlight_lines(lang: &str, text: &str) -> Vec<Vec<(Range<usize>, pinara_markdown::TokenKind)>> {
+    if text.is_empty() {
+        return Vec::new();
+    }
+    let fence = match lang {
+        "plaintext" | "asm" | "ld" => return Vec::new(),
+        other => other,
+    };
+    pinara_markdown::highlight_code(Some(fence), text)
+        .into_iter()
+        .map(|line| {
+            line.spans
+                .into_iter()
+                .filter(|(r, kind)| !r.is_empty() && *kind != pinara_markdown::TokenKind::Plain)
+                .collect()
+        })
+        .collect()
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct InputKey {
@@ -43,17 +70,38 @@ impl Drop for Worker {
     }
 }
 
-#[derive(Default)]
 pub(crate) struct ComparisonState {
     key: Option<InputKey>,
     worker: Option<Worker>,
     result: Option<Arc<Difference>>,
+    syntax: Option<Arc<DiffSyntax>>,
     failure: Option<Failure>,
     selected: Option<usize>,
     rows: Arc<Vec<Row>>,
     presentation: Option<(bool, bool)>,
+    expanded_sections: HashSet<usize>,
+    show_editor: bool,
     scroll: UniformListScrollHandle,
     restored_after_version: Option<u64>,
+}
+
+impl Default for ComparisonState {
+    fn default() -> Self {
+        Self {
+            key: None,
+            worker: None,
+            result: None,
+            syntax: None,
+            failure: None,
+            selected: None,
+            rows: Arc::new(Vec::new()),
+            presentation: None,
+            expanded_sections: HashSet::new(),
+            show_editor: true,
+            scroll: UniformListScrollHandle::default(),
+            restored_after_version: None,
+        }
+    }
 }
 
 impl ComparisonState {
@@ -62,10 +110,16 @@ impl ComparisonState {
             .is_some_and(|version| meta.saved_version <= version)
     }
 
+    pub(crate) fn set_show_editor(&mut self, show: bool) {
+        self.show_editor = show;
+    }
+
     pub(crate) fn reset_diff(&mut self) {
         let restored_after_version = self.restored_after_version;
+        let show_editor = self.show_editor;
         *self = Self {
             restored_after_version,
+            show_editor,
             ..Self::default()
         };
     }
@@ -86,10 +140,13 @@ impl PinaraWorkbench {
         tab.comparison.worker = None;
         tab.comparison.key = Some(key);
         tab.comparison.result = None;
+        tab.comparison.syntax = None;
         tab.comparison.failure = None;
         tab.comparison.selected = None;
         tab.comparison.rows = Arc::new(Vec::new());
         tab.comparison.presentation = None;
+        tab.comparison.expanded_sections.clear();
+        let lang = tab.editor.language_id().to_string();
         let left = tab.disk_snapshot.as_ref().unwrap().entity().read(cx).text();
         let right = tab.editor.entity().read(cx).text();
         if left.len() > model::MAX_BYTES || right.len() > model::MAX_BYTES {
@@ -102,7 +159,7 @@ impl PinaraWorkbench {
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.runtime.handle().spawn(async move {
             let work = async {
-                tokio::time::sleep(Duration::from_millis(100)).await;
+                tokio::time::sleep(Duration::from_millis(60)).await;
                 let permit = COMPUTATIONS.acquire().await.map_err(|_| Failure::Worker)?;
                 let check = worker_cancel.clone();
                 tokio::task::spawn_blocking(move || {
@@ -110,7 +167,14 @@ impl PinaraWorkbench {
                     if check.is_cancelled() {
                         return Err(Failure::Cancelled);
                     }
-                    model::compute(left.to_string(), right.to_string(), &check)
+                    let diff = model::compute(left.to_string(), right.to_string(), &check)?;
+                    let syntax = (!check.is_cancelled()
+                        && diff.old.len() + diff.new.len() <= MAX_SYNTAX_BYTES)
+                        .then(|| DiffSyntax {
+                            old: highlight_lines(&lang, &diff.old),
+                            new: highlight_lines(&lang, &diff.new),
+                        });
+                    Ok((diff, syntax))
                 })
                 .await
                 .map_err(|_| Failure::Worker)?
@@ -139,8 +203,9 @@ impl PinaraWorkbench {
                 }
                 tab.comparison.worker = None;
                 match result {
-                    Ok(result) if matches_text(tab, &result, cx) => {
+                    Ok((result, syntax)) if matches_text(tab, &result, cx) => {
                         tab.comparison.result = Some(Arc::new(result));
+                        tab.comparison.syntax = syntax.map(Arc::new);
                         tab.comparison.presentation = None;
                     }
                     Ok(_) => {
@@ -232,11 +297,25 @@ impl PinaraWorkbench {
         let Some(tab) = self.tabs.get_mut(&doc) else {
             return;
         };
-        let error = restore(tab, window, cx).err();
-        if let Some(error) = error {
-            self.report_error(error.to_string());
+        match restore(tab, window, cx) {
+            Ok(()) => tab.comparison.show_editor = true,
+            Err(error) => self.report_error(error.to_string()),
         }
         cx.notify();
+    }
+
+    pub(super) fn expand_comparison_section(
+        &mut self,
+        doc: DocumentId,
+        section_start: usize,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(tab) = self.tabs.get_mut(&doc)
+            && tab.comparison.expanded_sections.insert(section_start)
+        {
+            tab.comparison.presentation = None;
+            cx.notify();
+        }
     }
 }
 

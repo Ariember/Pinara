@@ -28,58 +28,6 @@ pub fn render_git_modal_dialog(
     _window: &mut Window,
     cx: &mut Context<PinaraWorkbench>,
 ) -> Option<AnyElement> {
-    if let Some(diff) = &wb.git_panel.comparison {
-        let index = tr!("workbench.actions.git_staged_label");
-        let left = if diff.from_index { index } else { "Git HEAD" };
-        let right = if diff.staged {
-            index
-        } else {
-            tr!("workbench.window.workspace")
-        };
-        let (left, right) = diff
-            .revisions
-            .as_ref()
-            .map(|(left, right)| (left.clone(), right.clone()))
-            .unwrap_or_else(|| (left.to_string(), right.to_string()));
-        let pane = |label, editor: &crate::editor::EditorAdapter| {
-            v_flex().flex_1().min_w_0().h_full().child(label).child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .child(editor.render_element(true, cx)),
-            )
-        };
-        return Some(
-            v_flex()
-                .id("git-file-comparison")
-                .absolute()
-                .inset_0()
-                .occlude()
-                .bg(cx.theme().background)
-                .p_3()
-                .gap_2()
-                .child(
-                    h_flex().justify_between().child(diff.path.clone()).child(
-                        Button::new("git-comparison-close")
-                            .ghost()
-                            .icon(PinaraIcon::Close)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.git_panel.cancel_comparison();
-                                cx.notify();
-                            })),
-                    ),
-                )
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_h_0()
-                        .gap_2()
-                        .child(pane(left, &diff.left))
-                        .child(pane(right, &diff.right)),
-                )
-                .into_any_element(),
-        );
-    }
     let modal = wb.git_panel.modal.as_ref()?;
     let theme = cx.theme();
     let muted_fg = theme.muted_foreground;

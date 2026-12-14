@@ -45,11 +45,11 @@ impl PinaraWorkbench {
         let target_pane = pane_id.unwrap_or(self.panes.model.focused);
         let full_names = self.settings_ui.config.full_tab_names;
         let tab_labels = self.tab_strip.display_labels();
-        let tab_records: Vec<(DocumentId, String, bool, bool, bool, bool)> = tab_labels
+        let tab_records: Vec<(DocumentId, String, bool, bool, bool, bool, bool)> = tab_labels
             .into_iter()
             .filter(|(id, _)| pane.is_none_or(|pane| pane.tabs.contains(id)))
             .map(|(id, label)| {
-                let (dirty, ext_changed, has_diff, is_untitled) = self
+                let (dirty, ext_changed, has_diff, is_untitled, is_git_diff) = self
                     .tabs
                     .get(&id)
                     .map(|t| {
@@ -58,10 +58,19 @@ impl PinaraWorkbench {
                             t.meta.external_change_detected,
                             t.disk_snapshot.is_some(),
                             t.meta.is_untitled,
+                            t.git_diff.is_some(),
                         )
                     })
-                    .unwrap_or((false, false, false, false));
-                (id, label, dirty, ext_changed, has_diff, is_untitled)
+                    .unwrap_or((false, false, false, false, false));
+                (
+                    id,
+                    label,
+                    dirty,
+                    ext_changed,
+                    has_diff,
+                    is_untitled,
+                    is_git_diff,
+                )
             })
             .collect();
 
@@ -70,19 +79,39 @@ impl PinaraWorkbench {
             .unwrap_or_else(|| self.tab_scroll_handle.clone());
 
         let tabs_ui = tab_records.into_iter().enumerate().map(
-            |(ix, (doc_id, label, dirty, ext_changed, has_diff, is_untitled))| {
+            |(ix, (doc_id, label, dirty, ext_changed, has_diff, is_untitled, is_git_diff))| {
                 let is_active = active_id == Some(doc_id);
                 let pinned = self.panes.model.pinned.contains(&doc_id);
                 let preview = self.panes.previews.contains(&doc_id) && !dirty;
                 let show_dirty = self.settings_ui.config.show_dirty_indicator;
+                let tab_ref = self.tabs.get(&doc_id);
                 let tooltip = if let Some(file) = self.ssh.files.get(&doc_id) {
                     format!("SSH {} · {}", file.host.address(), file.path)
+                } else if let Some(git_diff) = tab_ref.and_then(|t| t.git_diff.as_ref()) {
+                    let left = tab_ref
+                        .and_then(|t| t.comparison_label.as_deref())
+                        .unwrap_or("Git HEAD");
+                    let right = tab_ref
+                        .and_then(|t| t.comparison_right_label.as_deref())
+                        .unwrap_or("");
+                    if right.is_empty() {
+                        git_diff.display_path.clone()
+                    } else {
+                        format!("{} ({left} → {right})", git_diff.display_path)
+                    }
                 } else {
-                    self.tabs.get(&doc_id).map(|tab| tab.meta.path.display().to_string()).unwrap_or_default()
+                    tab_ref
+                        .map(|tab| tab.meta.path.display().to_string())
+                        .unwrap_or_default()
                 };
                 let drag = DraggedEditorTab { workbench: cx.entity().entity_id(), doc_id, label: label.clone() };
-                let icon = ui::file_type_icon(&label, cx);
-                let display_label: SharedString = if has_diff {
+                let icon_name = tab_ref
+                    .and_then(|t| t.git_diff.as_ref())
+                    .and_then(|d| d.abs_path.file_name())
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(&label);
+                let icon = ui::file_type_icon(icon_name, cx);
+                let display_label: SharedString = if has_diff && !is_git_diff {
                     pinara_core::tr!("workbench.window.tab_diff_label", label = label).into()
                 } else {
                     label.into()
@@ -191,6 +220,7 @@ impl PinaraWorkbench {
 
                         let mut menu = menu.item(
                             PopupMenuItem::new(pinara_core::tr!("workbench.window.menu_save"))
+                                .disabled(is_git_diff)
                                 .on_click(move |_, window, cx| {
                                     v_save.update(cx, |this, cx| {
                                         this.save_document(doc_id, false, window, cx);
@@ -201,6 +231,7 @@ impl PinaraWorkbench {
                             PopupMenuItem::new(pinara_core::tr!(
                                 "workbench.window.menu_save_as_dots"
                             ))
+                            .disabled(is_git_diff)
                             .on_click(move |_, window, cx| {
                                 v_save_as.update(cx, |this, cx| {
                                     this.prompt_save_as_for_tab(doc_id, None, false, window, cx);
@@ -216,7 +247,9 @@ impl PinaraWorkbench {
                             .disabled(is_untitled && !has_diff)
                             .on_click(move |_, window, cx| {
                                 v_diff.update(cx, |this, cx| {
-                                    if has_diff {
+                                    if is_git_diff {
+                                        this.request_close_tab(doc_id, window, cx);
+                                    } else if has_diff {
                                         if let Some(tab) = this.tabs.get_mut(&doc_id) {
                                             tab.set_comparison(None);
                                         }
@@ -272,12 +305,21 @@ impl PinaraWorkbench {
                                 PaneCommand::RevealInTree] {
                                 let view = view_menu.clone();
                                 let path_action = matches!(command, PaneCommand::CopyFileName | PaneCommand::CopyAbsolutePath | PaneCommand::CopyRelativePath | PaneCommand::RevealInTree);
-                                menu = menu.item(PopupMenuItem::new(command.label()).disabled(path_action && is_untitled).on_click(move |_, window, cx| {
+                                menu = menu.item(PopupMenuItem::new(command.label()).disabled(path_action && is_untitled && !is_git_diff).on_click(move |_, window, cx| {
                                     view.update(cx, |wb, cx| {
                                         if matches!(command, PaneCommand::CopyFileName | PaneCommand::CopyAbsolutePath | PaneCommand::CopyRelativePath) {
                                             wb.copy_pane_tab_path(doc_id, command, cx);
                                         } else if command == PaneCommand::RevealInTree {
-                                            if let Some(path) = wb.tabs.get(&doc_id).map(|tab| tab.meta.path.clone()) {
+                                            let target = wb.tabs.get(&doc_id).and_then(|tab| {
+                                                if let Some(git_diff) = &tab.git_diff {
+                                                    Some(git_diff.abs_path.clone())
+                                                } else if !tab.meta.is_untitled {
+                                                    Some(tab.meta.path.clone())
+                                                } else {
+                                                    None
+                                                }
+                                            });
+                                            if let Some(path) = target {
                                                 wb.reveal_path_in_tree(path, window, cx);
                                             }
                                         } else if matches!(command, PaneCommand::SplitRight | PaneCommand::SplitDown) {

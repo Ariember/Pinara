@@ -127,6 +127,55 @@ impl PinaraWorkbench {
         self.panes.previews.remove(&doc_id);
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_pane_preview(&self, doc_id: DocumentId) -> bool {
+        self.panes.previews.contains(&doc_id)
+    }
+
+    /// Applies single-click preview replacement (or double-click promotion) to a newly opened
+    /// or activated Git diff tab, mirroring explorer preview behavior.
+    pub(crate) fn apply_git_diff_preview_policy(
+        &mut self,
+        id: DocumentId,
+        preview: bool,
+        replacing: Option<DocumentId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.sync_editor_panes();
+        if !preview || !self.settings_ui.config.preview_tabs {
+            self.promote_pane_preview(id);
+            return;
+        }
+        if !self.pane_preview_replaceable(id, cx) {
+            return;
+        }
+        if let Some(previous) = replacing.filter(|previous| *previous != id) {
+            let pane = self.panes.model.owner(id);
+            let replace = self.panes.previews.contains(&previous)
+                && self.panes.model.owner(previous) == pane
+                && self.pane_preview_replaceable(previous, cx);
+            if replace {
+                self.force_close_tab(previous, window, cx);
+            } else {
+                self.promote_pane_preview(previous);
+            }
+        }
+        self.panes.previews.insert(id);
+    }
+
+    pub(crate) fn current_focused_pane_preview(&mut self) -> Option<DocumentId> {
+        self.sync_editor_panes();
+        let pane = self.panes.model.focused;
+        self.panes.model.group(pane).and_then(|group| {
+            group
+                .tabs
+                .iter()
+                .copied()
+                .find(|id| self.panes.previews.contains(id))
+        })
+    }
+
     fn pane_preview_replaceable(&self, id: DocumentId, cx: &App) -> bool {
         self.pending_close.is_none()
             && !self.save_as_prompt_open
@@ -134,14 +183,14 @@ impl PinaraWorkbench {
             && !self.panes.model.pinned.contains(&id)
             && !self.format_tasks.contains_key(&id)
             && self.tabs.get(&id).is_some_and(|tab| {
-                !tab.meta.is_untitled
+                (!tab.meta.is_untitled || tab.git_diff.is_some())
                     && !tab.meta.is_dirty()
                     && !tab.meta.external_change_detected
                     && !tab.is_saving
                     && tab.delayed_save.is_none()
                     && tab.pending_reload.is_none()
                     && tab.pending_comparison.is_none()
-                    && tab.disk_snapshot.is_none()
+                    && !tab.comparison.blocks_auto_save(&tab.meta)
                     && !tab.editor.is_composing(cx)
             })
     }

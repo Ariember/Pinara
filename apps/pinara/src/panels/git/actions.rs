@@ -1270,12 +1270,30 @@ impl PinaraWorkbench {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn open_git_commit_file_diff(
         &mut self,
         commit_oid: String,
         parent_oid: Option<String>,
         rel_path: String,
         orig_path: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let preview = self.settings_ui.config.preview_tabs;
+        self.open_git_commit_file_diff_with_mode(
+            commit_oid, parent_oid, rel_path, orig_path, preview, window, cx,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn open_git_commit_file_diff_with_mode(
+        &mut self,
+        commit_oid: String,
+        parent_oid: Option<String>,
+        rel_path: String,
+        orig_path: Option<String>,
+        preview: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1297,9 +1315,26 @@ impl PinaraWorkbench {
             .as_ref()
             .map(|old| format!("{old} → {rel_path}"))
             .unwrap_or_else(|| rel_path.clone());
+        let file_name = abs_path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&rel_path)
+            .to_string();
+        let tab_title = tr!(
+            "workbench.window.tab_commit_diff_label",
+            label = &file_name,
+            rev = &short_commit
+        );
+        let replacing_preview = preview
+            .then(|| self.current_focused_pane_preview())
+            .flatten();
         let configured_git = self.settings_ui.config.git_path.clone();
         let (epoch, cancel) = self.git_panel.begin_comparison();
         let workspace_cancel = self.git_panel.workspace_cancel.clone();
+        let repo_for_key = repo_root.clone();
+        let rel_for_key = rel_path.clone();
+        let commit_for_key = commit_oid.clone();
+        let parent_for_key = parent_oid.clone();
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.runtime.handle().spawn(async move {
             let res = git_show_commit_file_pair(
@@ -1325,24 +1360,41 @@ impl PinaraWorkbench {
                 this.git_panel.comparison_cancel = None;
                 match result {
                     Ok((old_text, new_text)) => {
-                        let mut editor = |text: Option<String>| {
-                            let mut editor = EditorAdapter::new_with_text(
-                                text.unwrap_or_default(),
-                                Some(&abs_path),
-                                window,
-                                cx,
-                            );
-                            editor.apply_settings(&this.settings_ui.config, window, cx);
-                            editor
+                        let old_raw = old_text.unwrap_or_default();
+                        let new_raw = new_text.unwrap_or_default();
+                        let binary = old_raw.contains('\0') || new_raw.contains('\0');
+                        let mut left = EditorAdapter::new_with_text(
+                            if binary { String::new() } else { old_raw },
+                            Some(&abs_path),
+                            window,
+                            cx,
+                        );
+                        left.apply_settings(&this.settings_ui.config, window, cx);
+                        let info = crate::workbench::GitDiffTabInfo {
+                            key: crate::workbench::GitDiffKey {
+                                repo_root: repo_for_key,
+                                rel_path: rel_for_key,
+                                kind: crate::workbench::GitDiffKind::Commit {
+                                    commit_oid: commit_for_key,
+                                    parent_oid: parent_for_key,
+                                },
+                            },
+                            abs_path,
+                            display_path: title,
+                            is_binary: binary,
                         };
-                        this.git_panel.comparison = Some(super::GitFileComparison {
-                            path: title,
-                            staged: false,
-                            from_index: false,
-                            revisions: Some((short_parent, short_commit)),
-                            left: editor(old_text),
-                            right: editor(new_text),
-                        });
+                        this.open_or_update_git_snapshot_diff_tab(
+                            info,
+                            tab_title,
+                            left,
+                            short_parent,
+                            if binary { String::new() } else { new_raw },
+                            short_commit,
+                            preview,
+                            replacing_preview,
+                            window,
+                            cx,
+                        );
                         this.status_notice.clear();
                     }
                     Err(PinaraError::Cancelled(_)) => {}

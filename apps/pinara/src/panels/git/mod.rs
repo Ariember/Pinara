@@ -45,15 +45,6 @@ pub use log::render_git_log_view;
 pub use picker::render_git_branch_picker_popover;
 pub use sidebar::render_git_sidebar_view;
 
-pub struct GitFileComparison {
-    pub path: String,
-    pub staged: bool,
-    pub from_index: bool,
-    pub revisions: Option<(String, String)>,
-    pub left: crate::editor::EditorAdapter,
-    pub right: crate::editor::EditorAdapter,
-}
-
 /// Modal dialogs & confirmations for Git workflows.
 #[derive(Debug, Clone)]
 pub enum GitModalDialog {
@@ -296,7 +287,6 @@ pub struct GitPanelState {
     pub modal: Option<GitModalDialog>,
     pub modal_epoch: pinara_core::WorkspaceEpoch,
     pub workspace_cancel: CancelToken,
-    pub comparison: Option<GitFileComparison>,
     pub comparison_task: Task<()>,
     pub comparison_cancel: Option<CancelToken>,
     pub comparison_epoch: u64,
@@ -417,7 +407,6 @@ impl GitPanelState {
                 modal: None,
                 modal_epoch: pinara_core::WorkspaceEpoch(0),
                 workspace_cancel: CancelToken::new(),
-                comparison: None,
                 comparison_task: Task::ready(()),
                 comparison_cancel: None,
                 comparison_epoch: 0,
@@ -491,7 +480,6 @@ impl GitPanelState {
         }
         self.comparison_epoch = self.comparison_epoch.saturating_add(1);
         self.comparison_task = Task::ready(());
-        self.comparison = None;
     }
 
     pub fn begin_comparison(&mut self) -> (u64, CancelToken) {

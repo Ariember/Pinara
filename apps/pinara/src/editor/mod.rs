@@ -1141,6 +1141,7 @@ impl EditorAdapter {
             .map(|idx| blame[idx].clone())
     }
 
+    #[cfg(test)]
     #[inline(never)]
     pub fn render_element(&self, readonly: bool, cx: &App) -> AnyElement {
         self.render_with_background(readonly, None, cx)

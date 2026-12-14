@@ -81,3 +81,63 @@ en = "The text has changed. Wait for updated comparison results."
 [select]
 zh = "请先选中要恢复的差异段。"
 en = "Select a changed section to restore first."
+
+[layout_side_short]
+zh = "并排"
+en = "Split"
+
+[layout_inline_short]
+zh = "单栏"
+en = "Unified"
+
+[collapse_short]
+zh = "收起相同"
+en = "Fold Unchanged"
+
+[expand_short]
+zh = "展开全部"
+en = "Show All"
+
+[restore_short]
+zh = "还原此段"
+en = "Restore Hunk"
+
+[toggle_editor]
+zh = "下方编辑"
+en = "Live Editor"
+
+[hide_editor]
+zh = "收起编辑"
+en = "Hide Editor"
+
+[open_file]
+zh = "打开文件"
+en = "Open File"
+
+[close_diff]
+zh = "退出差异"
+en = "Exit Diff"
+
+[close_diff_tab]
+zh = "关闭差异"
+en = "Close Diff"
+
+[click_to_expand]
+zh = "点击展开此处收起的相同内容"
+en = "Click to expand hidden unchanged lines"
+
+[binary_unsupported]
+zh = "二进制或非文本文件，不支持行级文本差异预览"
+en = "Binary or non-text file — line-level text diff is unavailable"
+
+[no_changes_badge]
+zh = "无文本差异"
+en = "No changes"
+
+[hunk_counter]
+zh = "{current} / {total} 处变更"
+en = "{current} / {total} changes"
+
+[hunk_total]
+zh = "共 {total} 处变更"
+en = "{total} changes"

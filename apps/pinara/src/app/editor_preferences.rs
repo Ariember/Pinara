@@ -84,7 +84,6 @@ impl PinaraWorkbench {
             || self.editor_context.history_modal_open
             || self.editor_context.bookmarks_modal_open
             || self.git_panel.modal.is_some()
-            || self.git_panel.comparison.is_some()
             || self.save_as_prompt_open
     }
 

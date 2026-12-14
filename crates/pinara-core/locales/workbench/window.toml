@@ -106,6 +106,14 @@ en = "Reopen Last File"
 zh = "{label} · 差异"
 en = "{label} · Diff"
 
+[tab_staged_diff_label]
+zh = "{label} · 暂存区"
+en = "{label} · Staged"
+
+[tab_commit_diff_label]
+zh = "{label} @ {rev}"
+en = "{label} @ {rev}"
+
 [menu_save]
 zh = "保存"
 en = "Save"

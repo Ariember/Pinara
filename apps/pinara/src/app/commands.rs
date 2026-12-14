@@ -357,9 +357,13 @@ impl Command {
             Self::PreviousChange => wb.step_comparison(true, window, cx),
             Self::RestoreChange => wb.restore_comparison_hunk(window, cx),
             Self::CloseComparison => {
-                if let Some(tab) = wb.active_tab_mut() {
-                    tab.set_comparison(None);
-                    cx.notify();
+                if let Some(id) = wb.active_tab_id_live() {
+                    if wb.tabs.get(&id).is_some_and(|t| t.git_diff.is_some()) {
+                        wb.request_close_tab(id, window, cx);
+                    } else if let Some(tab) = wb.tabs.get_mut(&id) {
+                        tab.set_comparison(None);
+                        cx.notify();
+                    }
                 }
             }
             Self::CodeRef => wb.copy_active_code_reference(cx),
@@ -502,11 +506,14 @@ impl PinaraWorkbench {
         );
         snapshot.set_language_by_id(tab.editor.language_id(), cx);
         snapshot.apply_settings(&self.settings_ui.config, window, cx);
-        if let Some(tab) = self.active_tab_mut() {
-            tab.set_comparison(Some((
-                snapshot,
-                tr!("workbench.commands.clip_source").to_owned(),
-            )));
+        if let Some(id) = self.active_tab_id_live() {
+            self.promote_pane_preview(id);
+            if let Some(tab) = self.tabs.get_mut(&id) {
+                tab.set_comparison(Some((
+                    snapshot,
+                    tr!("workbench.commands.clip_source").to_owned(),
+                )));
+            }
         }
         cx.notify();
     }

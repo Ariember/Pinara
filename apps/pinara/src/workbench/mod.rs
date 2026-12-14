@@ -53,6 +53,38 @@ impl Default for WorkbenchConfig {
 
 pub const PLACEHOLDER_PREFIX: &str = "__pinara_placeholder__:";
 
+/// Identifies a standalone read-only Git snapshot diff tab so repeated clicks activate
+/// or refresh the same tab instead of opening duplicates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GitDiffKind {
+    Staged,
+    DeletedWorktree {
+        from_index: bool,
+    },
+    BinaryWorktree {
+        from_index: bool,
+    },
+    Commit {
+        commit_oid: String,
+        parent_oid: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitDiffKey {
+    pub repo_root: PathBuf,
+    pub rel_path: String,
+    pub kind: GitDiffKind,
+}
+
+#[derive(Debug, Clone)]
+pub struct GitDiffTabInfo {
+    pub key: GitDiffKey,
+    pub abs_path: PathBuf,
+    pub display_path: String,
+    pub is_binary: bool,
+}
+
 /// State owned by a single open editor tab.
 ///
 /// Each tab maintains its own `EditorAdapter` (`Entity<EditorState>`) so switching tabs
@@ -64,6 +96,8 @@ pub struct OpenTab {
     pub(crate) table: crate::editor::delimited::TablePreview,
     pub disk_snapshot: Option<EditorAdapter>,
     pub comparison_label: Option<String>,
+    pub comparison_right_label: Option<String>,
+    pub git_diff: Option<GitDiffTabInfo>,
     pub pending_comparison: Option<u64>,
     pub(crate) comparison: crate::app::comparison::ComparisonState,
     pub is_saving: bool,
@@ -79,13 +113,35 @@ pub struct OpenTab {
 
 impl OpenTab {
     pub(crate) fn is_readonly(&self) -> bool {
-        self.meta.disk_metadata.read_only || self.editor.is_manual_readonly()
+        self.meta.disk_metadata.read_only
+            || self.editor.is_manual_readonly()
+            || self.git_diff.is_some()
     }
 
     pub(crate) fn set_comparison(&mut self, snapshot: Option<(EditorAdapter, String)>) {
+        self.set_comparison_with_labels(snapshot.map(|(left, label)| (left, label, None)), true);
+    }
+
+    pub(crate) fn set_comparison_with_labels(
+        &mut self,
+        snapshot: Option<(EditorAdapter, String, Option<String>)>,
+        show_editor: bool,
+    ) {
         self.pending_comparison = None;
         self.comparison.reset_diff();
-        (self.disk_snapshot, self.comparison_label) = snapshot.unzip();
+        self.comparison.set_show_editor(show_editor);
+        match snapshot {
+            Some((left, left_label, right_label)) => {
+                self.disk_snapshot = Some(left);
+                self.comparison_label = Some(left_label);
+                self.comparison_right_label = right_label;
+            }
+            None => {
+                self.disk_snapshot = None;
+                self.comparison_label = None;
+                self.comparison_right_label = None;
+            }
+        }
     }
 }
 

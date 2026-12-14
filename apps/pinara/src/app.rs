@@ -2205,6 +2205,8 @@ impl PinaraWorkbench {
                             disk_snapshot: None,
                             comparison: Default::default(),
                             comparison_label: None,
+                            comparison_right_label: None,
+                            git_diff: None,
                             pending_comparison: None,
                             is_saving: false,
                             delayed_save: None,
@@ -2453,6 +2455,8 @@ impl PinaraWorkbench {
             disk_snapshot: None,
             comparison: Default::default(),
             comparison_label: None,
+            comparison_right_label: None,
+            git_diff: None,
             pending_comparison: None,
             is_saving: false,
             delayed_save: None,
@@ -2501,6 +2505,7 @@ impl PinaraWorkbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.git_panel.log.open_in_editor = false;
         self.autosave_before_tab_switch(doc_id, window, cx);
         if !self.tab_strip.set_active(doc_id) {
             return;
@@ -3847,6 +3852,7 @@ impl PinaraWorkbench {
         let path = tab.meta.path.clone();
         let encoding = tab.meta.encoding;
         let buffer_text = tab.editor.snapshot_text(cx);
+        self.promote_pane_preview(doc_id);
         let label = pinara_core::tr!("workbench.interaction.diff_label_buffer_vs_disk");
         let handle = self.runtime.handle();
         let req_path = path.clone();
@@ -13555,7 +13561,7 @@ impl PinaraWorkbench {
         );
     }
 
-    /// Compares HEAD or the index with the worktree, keeping an open buffer editable.
+    /// Compares HEAD or the index with the worktree in an editor tab, keeping open buffers editable.
     pub(crate) fn open_git_file_diff(
         &mut self,
         rel_path: String,
@@ -13563,6 +13569,26 @@ impl PinaraWorkbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let preview = self.settings_ui.config.preview_tabs;
+        self.open_git_file_diff_with_mode(rel_path, staging_group, preview, window, cx);
+    }
+
+    pub(crate) fn open_git_file_diff_with_mode(
+        &mut self,
+        rel_path: String,
+        staging_group: Option<pinara_core::GitCommitGroup>,
+        preview: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        enum LoadedRight {
+            ExistingEditable,
+            Snapshot { right: String, binary: bool },
+            WorktreeDoc(Box<pinara_core::LoadedDocument>),
+            DeletedWorktree,
+            BinaryWorktree,
+        }
+
         let Some(repo) = self.git_panel.snapshot.as_ref() else {
             return;
         };
@@ -13576,20 +13602,35 @@ impl PinaraWorkbench {
         let base_path = entry
             .and_then(|entry| entry.orig_path.clone())
             .unwrap_or_else(|| rel_path.clone());
+        let display_path = entry
+            .and_then(|entry| entry.orig_path.as_ref())
+            .map(|old| format!("{old} → {rel_path}"))
+            .unwrap_or_else(|| rel_path.clone());
         let configured_git = self.settings_ui.config.git_path.clone();
         let staged = staging_group == Some(pinara_core::GitCommitGroup::Staged);
         let from_index = staging_group.is_some() && !staged;
-        let editable_tab = (staging_group.is_none() && !untracked)
+        let editable_tab = (!staged)
             .then(|| self.tab_strip.find_by_path(&abs_path))
             .flatten();
         let comparison_id = self.alloc_io_task_id();
         if let Some(tab) = editable_tab.and_then(|id| self.tabs.get_mut(&id)) {
             tab.pending_comparison = Some(comparison_id);
         }
+        let candidate_doc_id = if !staged && editable_tab.is_none() {
+            let id = DocumentId(self.next_doc_id);
+            self.next_doc_id += 1;
+            id
+        } else {
+            DocumentId(0)
+        };
+        let replacing_preview = preview
+            .then(|| self.current_focused_pane_preview())
+            .flatten();
         let (epoch, cancel) = self.git_panel.begin_comparison();
         let workspace_cancel = self.git_panel.workspace_cancel.clone();
         let path = abs_path.clone();
         let title = rel_path.clone();
+        let repo_for_key = repo_root.clone();
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.runtime.handle().spawn(async move {
             let result: Result<_, PinaraError> = async {
@@ -13611,8 +13652,9 @@ impl PinaraWorkbench {
                     .await?
                     .unwrap_or_default()
                 };
-                let right = if staged {
-                    git_show_file_revision(
+                let left_binary = left.contains('\0');
+                let (right, stat) = if staged {
+                    let text = git_show_file_revision(
                         repo_root,
                         rel_path,
                         true,
@@ -13620,12 +13662,20 @@ impl PinaraWorkbench {
                         cancel.clone(),
                     )
                     .await?
-                    .unwrap_or_default()
+                    .unwrap_or_default();
+                    let binary = left_binary || text.contains('\0');
+                    (
+                        LoadedRight::Snapshot {
+                            right: text,
+                            binary,
+                        },
+                        None,
+                    )
                 } else if editable_tab.is_some() {
-                    String::new()
+                    (LoadedRight::ExistingEditable, None)
                 } else {
                     match tokio::select! {
-                        result = load_document(DocumentId(0), path, None) => result,
+                        result = load_document(candidate_doc_id, path, None) => result,
                         _ = cancel.cancelled() => return Err(PinaraError::Cancelled(
                             pinara_core::tr!("engine.git.cancelled").to_string(),
                         )),
@@ -13635,20 +13685,36 @@ impl PinaraWorkbench {
                             )),
                         ),
                     } {
-                        Ok(doc) => doc.normalized_text,
+                        Ok(doc) => {
+                            let stat = untracked.then(|| pinara_core::GitLineStat {
+                                added: doc.normalized_text.lines().count(),
+                                removed: 0,
+                                binary: doc.normalized_text.contains('\0'),
+                            });
+                            if left_binary || doc.normalized_text.contains('\0') {
+                                (LoadedRight::BinaryWorktree, stat)
+                            } else {
+                                (LoadedRight::WorktreeDoc(Box::new(doc)), stat)
+                            }
+                        }
                         Err(PinaraError::FileIo { source, .. })
                             if source.kind() == std::io::ErrorKind::NotFound =>
                         {
-                            String::new()
+                            (LoadedRight::DeletedWorktree, None)
+                        }
+                        Err(PinaraError::InvalidUtf8 { .. } | PinaraError::DecodeFailed { .. }) => {
+                            (
+                                LoadedRight::BinaryWorktree,
+                                untracked.then_some(pinara_core::GitLineStat {
+                                    added: 0,
+                                    removed: 0,
+                                    binary: true,
+                                }),
+                            )
                         }
                         Err(err) => return Err(err),
                     }
                 };
-                let stat = untracked.then(|| pinara_core::GitLineStat {
-                    added: right.lines().count(),
-                    removed: 0,
-                    binary: right.contains('\0'),
-                });
                 Ok((left, right, stat))
             }
             .await;
@@ -13675,31 +13741,183 @@ impl PinaraWorkbench {
                             entry.unstaged_stat = Some(stat);
                             entry.whole_stat = Some(stat);
                         }
-                        let mut editor = |text| {
+                        this.close_tool_settings(window, cx);
+                        let index_label = pinara_core::tr!("workbench.actions.git_staged_label");
+                        let left_label = if from_index {
+                            index_label.to_string()
+                        } else {
+                            "Git HEAD".to_string()
+                        };
+                        let right_label = if staged {
+                            index_label.to_string()
+                        } else {
+                            pinara_core::tr!("workbench.window.workspace").to_string()
+                        };
+                        let mut make_editor = |text: String| {
                             let mut ed =
                                 EditorAdapter::new_with_text(text, Some(&abs_path), window, cx);
                             ed.apply_settings(&this.settings_ui.config, window, cx);
                             ed
                         };
-                        let left = editor(left);
-                        if let Some(doc_id) = editable_tab {
-                            if let Some(tab) = this.tabs.get_mut(&doc_id)
-                                && tab.meta.path_key == FilePathKey::from_path(&abs_path)
-                                && tab.pending_comparison == Some(comparison_id)
-                            {
-                                tab.set_comparison(Some((left, "Git HEAD".to_string())));
-                                this.activate_tab(doc_id, window, cx);
+                        let file_name = abs_path
+                            .file_name()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or(&title)
+                            .to_string();
+
+                        match right {
+                            LoadedRight::ExistingEditable => {
+                                if let Some(doc_id) = editable_tab
+                                    && let Some(tab) = this.tabs.get_mut(&doc_id)
+                                    && tab.meta.path_key == FilePathKey::from_path(&abs_path)
+                                    && tab.pending_comparison == Some(comparison_id)
+                                {
+                                    let left_ed = make_editor(left);
+                                    tab.set_comparison_with_labels(
+                                        Some((left_ed, left_label, Some(right_label))),
+                                        false,
+                                    );
+                                    if !preview {
+                                        this.promote_pane_preview(doc_id);
+                                    }
+                                    this.activate_tab(doc_id, window, cx);
+                                }
                             }
-                        } else {
-                            this.git_panel.comparison =
-                                Some(crate::panels::git::GitFileComparison {
-                                    path: title,
-                                    staged,
-                                    from_index,
-                                    revisions: None,
-                                    left,
-                                    right: editor(right),
-                                });
+                            LoadedRight::WorktreeDoc(loaded) => {
+                                let loaded = *loaded;
+                                if let Some(existing_id) =
+                                    this.tab_strip.find_by_path(&loaded.meta.path)
+                                {
+                                    let left_ed = make_editor(left);
+                                    if let Some(tab) = this.tabs.get_mut(&existing_id) {
+                                        tab.set_comparison_with_labels(
+                                            Some((left_ed, left_label, Some(right_label))),
+                                            false,
+                                        );
+                                    }
+                                    if !preview {
+                                        this.promote_pane_preview(existing_id);
+                                    }
+                                    this.activate_tab(existing_id, window, cx);
+                                } else if this.tree_path_is_mutating(&loaded.meta.path)
+                                    || this.save_as_targets.contains(&loaded.meta.path_key)
+                                {
+                                    this.report_warning(
+                                        pinara_core::tr!(
+                                            "workbench.interaction.status_wait_for_file_ops"
+                                        )
+                                        .to_string(),
+                                    );
+                                } else {
+                                    let left_ed = make_editor(left);
+                                    let assigned_id = this.insert_loaded_worktree_diff_tab(
+                                        loaded,
+                                        left_ed,
+                                        left_label,
+                                        right_label,
+                                        preview,
+                                        replacing_preview,
+                                        window,
+                                        cx,
+                                    );
+                                    this.activate_tab(assigned_id, window, cx);
+                                }
+                            }
+                            LoadedRight::Snapshot { right, binary } => {
+                                let tab_title = pinara_core::tr!(
+                                    "workbench.window.tab_staged_diff_label",
+                                    label = &file_name
+                                );
+                                let info = crate::workbench::GitDiffTabInfo {
+                                    key: crate::workbench::GitDiffKey {
+                                        repo_root: repo_for_key,
+                                        rel_path: title,
+                                        kind: crate::workbench::GitDiffKind::Staged,
+                                    },
+                                    abs_path: abs_path.clone(),
+                                    display_path,
+                                    is_binary: binary,
+                                };
+                                let left_ed =
+                                    make_editor(if binary { String::new() } else { left });
+                                let right_txt = if binary { String::new() } else { right };
+                                this.open_or_update_git_snapshot_diff_tab(
+                                    info,
+                                    tab_title,
+                                    left_ed,
+                                    left_label,
+                                    right_txt,
+                                    right_label,
+                                    preview,
+                                    replacing_preview,
+                                    window,
+                                    cx,
+                                );
+                            }
+                            LoadedRight::DeletedWorktree => {
+                                let tab_title = pinara_core::tr!(
+                                    "workbench.window.tab_diff_label",
+                                    label = &file_name
+                                );
+                                let binary = left.contains('\0');
+                                let info = crate::workbench::GitDiffTabInfo {
+                                    key: crate::workbench::GitDiffKey {
+                                        repo_root: repo_for_key,
+                                        rel_path: title,
+                                        kind: crate::workbench::GitDiffKind::DeletedWorktree {
+                                            from_index,
+                                        },
+                                    },
+                                    abs_path: abs_path.clone(),
+                                    display_path,
+                                    is_binary: binary,
+                                };
+                                let left_ed =
+                                    make_editor(if binary { String::new() } else { left });
+                                this.open_or_update_git_snapshot_diff_tab(
+                                    info,
+                                    tab_title,
+                                    left_ed,
+                                    left_label,
+                                    String::new(),
+                                    right_label,
+                                    preview,
+                                    replacing_preview,
+                                    window,
+                                    cx,
+                                );
+                            }
+                            LoadedRight::BinaryWorktree => {
+                                let tab_title = pinara_core::tr!(
+                                    "workbench.window.tab_diff_label",
+                                    label = &file_name
+                                );
+                                let info = crate::workbench::GitDiffTabInfo {
+                                    key: crate::workbench::GitDiffKey {
+                                        repo_root: repo_for_key,
+                                        rel_path: title,
+                                        kind: crate::workbench::GitDiffKind::BinaryWorktree {
+                                            from_index,
+                                        },
+                                    },
+                                    abs_path: abs_path.clone(),
+                                    display_path,
+                                    is_binary: true,
+                                };
+                                let left_ed = make_editor(String::new());
+                                this.open_or_update_git_snapshot_diff_tab(
+                                    info,
+                                    tab_title,
+                                    left_ed,
+                                    left_label,
+                                    String::new(),
+                                    right_label,
+                                    preview,
+                                    replacing_preview,
+                                    window,
+                                    cx,
+                                );
+                            }
                         }
                         this.status_notice.clear();
                     }
@@ -13715,6 +13933,159 @@ impl PinaraWorkbench {
             });
         });
         cx.notify();
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn insert_loaded_worktree_diff_tab(
+        &mut self,
+        loaded: pinara_core::LoadedDocument,
+        left_editor: EditorAdapter,
+        left_label: String,
+        right_label: String,
+        preview: bool,
+        replacing_preview: Option<DocumentId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> DocumentId {
+        let path_ref = loaded.meta.path.clone();
+        let encoding = loaded.meta.encoding;
+        let initial_text_for_lsp = loaded.normalized_text.clone();
+        let assigned_id = loaded.meta.id;
+        let (editor, subscription, edits_subscription) = self.create_document_editor(
+            assigned_id,
+            loaded.normalized_text,
+            Some(&path_ref),
+            window,
+            cx,
+        );
+        let initial_fp = loaded.meta.disk_fingerprint.clone();
+        let open_doc_for_lsp = LspOpenDocument {
+            document_id: assigned_id,
+            path: path_ref.clone(),
+            encoding,
+            document_version: loaded.meta.version,
+            text: initial_text_for_lsp,
+            language_id_override: None,
+        };
+        let mut tab = OpenTab {
+            meta: loaded.meta,
+            editor,
+            markdown_preview: None,
+            table: Default::default(),
+            disk_snapshot: None,
+            comparison: Default::default(),
+            comparison_label: None,
+            comparison_right_label: None,
+            git_diff: None,
+            pending_comparison: None,
+            is_saving: false,
+            delayed_save: None,
+            pending_reload: None,
+            gutter_preview_enabled: false,
+            suppress_next_change: false,
+            normalizing_for_save: false,
+            _subscription: subscription,
+            _edits_subscription: edits_subscription,
+        };
+        tab.set_comparison_with_labels(Some((left_editor, left_label, Some(right_label))), false);
+        self.autosave_before_tab_switch(assigned_id, window, cx);
+        self.tabs.insert(assigned_id, tab);
+        self.tab_strip
+            .open_or_activate(assigned_id, path_ref.clone());
+        self.apply_git_diff_preview_policy(assigned_id, preview, replacing_preview, window, cx);
+        self.lsp_state.service.open_document(open_doc_for_lsp);
+        if self.workspace.is_none() && pinara_core::lsp_language_id_for_path(&path_ref).is_some() {
+            self.reconcile_lsp_session(false, cx);
+        }
+        if let Some(watcher) = &self.file_watcher {
+            watcher.watch_document(path_ref, initial_fp);
+        }
+        self.last_closed_path = None;
+        self.sync_tree_selection_to_active_tab(cx);
+        self.apply_diagnostics_to_tab(assigned_id, cx);
+        self.sync_debug_rows(assigned_id, cx);
+        self.record_recent_file(assigned_id, window, cx);
+        assigned_id
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn open_or_update_git_snapshot_diff_tab(
+        &mut self,
+        info: crate::workbench::GitDiffTabInfo,
+        tab_title: String,
+        left_editor: EditorAdapter,
+        left_label: String,
+        right_text: String,
+        right_label: String,
+        preview: bool,
+        replacing_preview: Option<DocumentId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> DocumentId {
+        self.close_tool_settings(window, cx);
+        let existing_id = self.tabs.iter().find_map(|(&id, tab)| {
+            tab.git_diff
+                .as_ref()
+                .is_some_and(|d| d.key == info.key)
+                .then_some(id)
+        });
+        if let Some(id) = existing_id {
+            let abs_path = info.abs_path.clone();
+            if let Some(tab) = self.tabs.get_mut(&id) {
+                tab.suppress_next_change = true;
+                tab.editor.set_manual_readonly(false, cx);
+                tab.editor
+                    .load_text(right_text, Some(&abs_path), window, cx);
+                tab.editor.set_manual_readonly(true, cx);
+                tab.suppress_next_change = false;
+                tab.git_diff = Some(info);
+                tab.set_comparison_with_labels(
+                    Some((left_editor, left_label, Some(right_label))),
+                    false,
+                );
+            }
+            if !preview {
+                self.promote_pane_preview(id);
+            }
+            self.activate_tab(id, window, cx);
+            return id;
+        }
+
+        let assigned_id = DocumentId(self.next_doc_id);
+        self.next_doc_id += 1;
+        let abs_path = info.abs_path.clone();
+        let mut meta = DocumentMeta::new_untitled(assigned_id, tab_title.clone(), LineEnding::Lf);
+        meta.disk_metadata.read_only = true;
+        let (mut editor, subscription, edits_subscription) =
+            self.create_document_editor(assigned_id, right_text, Some(&abs_path), window, cx);
+        editor.set_manual_readonly(true, cx);
+        let mut tab = OpenTab {
+            meta,
+            editor,
+            markdown_preview: None,
+            table: Default::default(),
+            disk_snapshot: None,
+            comparison: Default::default(),
+            comparison_label: None,
+            comparison_right_label: None,
+            git_diff: Some(info),
+            pending_comparison: None,
+            is_saving: false,
+            delayed_save: None,
+            pending_reload: None,
+            gutter_preview_enabled: false,
+            suppress_next_change: false,
+            normalizing_for_save: false,
+            _subscription: subscription,
+            _edits_subscription: edits_subscription,
+        };
+        tab.set_comparison_with_labels(Some((left_editor, left_label, Some(right_label))), false);
+        self.autosave_before_tab_switch(assigned_id, window, cx);
+        self.tabs.insert(assigned_id, tab);
+        self.tab_strip.open_untitled(assigned_id, tab_title);
+        self.apply_git_diff_preview_policy(assigned_id, preview, replacing_preview, window, cx);
+        self.activate_tab(assigned_id, window, cx);
+        assigned_id
     }
 
     // --- New GPUI Action Handlers ---
@@ -14893,8 +15264,6 @@ impl Render for PinaraWorkbench {
                         this.editor_context.bookmarks_modal_open = false;
                         cx.notify();
                         cx.stop_propagation();
-                    } else if this.git_panel.comparison.take().is_some() {
-                        cx.notify();
                     } else if this.git_panel.modal.is_some() {
                         this.git_panel.modal = None;
                         cx.notify();
@@ -20914,7 +21283,7 @@ while ($true) {
             });
             window.render_frame(cx);
         });
-        // Review the staged addition after a later worktree edit.
+        // Review the staged addition after a later worktree edit, both as real editor tabs.
         std::fs::write(ws_dir.join("staged.c"), "working copy\n").unwrap();
         for (staged, expected_left, expected_right) in [
             (true, "", "int staged = 1;\n"),
@@ -20935,16 +21304,80 @@ while ($true) {
                 });
             });
             pump_until(vcx, 400, |vcx| {
-                workbench.read_with(vcx, |wb, _| wb.git_panel.comparison.is_some())
+                workbench.read_with(vcx, |wb, _| wb.git_panel.comparison_cancel.is_none())
             });
-            workbench.update(vcx, |wb, cx| {
-                let comparison = wb.git_panel.comparison.take().unwrap();
-                assert_eq!(comparison.left.snapshot_text(cx), expected_left);
-                assert_eq!(comparison.right.snapshot_text(cx), expected_right);
+            VisualTestContext::update(vcx, |window, cx| {
+                workbench.update(cx, |wb, cx| {
+                    let active = wb.active_tab_id_live().unwrap();
+                    let tab = &wb.tabs[&active];
+                    assert_eq!(tab.git_diff.is_some(), staged);
+                    if !staged {
+                        assert_eq!(
+                            wb.tab_strip.find_by_path(&ws_dir.join("staged.c")),
+                            Some(active)
+                        );
+                    }
+                    assert_eq!(
+                        tab.disk_snapshot.as_ref().unwrap().snapshot_text(cx),
+                        expected_left
+                    );
+                    assert_eq!(tab.editor.snapshot_text(cx), expected_right);
+                    wb.request_close_tab(active, window, cx);
+                });
             });
         }
 
-        // History compares immutable blobs even when local files or editor tabs are absent.
+        // Single-click preview mode replaces the previous Git diff preview tab instead of piling up tabs.
+        VisualTestContext::update(vcx, |window, cx| {
+            workbench.update(cx, |wb, cx| {
+                wb.settings_ui.config.preview_tabs = true;
+                wb.open_git_commit_file_diff_with_mode(
+                    commit_oid.clone(),
+                    Some(parent_oid.clone()),
+                    "added.c".into(),
+                    None,
+                    true,
+                    window,
+                    cx,
+                );
+            });
+        });
+        pump_until(vcx, 400, |vcx| {
+            workbench.read_with(vcx, |wb, _| wb.git_panel.comparison_cancel.is_none())
+        });
+        let first_preview_id = workbench.read_with(vcx, |wb, _| {
+            let id = wb.active_tab_id_live().unwrap();
+            assert!(wb.is_pane_preview(id));
+            id
+        });
+        VisualTestContext::update(vcx, |window, cx| {
+            workbench.update(cx, |wb, cx| {
+                wb.open_git_commit_file_diff_with_mode(
+                    commit_oid.clone(),
+                    Some(parent_oid.clone()),
+                    "deleted.c".into(),
+                    None,
+                    true,
+                    window,
+                    cx,
+                );
+            });
+        });
+        pump_until(vcx, 400, |vcx| {
+            workbench.read_with(vcx, |wb, _| wb.git_panel.comparison_cancel.is_none())
+        });
+        VisualTestContext::update(vcx, |window, cx| {
+            workbench.update(cx, |wb, cx| {
+                let second_preview_id = wb.active_tab_id_live().unwrap();
+                assert_ne!(second_preview_id, first_preview_id);
+                assert!(!wb.tabs.contains_key(&first_preview_id));
+                assert!(wb.is_pane_preview(second_preview_id));
+                wb.settings_ui.config.preview_tabs = false;
+                wb.request_close_tab(second_preview_id, window, cx);
+            });
+        });
+
+        // History compares immutable blobs in read-only diff tabs without disturbing open worktree buffers.
         for (path, original, left, right) in [
             ("renamed.c", Some("old.c"), "renamed\n", "renamed\n"),
             ("deleted.c", None, "deleted\n", ""),
@@ -20969,20 +21402,27 @@ while ($true) {
                 });
             });
             pump_until(vcx, 400, |vcx| {
-                workbench.read_with(vcx, |wb, _| wb.git_panel.comparison.is_some())
+                workbench.read_with(vcx, |wb, _| wb.git_panel.comparison_cancel.is_none())
             });
             VisualTestContext::update(vcx, |window, cx| {
                 window.render_frame(cx);
-                workbench.read_with(cx, |wb, cx| {
-                    let diff = wb.git_panel.comparison.as_ref().unwrap();
-                    assert_eq!(diff.left.snapshot_text(cx), left);
-                    assert_eq!(diff.right.snapshot_text(cx), right);
+                let active_id = workbench.read_with(cx, |wb, cx| {
+                    let active = wb.active_tab_id_live().unwrap();
+                    let tab = &wb.tabs[&active];
+                    assert!(tab.git_diff.is_some());
+                    assert_eq!(tab.disk_snapshot.as_ref().unwrap().snapshot_text(cx), left);
+                    assert_eq!(tab.editor.snapshot_text(cx), right);
+                    assert_eq!(tab.comparison_label.as_deref(), Some(&parent_oid[..7]));
                     assert_eq!(
-                        diff.revisions.as_ref(),
-                        Some(&(parent_oid[..7].to_string(), commit_oid[..7].to_string(),))
+                        tab.comparison_right_label.as_deref(),
+                        Some(&commit_oid[..7])
                     );
+                    active
                 });
-                window.click("git-comparison-close", cx);
+                window.click(("comparison-close", active_id.0), cx);
+                workbench.read_with(cx, |wb, _| {
+                    assert!(!wb.tabs.contains_key(&active_id));
+                });
             });
         }
         // A later request for the same path supersedes the previous commit.
@@ -21009,17 +21449,23 @@ while ($true) {
             });
         });
         pump_until(vcx, 400, |vcx| {
-            workbench.read_with(vcx, |wb, _| wb.git_panel.comparison.is_some())
+            workbench.read_with(vcx, |wb, _| wb.git_panel.comparison_cancel.is_none())
         });
-        workbench.update(vcx, |wb, cx| {
-            let diff = wb.git_panel.comparison.take().unwrap();
-            assert_eq!(diff.left.snapshot_text(cx), "");
-            assert_eq!(
-                diff.right.snapshot_text(cx),
-                "int main(void) { return 0; }\n"
-            );
+        VisualTestContext::update(vcx, |window, cx| {
+            workbench.update(cx, |wb, cx| {
+                let active = wb.active_tab_id_live().unwrap();
+                let tab = &wb.tabs[&active];
+                assert!(tab.git_diff.is_some());
+                assert_eq!(tab.disk_snapshot.as_ref().unwrap().snapshot_text(cx), "");
+                assert_eq!(
+                    tab.editor.snapshot_text(cx),
+                    "int main(void) { return 0; }\n"
+                );
+                wb.request_close_tab(active, window, cx);
+            });
         });
-        // A failed revision read cannot leave the previous comparison visible.
+        // A failed revision read cannot open a broken diff tab.
+        let tabs_before_fail = workbench.read_with(vcx, |wb, _| wb.tabs.len());
         VisualTestContext::update(vcx, |window, cx| {
             workbench.update(cx, |wb, cx| {
                 wb.open_git_commit_file_diff(
@@ -21036,7 +21482,7 @@ while ($true) {
             workbench.read_with(vcx, |wb, _| wb.git_panel.comparison_cancel.is_none())
         });
         workbench.read_with(vcx, |wb, _| {
-            assert!(wb.git_panel.comparison.is_none());
+            assert_eq!(wb.tabs.len(), tabs_before_fail);
             assert!(!wb.status_notice.is_empty());
         });
         // HEAD comparison keeps the existing editable worktree buffer.
@@ -21154,7 +21600,7 @@ while ($true) {
                 let cancelled = wb.git_panel.comparison_cancel.clone().unwrap();
                 wb.open_folder(folder.clone(), window, cx);
                 assert!(cancelled.is_cancelled());
-                assert!(wb.git_panel.comparison.is_none());
+                assert!(wb.git_panel.comparison_cancel.is_none());
                 assert!(!wb.git_panel.amend && wb.git_panel.modal.is_none());
                 assert!(wb.git_panel.commit_input.read(cx).value().is_empty());
             });

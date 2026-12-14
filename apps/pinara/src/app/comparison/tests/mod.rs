@@ -109,6 +109,52 @@ fn comparison_navigation_wraps_and_handles_empty_results() {
     assert_eq!(model::step(Some(99), 3, true), Some(2));
 }
 
+#[test]
+fn comparison_intraline_spans_isolate_changed_tokens_and_preserve_utf8_boundaries() {
+    let old_url = "git clone https://github.com/fraternity-z/BareBrain.git";
+    let new_url = "git clone https://github.com/Ariember/BareBrain.git";
+    let (old_s, new_s) = model::compute_intraline_spans(old_url, new_url).unwrap();
+    assert_eq!(&old_url[old_s[0].clone()], "fraternity-z");
+    assert_eq!(&new_url[new_s[0].clone()], "Ariember");
+
+    let old_c = "\tHAL_UART_Transmit_DMA(&huart1, buf, 16); // 发送🙂";
+    let new_c = "\tHAL_UART_Receive_DMA(&huart1, buf, 32); // 接收🙂";
+    let (old_c_s, new_c_s) = model::compute_intraline_spans(old_c, new_c).unwrap();
+    assert!(
+        old_c_s
+            .iter()
+            .all(|r| old_c.is_char_boundary(r.start) && old_c.is_char_boundary(r.end))
+    );
+    assert!(
+        new_c_s
+            .iter()
+            .all(|r| new_c.is_char_boundary(r.start) && new_c.is_char_boundary(r.end))
+    );
+    assert_eq!(&old_c[old_c_s[0].clone()], "Transmit");
+    assert_eq!(&new_c[new_c_s[0].clone()], "Receive");
+
+    // Completely unrelated lines skip intraline highlighting so line tint remains clean.
+    assert!(model::compute_intraline_spans("abc", "xyz").is_none());
+
+    // Per-section expansion unfolds only the clicked unchanged section.
+    let old_doc = (0..30).map(|i| format!("line {i}\n")).collect::<String>();
+    let new_doc = old_doc.replace("line 12\n", "changed 12\n");
+    let diff = model::compute(old_doc, new_doc, &CancelToken::new()).unwrap();
+    assert_eq!(diff.added_lines, 1);
+    assert_eq!(diff.removed_lines, 1);
+    let collapsed = diff.visible_rows(false, true);
+    let first_fold = collapsed
+        .iter()
+        .find(|r| r.hidden > 0)
+        .unwrap()
+        .section_start;
+    let mut expanded = std::collections::HashSet::new();
+    expanded.insert(first_fold);
+    let partial = diff.visible_rows_with_expanded(false, true, &expanded);
+    assert!(partial.len() > collapsed.len());
+    assert!(partial.len() < diff.visible_rows(false, false).len());
+}
+
 fn workbench<'a>(
     cx: &'a mut TestAppContext,
     tag: &str,

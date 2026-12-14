@@ -1981,16 +1981,23 @@ fn render_commit_detail_file_row(
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(rel_tooltip.clone()).build(window, cx)
         })
-        .on_click(cx.listener(move |this, _, window, cx| {
-            this.open_git_commit_file_diff(
-                c_oid.clone(),
-                p_oid.clone(),
-                rel.clone(),
-                orig.clone(),
-                window,
-                cx,
-            );
-        }))
+        .on_click(
+            cx.listener(move |this, event: &gpui_kit::ClickEvent, window, cx| {
+                let preview = matches!(
+                    event,
+                    gpui_kit::ClickEvent::Mouse(click) if click.down.click_count == 1
+                ) && this.settings_ui.config.preview_tabs;
+                this.open_git_commit_file_diff_with_mode(
+                    c_oid.clone(),
+                    p_oid.clone(),
+                    rel.clone(),
+                    orig.clone(),
+                    preview,
+                    window,
+                    cx,
+                );
+            }),
+        )
         .child(ui::file_type_icon(&file_name, cx))
         .child(
             h_flex()
