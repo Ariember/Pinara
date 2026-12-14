@@ -11430,10 +11430,7 @@ impl PinaraWorkbench {
         v_flex()
             .flex_shrink_0()
             .items_center()
-            .p(px(3.))
             .gap_1()
-            .rounded(px(8.))
-            .bg(cx.theme().muted)
             .child(
                 Button::new("show-files")
                     .ghost()
@@ -11497,7 +11494,7 @@ impl PinaraWorkbench {
                 let ring_color = if view == SidebarView::Git {
                     cx.theme().background
                 } else {
-                    cx.theme().muted
+                    cx.theme().title_bar
                 };
                 bar.child(
                     div()
