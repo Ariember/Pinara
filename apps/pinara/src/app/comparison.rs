@@ -81,6 +81,9 @@ pub(crate) struct ComparisonState {
     presentation: Option<(bool, bool)>,
     expanded_sections: HashSet<usize>,
     show_editor: bool,
+    pub(crate) left_missing: bool,
+    pub(crate) right_missing: bool,
+    pub(crate) git_worktree_group: Option<Option<pinara_core::GitCommitGroup>>,
     scroll: UniformListScrollHandle,
     restored_after_version: Option<u64>,
 }
@@ -98,6 +101,9 @@ impl Default for ComparisonState {
             presentation: None,
             expanded_sections: HashSet::new(),
             show_editor: true,
+            left_missing: false,
+            right_missing: false,
+            git_worktree_group: None,
             scroll: UniformListScrollHandle::default(),
             restored_after_version: None,
         }
@@ -317,6 +323,155 @@ impl PinaraWorkbench {
             cx.notify();
         }
     }
+
+    pub(super) fn can_step_git_diff_file(&self, doc: DocumentId) -> bool {
+        self.resolve_git_diff_file_step(doc, false).is_some()
+    }
+
+    pub(super) fn step_git_diff_file(
+        &mut self,
+        doc: DocumentId,
+        backwards: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(target) = self.resolve_git_diff_file_step(doc, backwards) else {
+            return;
+        };
+        let preview = self.is_pane_preview(doc);
+        match target {
+            GitDiffStepTarget::Worktree {
+                rel_path,
+                staging_group,
+            } => {
+                self.open_git_file_diff_with_mode(rel_path, staging_group, preview, window, cx);
+            }
+            GitDiffStepTarget::Commit {
+                commit_oid,
+                parent_oid,
+                rel_path,
+                orig_path,
+            } => {
+                self.open_git_commit_file_diff_with_mode(
+                    commit_oid, parent_oid, rel_path, orig_path, preview, window, cx,
+                );
+            }
+        }
+    }
+
+    fn resolve_git_diff_file_step(
+        &self,
+        doc: DocumentId,
+        backwards: bool,
+    ) -> Option<GitDiffStepTarget> {
+        let tab = self.tabs.get(&doc)?;
+        if let Some(gd) = &tab.git_diff
+            && let crate::workbench::GitDiffKind::Commit {
+                commit_oid,
+                parent_oid,
+            } = &gd.key.kind
+        {
+            let detail = self
+                .git_panel
+                .log
+                .detail
+                .as_ref()
+                .filter(|d| d.full_hash == *commit_oid)?;
+            if detail.files.len() <= 1 {
+                return None;
+            }
+            let pos = detail
+                .files
+                .iter()
+                .position(|f| f.rel_path == gd.key.rel_path)?;
+            let next_idx = if backwards {
+                (pos + detail.files.len() - 1) % detail.files.len()
+            } else {
+                (pos + 1) % detail.files.len()
+            };
+            let next = &detail.files[next_idx];
+            return Some(GitDiffStepTarget::Commit {
+                commit_oid: commit_oid.clone(),
+                parent_oid: parent_oid.clone(),
+                rel_path: next.rel_path.clone(),
+                orig_path: next.orig_path.clone(),
+            });
+        }
+
+        if tab.git_diff.is_none() && tab.comparison.git_worktree_group.is_none() {
+            return None;
+        }
+        let snap = self.git_panel.snapshot.as_ref()?;
+        let (current_rel, is_staged) = if let Some(gd) = &tab.git_diff {
+            (
+                gd.key.rel_path.clone(),
+                matches!(gd.key.kind, crate::workbench::GitDiffKind::Staged),
+            )
+        } else {
+            let rel = tab
+                .meta
+                .path
+                .strip_prefix(&snap.repo_root)
+                .ok()?
+                .to_string_lossy()
+                .replace('\\', "/");
+            (rel, false)
+        };
+
+        let staging_area = self.settings_ui.config.git_staging_area;
+        let rows = pinara_core::build_commit_rows(
+            &snap.entries,
+            staging_area,
+            self.git_panel.sort,
+            &HashSet::new(),
+        );
+        let items: Vec<(pinara_core::GitCommitGroup, &str)> = rows
+            .into_iter()
+            .filter_map(|row| match row {
+                pinara_core::GitCommitTreeRow::File { group, entry_index }
+                    if group != pinara_core::GitCommitGroup::Conflicts =>
+                {
+                    snap.entries
+                        .get(entry_index)
+                        .map(|e| (group, e.rel_path.as_str()))
+                }
+                _ => None,
+            })
+            .collect();
+        if items.len() <= 1 {
+            return None;
+        }
+        let pos = items
+            .iter()
+            .position(|(grp, p)| {
+                *p == current_rel
+                    && (!staging_area || (*grp == pinara_core::GitCommitGroup::Staged) == is_staged)
+            })
+            .or_else(|| items.iter().position(|(_, p)| *p == current_rel))?;
+        let next_idx = if backwards {
+            (pos + items.len() - 1) % items.len()
+        } else {
+            (pos + 1) % items.len()
+        };
+        let (next_grp, next_rel) = items[next_idx];
+        Some(GitDiffStepTarget::Worktree {
+            rel_path: next_rel.to_string(),
+            staging_group: staging_area.then_some(next_grp),
+        })
+    }
+}
+
+enum GitDiffStepTarget {
+    Worktree {
+        rel_path: String,
+        staging_group: Option<pinara_core::GitCommitGroup>,
+    },
+    Commit {
+        commit_oid: String,
+        parent_oid: Option<String>,
+        rel_path: String,
+        orig_path: Option<String>,
+    },
 }
 
 fn restore(tab: &mut OpenTab, window: &mut Window, cx: &mut App) -> Result<(), &'static str> {

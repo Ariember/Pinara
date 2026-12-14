@@ -90,7 +90,7 @@ impl PinaraWorkbench {
                 } else if let Some(git_diff) = tab_ref.and_then(|t| t.git_diff.as_ref()) {
                     let left = tab_ref
                         .and_then(|t| t.comparison_label.as_deref())
-                        .unwrap_or("Git HEAD");
+                        .unwrap_or("HEAD");
                     let right = tab_ref
                         .and_then(|t| t.comparison_right_label.as_deref())
                         .unwrap_or("");

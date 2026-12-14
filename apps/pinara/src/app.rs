@@ -13580,7 +13580,11 @@ impl PinaraWorkbench {
     ) {
         enum LoadedRight {
             ExistingEditable,
-            Snapshot { right: String, binary: bool },
+            Snapshot {
+                right: String,
+                binary: bool,
+                right_missing: bool,
+            },
             WorktreeDoc(Box<pinara_core::LoadedDocument>),
             DeletedWorktree,
             BinaryWorktree,
@@ -13636,10 +13640,10 @@ impl PinaraWorkbench {
                 } else {
                     base_path
                 };
-                let left = if untracked {
-                    String::new()
+                let (left, left_missing) = if untracked {
+                    (String::new(), true)
                 } else {
-                    git_show_file_revision(
+                    match git_show_file_revision(
                         repo_root.clone(),
                         left_path,
                         from_index,
@@ -13647,11 +13651,14 @@ impl PinaraWorkbench {
                         cancel.clone(),
                     )
                     .await?
-                    .unwrap_or_default()
+                    {
+                        Some(text) => (text, false),
+                        None => (String::new(), true),
+                    }
                 };
                 let left_binary = left.contains('\0');
                 let (right, stat) = if staged {
-                    let text = git_show_file_revision(
+                    let (text, right_missing) = match git_show_file_revision(
                         repo_root,
                         rel_path,
                         true,
@@ -13659,12 +13666,16 @@ impl PinaraWorkbench {
                         cancel.clone(),
                     )
                     .await?
-                    .unwrap_or_default();
+                    {
+                        Some(text) => (text, false),
+                        None => (String::new(), true),
+                    };
                     let binary = left_binary || text.contains('\0');
                     (
                         LoadedRight::Snapshot {
                             right: text,
                             binary,
+                            right_missing,
                         },
                         None,
                     )
@@ -13712,7 +13723,7 @@ impl PinaraWorkbench {
                         Err(err) => return Err(err),
                     }
                 };
-                Ok((left, right, stat))
+                Ok(((left, left_missing), right, stat))
             }
             .await;
             let _ = tx.send(result);
@@ -13727,7 +13738,7 @@ impl PinaraWorkbench {
                 }
                 this.git_panel.comparison_cancel = None;
                 match result {
-                    Ok((left, right, stat)) => {
+                    Ok(((left, left_missing), right, stat)) => {
                         if let Some(stat) = stat
                             && let Some(entry) = this.git_panel.snapshot.as_mut().and_then(|repo| {
                                 repo.entries
@@ -13743,7 +13754,7 @@ impl PinaraWorkbench {
                         let left_label = if from_index {
                             index_label.to_string()
                         } else {
-                            "Git HEAD".to_string()
+                            "HEAD".to_string()
                         };
                         let right_label = if staged {
                             index_label.to_string()
@@ -13774,6 +13785,8 @@ impl PinaraWorkbench {
                                         Some((left_ed, left_label, Some(right_label))),
                                         false,
                                     );
+                                    tab.comparison.left_missing = left_missing;
+                                    tab.comparison.git_worktree_group = Some(staging_group);
                                     if !preview {
                                         this.promote_pane_preview(doc_id);
                                     }
@@ -13791,6 +13804,8 @@ impl PinaraWorkbench {
                                             Some((left_ed, left_label, Some(right_label))),
                                             false,
                                         );
+                                        tab.comparison.left_missing = left_missing;
+                                        tab.comparison.git_worktree_group = Some(staging_group);
                                     }
                                     if !preview {
                                         this.promote_pane_preview(existing_id);
@@ -13817,10 +13832,18 @@ impl PinaraWorkbench {
                                         window,
                                         cx,
                                     );
+                                    if let Some(tab) = this.tabs.get_mut(&assigned_id) {
+                                        tab.comparison.left_missing = left_missing;
+                                        tab.comparison.git_worktree_group = Some(staging_group);
+                                    }
                                     this.activate_tab(assigned_id, window, cx);
                                 }
                             }
-                            LoadedRight::Snapshot { right, binary } => {
+                            LoadedRight::Snapshot {
+                                right,
+                                binary,
+                                right_missing,
+                            } => {
                                 let tab_title = pinara_core::tr!(
                                     "workbench.window.tab_staged_diff_label",
                                     label = &file_name
@@ -13838,7 +13861,7 @@ impl PinaraWorkbench {
                                 let left_ed =
                                     make_editor(if binary { String::new() } else { left });
                                 let right_txt = if binary { String::new() } else { right };
-                                this.open_or_update_git_snapshot_diff_tab(
+                                let doc_id = this.open_or_update_git_snapshot_diff_tab(
                                     info,
                                     tab_title,
                                     left_ed,
@@ -13850,6 +13873,11 @@ impl PinaraWorkbench {
                                     window,
                                     cx,
                                 );
+                                if let Some(tab) = this.tabs.get_mut(&doc_id) {
+                                    tab.comparison.left_missing = left_missing;
+                                    tab.comparison.right_missing = right_missing;
+                                    tab.comparison.git_worktree_group = Some(staging_group);
+                                }
                             }
                             LoadedRight::DeletedWorktree => {
                                 let tab_title = pinara_core::tr!(
@@ -13857,21 +13885,22 @@ impl PinaraWorkbench {
                                     label = &file_name
                                 );
                                 let binary = left.contains('\0');
-                                let info = crate::workbench::GitDiffTabInfo {
-                                    key: crate::workbench::GitDiffKey {
-                                        repo_root: repo_for_key,
-                                        rel_path: title,
-                                        kind: crate::workbench::GitDiffKind::DeletedWorktree {
-                                            from_index,
-                                        },
+                                let info = crate::workbench::GitDiffKey {
+                                    repo_root: repo_for_key,
+                                    rel_path: title,
+                                    kind: crate::workbench::GitDiffKind::DeletedWorktree {
+                                        from_index,
                                     },
+                                };
+                                let info = crate::workbench::GitDiffTabInfo {
+                                    key: info,
                                     abs_path: abs_path.clone(),
                                     display_path,
                                     is_binary: binary,
                                 };
                                 let left_ed =
                                     make_editor(if binary { String::new() } else { left });
-                                this.open_or_update_git_snapshot_diff_tab(
+                                let doc_id = this.open_or_update_git_snapshot_diff_tab(
                                     info,
                                     tab_title,
                                     left_ed,
@@ -13883,6 +13912,11 @@ impl PinaraWorkbench {
                                     window,
                                     cx,
                                 );
+                                if let Some(tab) = this.tabs.get_mut(&doc_id) {
+                                    tab.comparison.left_missing = left_missing;
+                                    tab.comparison.right_missing = true;
+                                    tab.comparison.git_worktree_group = Some(staging_group);
+                                }
                             }
                             LoadedRight::BinaryWorktree => {
                                 let tab_title = pinara_core::tr!(
@@ -13902,7 +13936,7 @@ impl PinaraWorkbench {
                                     is_binary: true,
                                 };
                                 let left_ed = make_editor(String::new());
-                                this.open_or_update_git_snapshot_diff_tab(
+                                let doc_id = this.open_or_update_git_snapshot_diff_tab(
                                     info,
                                     tab_title,
                                     left_ed,
@@ -13914,6 +13948,10 @@ impl PinaraWorkbench {
                                     window,
                                     cx,
                                 );
+                                if let Some(tab) = this.tabs.get_mut(&doc_id) {
+                                    tab.comparison.left_missing = left_missing;
+                                    tab.comparison.git_worktree_group = Some(staging_group);
+                                }
                             }
                         }
                         this.status_notice.clear();
@@ -21416,7 +21454,7 @@ while ($true) {
                     );
                     active
                 });
-                window.click(("comparison-close", active_id.0), cx);
+                window.click(("close-tab", active_id.0), cx);
                 workbench.read_with(cx, |wb, _| {
                     assert!(!wb.tabs.contains_key(&active_id));
                 });

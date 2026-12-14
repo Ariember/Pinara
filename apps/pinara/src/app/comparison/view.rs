@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use gpui_kit::component::Selectable as _;
 use gpui_kit::{
     FontWeight, HighlightStyle, Hsla, Role, SharedString, StyledText, px, relative, uniform_list,
 };
@@ -49,10 +50,10 @@ impl DiffColors {
             gutter_border: border.opacity(if dark { 0.45 } else { 0.55 }),
             primary: theme.primary,
             hover_bg: theme.list_hover,
-            fold_bg: theme.muted.opacity(if dark { 0.42 } else { 0.62 }),
-            ctx_gutter_bg: theme.muted.opacity(if dark { 0.18 } else { 0.28 }),
-            empty_bg: theme.muted.opacity(if dark { 0.30 } else { 0.46 }),
-            empty_gutter_bg: theme.muted.opacity(if dark { 0.38 } else { 0.56 }),
+            fold_bg: theme.muted.opacity(if dark { 0.36 } else { 0.52 }),
+            ctx_gutter_bg: theme.muted.opacity(if dark { 0.08 } else { 0.12 }),
+            empty_bg: theme.muted.opacity(if dark { 0.14 } else { 0.20 }),
+            empty_gutter_bg: theme.muted.opacity(if dark { 0.18 } else { 0.26 }),
             del_bg: theme.danger.opacity(if dark { 0.13 } else { 0.085 }),
             del_selected_bg: theme.danger.opacity(if dark { 0.19 } else { 0.13 }),
             del_gutter_bg: theme.danger.opacity(if dark { 0.22 } else { 0.145 }),
@@ -221,13 +222,17 @@ impl PinaraWorkbench {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         self.ensure_comparison(doc, cx);
+        let can_step_file = self.can_step_git_diff_file(doc);
         let inline = self.settings_ui.config.diff_inline;
         let collapse = self.settings_ui.config.diff_collapse_unchanged;
         let ws_root = self.workspace_root_path().map(Path::to_path_buf);
 
         let tab = self.tabs.get_mut(&doc).unwrap();
         let is_git_diff = tab.git_diff.is_some();
+        let is_git_comparison = is_git_diff || tab.comparison.git_worktree_group.is_some();
         let is_binary = tab.git_diff.as_ref().is_some_and(|d| d.is_binary);
+        let left_missing = tab.comparison.left_missing;
+        let right_missing = tab.comparison.right_missing;
         let openable_worktree_path = tab
             .git_diff
             .as_ref()
@@ -285,94 +290,110 @@ impl PinaraWorkbench {
         let theme = cx.theme();
         let dark = theme.is_dark();
         let border = theme.border;
+        let header_border = border.opacity(if dark { 0.65 } else { 0.78 });
         let muted = theme.muted_foreground;
         let fg = theme.foreground;
+        let icon_fg = fg.opacity(if dark { 0.80 } else { 0.70 });
         let warning_fg = theme.warning;
-        let primary = theme.primary;
-        let header_bg = theme.title_bar;
-        let pill_bg = theme.muted.opacity(if dark { 0.55 } else { 0.72 });
-        let subheader_bg = theme.muted.opacity(if dark { 0.24 } else { 0.36 });
-        let danger_dot = theme.danger.opacity(0.8);
-        let success_dot = theme.success.opacity(0.8);
+        let add_fg = theme.success;
+        let del_fg = theme.danger;
+        let header_bg = theme.background;
 
-        let (status_text, is_error_status) = if is_binary {
-            (String::new(), false)
+        let failure_or_pending_text = if is_binary {
+            None
         } else if let Some(fail) = failure {
             let msg = match fail {
                 Failure::TooLarge => tr!("editor.comparison.limit").to_string(),
                 Failure::Timeout => tr!("editor.comparison.timeout").to_string(),
                 Failure::Cancelled | Failure::Worker => tr!("editor.comparison.failed").to_string(),
             };
-            (msg, true)
+            Some((msg, true))
         } else if pending {
-            (tr!("editor.comparison.computing").to_string(), false)
-        } else if count == 0 {
-            (tr!("editor.comparison.no_changes_badge").to_string(), false)
-        } else if let Some(idx) = selected {
-            (
-                tr!(
-                    "editor.comparison.hunk_counter",
-                    current = idx + 1,
-                    total = count
-                ),
-                false,
-            )
+            Some((tr!("editor.comparison.computing").to_string(), false))
         } else {
-            (tr!("editor.comparison.hunk_total", total = count), false)
+            None
         };
 
-        let line_stats_el = (has_result && !is_binary)
-            .then(|| crate::panels::git::render_line_stats(added_lines, removed_lines, cx))
-            .flatten();
+        let status_text = failure_or_pending_text
+            .as_ref()
+            .map_or_else(String::new, |(msg, _)| msg.clone());
 
-        let toolbar_left = h_flex()
-            .flex_1()
-            .min_w_0()
-            .items_center()
-            .gap_2()
-            .child(PinaraIcon::FileDiff.sized(14.).text_color(primary))
-            .child(
+        let stats_cluster = if let Some((ref msg, is_err)) = failure_or_pending_text {
+            Some(
                 div()
+                    .flex_shrink_0()
+                    .mr_1()
                     .text_xs()
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(fg)
-                    .truncate()
-                    .child(display_path),
+                    .text_color(if is_err { warning_fg } else { muted })
+                    .child(msg.clone())
+                    .into_any_element(),
             )
-            .child(
+        } else if has_result && !is_binary {
+            let hunk_str = if count == 0 {
+                "0 / 0".to_string()
+            } else {
+                format!("{} / {count}", selected.map_or(1, |idx| idx + 1))
+            };
+            Some(
                 h_flex()
                     .flex_shrink_0()
+                    .mr_1p5()
+                    .gap_2()
                     .items_center()
-                    .h(px(19.))
-                    .px(px(7.))
-                    .rounded(px(5.))
-                    .bg(pill_bg)
-                    .border_1()
-                    .border_color(border.opacity(0.6))
-                    .text_size(px(11.))
-                    .text_color(muted)
-                    .child(format!("{left_label} → {right_label}")),
+                    .text_xs()
+                    .child(div().text_color(muted).child(hunk_str))
+                    .child(
+                        h_flex()
+                            .gap_1p5()
+                            .items_center()
+                            .child(div().text_color(add_fg).child(format!("+{added_lines}")))
+                            .child(div().text_color(del_fg).child(format!("-{removed_lines}"))),
+                    )
+                    .into_any_element(),
             )
-            .children(line_stats_el)
-            .when(!status_text.is_empty(), |row| {
-                row.child(
-                    div()
-                        .flex_shrink_0()
-                        .text_size(px(11.))
-                        .text_color(if is_error_status { warning_fg } else { muted })
-                        .child(status_text.clone()),
-                )
-            });
+        } else {
+            None
+        };
+
+        let copy_path = display_path.clone();
+        let can_open_file = !is_git_diff || openable_worktree_path.is_some();
+        let open_file_tooltip = if is_git_diff && openable_worktree_path.is_none() {
+            tr!("editor.comparison.open_file_missing")
+        } else {
+            tr!("editor.comparison.open_file_tooltip")
+        };
 
         let toolbar_right = h_flex()
             .flex_shrink_0()
             .items_center()
-            .gap_1()
+            .gap(px(2.))
+            .children(stats_cluster)
+            .child(
+                Button::new(("comparison-open-file", doc.0))
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_COMPACT))
+                    .icon(PinaraIcon::FileOpen.sized(13.5).text_color(icon_fg))
+                    .tooltip(open_file_tooltip)
+                    .disabled(!can_open_file)
+                    .on_click(cx.listener(move |wb, _, window, cx| {
+                        if let Some(ref target_path) = openable_worktree_path {
+                            wb.open_permanent_pane_path(target_path.clone(), window, cx);
+                        } else if !is_git_diff {
+                            wb.promote_pane_preview(doc);
+                            if let Some(tab) = wb.tabs.get_mut(&doc) {
+                                tab.set_comparison(None);
+                                let entity = tab.editor.entity().clone();
+                                entity.update(cx, |state, cx| state.focus(window, cx));
+                                cx.notify();
+                            }
+                        }
+                    })),
+            )
             .child(
                 Button::new(("comparison-prev", doc.0))
                     .ghost()
                     .with_size(px(ui::ICON_BTN_COMPACT))
-                    .icon(PinaraIcon::ArrowUp)
+                    .icon(PinaraIcon::ChevronUp.sized(13.5).text_color(icon_fg))
                     .tooltip(tr!("editor.comparison.previous"))
                     .disabled(count == 0 || pending || composing || is_binary)
                     .on_click(cx.listener(move |wb, _, window, cx| {
@@ -384,7 +405,7 @@ impl PinaraWorkbench {
                 Button::new(("comparison-next", doc.0))
                     .ghost()
                     .with_size(px(ui::ICON_BTN_COMPACT))
-                    .icon(PinaraIcon::ArrowDown)
+                    .icon(PinaraIcon::ChevronDown.sized(13.5).text_color(icon_fg))
                     .tooltip(tr!("editor.comparison.next"))
                     .disabled(count == 0 || pending || composing || is_binary)
                     .on_click(cx.listener(move |wb, _, window, cx| {
@@ -392,41 +413,36 @@ impl PinaraWorkbench {
                         wb.step_comparison(false, window, cx);
                     })),
             )
-            .child(div().w(px(1.)).h(px(14.)).mx_0p5().bg(border))
-            .child(
-                Button::new(("comparison-layout", doc.0))
-                    .small()
-                    .ghost()
-                    .icon(PinaraIcon::SplitView)
-                    .label(if inline {
-                        tr!("editor.comparison.layout_side_short")
-                    } else {
-                        tr!("editor.comparison.layout_inline_short")
-                    })
-                    .tooltip(if inline {
-                        tr!("editor.comparison.side")
-                    } else {
-                        tr!("editor.comparison.inline")
-                    })
-                    .disabled(is_binary)
-                    .on_click(cx.listener(|wb, _, window, cx| {
-                        wb.update_app_settings(
-                            |settings| settings.diff_inline = !settings.diff_inline,
-                            window,
-                            cx,
-                        )
-                    })),
-            )
+            .when(is_git_comparison, |bar| {
+                bar.child(
+                    Button::new(("comparison-prev-file", doc.0))
+                        .ghost()
+                        .with_size(px(ui::ICON_BTN_COMPACT))
+                        .icon(PinaraIcon::ChevronLeft.sized(13.5).text_color(icon_fg))
+                        .tooltip(tr!("editor.comparison.previous_file"))
+                        .disabled(!can_step_file)
+                        .on_click(cx.listener(move |wb, _, window, cx| {
+                            wb.step_git_diff_file(doc, true, window, cx);
+                        })),
+                )
+                .child(
+                    Button::new(("comparison-next-file", doc.0))
+                        .ghost()
+                        .with_size(px(ui::ICON_BTN_COMPACT))
+                        .icon(PinaraIcon::ChevronRight.sized(13.5).text_color(icon_fg))
+                        .tooltip(tr!("editor.comparison.next_file"))
+                        .disabled(!can_step_file)
+                        .on_click(cx.listener(move |wb, _, window, cx| {
+                            wb.step_git_diff_file(doc, false, window, cx);
+                        })),
+                )
+            })
             .child(
                 Button::new(("comparison-collapse", doc.0))
-                    .small()
                     .ghost()
-                    .icon(PinaraIcon::ChevronsUpDown)
-                    .label(if collapse {
-                        tr!("editor.comparison.expand_short")
-                    } else {
-                        tr!("editor.comparison.collapse_short")
-                    })
+                    .with_size(px(ui::ICON_BTN_COMPACT))
+                    .icon(PinaraIcon::DiffFold.sized(13.5).text_color(icon_fg))
+                    .selected(!collapse && !is_binary)
                     .tooltip(if collapse {
                         tr!("editor.comparison.expand")
                     } else {
@@ -446,13 +462,39 @@ impl PinaraWorkbench {
                         )
                     })),
             )
-            .when(!is_git_diff, |bar| {
+            .child(
+                Button::new(("comparison-layout", doc.0))
+                    .ghost()
+                    .with_size(px(ui::ICON_BTN_COMPACT))
+                    .icon(
+                        (if inline {
+                            PinaraIcon::DiffSplit
+                        } else {
+                            PinaraIcon::DiffUnified
+                        })
+                        .sized(13.5)
+                        .text_color(icon_fg),
+                    )
+                    .tooltip(if inline {
+                        tr!("editor.comparison.side")
+                    } else {
+                        tr!("editor.comparison.inline")
+                    })
+                    .disabled(is_binary)
+                    .on_click(cx.listener(|wb, _, window, cx| {
+                        wb.update_app_settings(
+                            |settings| settings.diff_inline = !settings.diff_inline,
+                            window,
+                            cx,
+                        )
+                    })),
+            )
+            .when(!is_git_comparison, |bar| {
                 bar.child(
                     Button::new(("comparison-restore", doc.0))
-                        .small()
                         .ghost()
-                        .icon(PinaraIcon::Undo)
-                        .label(tr!("editor.comparison.restore_short"))
+                        .with_size(px(ui::ICON_BTN_COMPACT))
+                        .icon(PinaraIcon::Undo.sized(13.5).text_color(icon_fg))
                         .tooltip(tr!("editor.comparison.restore"))
                         .disabled(
                             selected.is_none() || count == 0 || pending || readonly || composing,
@@ -464,14 +506,10 @@ impl PinaraWorkbench {
                 )
                 .child(
                     Button::new(("comparison-toggle-editor", doc.0))
-                        .small()
                         .ghost()
-                        .icon(PinaraIcon::Code)
-                        .label(if show_editor {
-                            tr!("editor.comparison.hide_editor")
-                        } else {
-                            tr!("editor.comparison.toggle_editor")
-                        })
+                        .with_size(px(ui::ICON_BTN_COMPACT))
+                        .icon(PinaraIcon::PanelBottom.sized(13.5).text_color(icon_fg))
+                        .selected(show_editor)
                         .tooltip(tr!("editor.comparison.edit_below"))
                         .on_click(cx.listener(move |wb, _, window, cx| {
                             if let Some(tab) = wb.tabs.get_mut(&doc) {
@@ -486,97 +524,150 @@ impl PinaraWorkbench {
                         })),
                 )
             })
-            .when_some(openable_worktree_path, |bar, target_path| {
-                bar.child(
-                    Button::new(("comparison-open-file", doc.0))
-                        .small()
-                        .ghost()
-                        .icon(PinaraIcon::Code)
-                        .label(tr!("editor.comparison.open_file"))
-                        .on_click(cx.listener(move |wb, _, window, cx| {
-                            wb.open_permanent_pane_path(target_path.clone(), window, cx);
-                        })),
-                )
-            })
-            .child(div().w(px(1.)).h(px(14.)).mx_0p5().bg(border))
             .child(
-                Button::new(("comparison-close", doc.0))
+                Button::new(("comparison-copy-path", doc.0))
                     .ghost()
                     .with_size(px(ui::ICON_BTN_COMPACT))
-                    .icon(PinaraIcon::Close)
-                    .tooltip(if is_git_diff {
-                        tr!("editor.comparison.close_diff_tab")
-                    } else {
-                        tr!("editor.comparison.close_diff")
-                    })
-                    .on_click(cx.listener(move |wb, _, window, cx| {
-                        if wb.tabs.get(&doc).is_some_and(|t| t.git_diff.is_some()) {
-                            wb.request_close_tab(doc, window, cx);
-                        } else if let Some(tab) = wb.tabs.get_mut(&doc) {
-                            tab.set_comparison(None);
-                            let entity = tab.editor.entity().clone();
-                            entity.update(cx, |state, cx| state.focus(window, cx));
-                            cx.notify();
-                        }
+                    .icon(PinaraIcon::CopyDoc.sized(13.5).text_color(icon_fg))
+                    .tooltip(tr!("editor.comparison.copy_path"))
+                    .on_click(cx.listener(move |wb, _, _, cx| {
+                        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+                            copy_path.clone(),
+                        ));
+                        wb.report_info(tr!("editor.comparison.copied_path", path = &copy_path));
+                        cx.notify();
                     })),
             );
 
-        let header = h_flex()
-            .w_full()
-            .h(px(34.))
-            .px_3()
-            .gap_2()
-            .items_center()
-            .justify_between()
-            .bg(header_bg)
-            .border_b_1()
-            .border_color(border)
-            .child(toolbar_left)
-            .child(toolbar_right);
+        let missing_badge = || {
+            div()
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(muted)
+                .child(format!("· {}", tr!("editor.comparison.file_missing")))
+        };
 
-        let column_header = (!inline && !is_binary).then(|| {
+        let header = if !inline && !is_binary {
             h_flex()
                 .w_full()
-                .h(px(24.))
-                .bg(subheader_bg)
+                .h(px(32.))
+                .items_center()
+                .bg(header_bg)
                 .border_b_1()
-                .border_color(border)
-                .text_size(px(11.5))
-                .text_color(muted)
+                .border_color(header_border)
                 .child(
                     h_flex()
                         .flex_1()
                         .min_w_0()
                         .h_full()
-                        .px_3()
+                        .pl_3()
+                        .pr_2()
                         .gap_1p5()
                         .items_center()
-                        .child(div().size(px(6.)).rounded_full().bg(danger_dot))
+                        .overflow_hidden()
+                        .child(PinaraIcon::Lock.sized(12.).text_color(muted))
                         .child(
                             div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .truncate()
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(fg)
                                 .child(left_label),
+                        )
+                        .when(left_missing, |row| row.child(missing_badge()))
+                        .child(
+                            div()
+                                .ml_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(muted)
+                                .child(display_path),
                         ),
                 )
-                .child(div().w(px(1.)).h_full().bg(border))
+                .child(div().w(px(1.)).h_full().flex_shrink_0())
+                .child(
+                    h_flex()
+                        .flex_1()
+                        .h_full()
+                        .pl_3()
+                        .pr_2()
+                        .gap_2()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            h_flex()
+                                .min_w_0()
+                                .max_w(px(180.))
+                                .gap_1p5()
+                                .items_center()
+                                .overflow_hidden()
+                                .when(is_git_diff, |row| {
+                                    row.child(PinaraIcon::Lock.sized(12.).text_color(muted))
+                                })
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_xs()
+                                        .text_color(fg)
+                                        .child(right_label),
+                                )
+                                .when(right_missing, |row| row.child(missing_badge())),
+                        )
+                        .child(toolbar_right),
+                )
+        } else {
+            h_flex()
+                .w_full()
+                .h(px(32.))
+                .pl_3()
+                .pr_2()
+                .gap_2()
+                .items_center()
+                .justify_between()
+                .bg(header_bg)
+                .border_b_1()
+                .border_color(header_border)
                 .child(
                     h_flex()
                         .flex_1()
                         .min_w_0()
-                        .h_full()
-                        .px_3()
                         .gap_1p5()
                         .items_center()
-                        .child(div().size(px(6.)).rounded_full().bg(success_dot))
+                        .overflow_hidden()
+                        .child(PinaraIcon::Lock.sized(12.).text_color(muted))
                         .child(
                             div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .truncate()
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(fg)
+                                .child(left_label),
+                        )
+                        .when(left_missing, |row| row.child(missing_badge()))
+                        .child(div().flex_shrink_0().text_xs().text_color(muted).child("→"))
+                        .when(is_git_diff, |row| {
+                            row.child(PinaraIcon::Lock.sized(12.).text_color(muted))
+                        })
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(fg)
                                 .child(right_label),
+                        )
+                        .when(right_missing, |row| row.child(missing_badge()))
+                        .child(
+                            div()
+                                .ml_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(muted)
+                                .child(display_path),
                         ),
                 )
-        });
+                .child(toolbar_right)
+        };
 
         let body = if is_binary {
             v_flex()
@@ -621,9 +712,8 @@ impl PinaraWorkbench {
             .min_h_0()
             .min_w_0()
             .overflow_hidden()
-            .bg(cx.theme().background)
-            .child(header)
-            .children(column_header);
+            .bg(header_bg)
+            .child(header);
 
         if show_editor {
             root.child(
@@ -639,10 +729,10 @@ impl PinaraWorkbench {
                     .h(px(24.))
                     .px_3()
                     .items_center()
-                    .bg(subheader_bg)
+                    .bg(header_bg)
                     .border_t_1()
                     .border_b_1()
-                    .border_color(border)
+                    .border_color(header_border)
                     .text_size(px(11.))
                     .text_color(muted)
                     .child(tr!("editor.comparison.edit_below")),
@@ -682,6 +772,8 @@ impl PinaraWorkbench {
         let syntax = state.syntax.clone();
         let selected = state.selected;
         let key = state.key;
+        let left_missing = state.left_missing;
+        let right_missing = state.right_missing;
         let colors = DiffColors::from_theme(cx.theme());
         let syntax_theme = if cx.theme().is_dark() {
             MarkdownTheme::dark().syntax
@@ -799,6 +891,11 @@ impl PinaraWorkbench {
 
                         let render_side_cell =
                             |value: Option<(usize, usize, &str)>, tone: CellTone, is_old: bool| {
+                                let side_missing =
+                                    if is_old { left_missing } else { right_missing };
+                                if side_missing && value.is_none() {
+                                    return div().flex_1().min_w_0().h_full();
+                                }
                                 let (cell_bg, gutter_bg, gutter_fg, sign, inline_bg) = match tone {
                                     CellTone::Context => (
                                         None,

@@ -1360,6 +1360,8 @@ impl PinaraWorkbench {
                 this.git_panel.comparison_cancel = None;
                 match result {
                     Ok((old_text, new_text)) => {
+                        let left_missing = old_text.is_none();
+                        let right_missing = new_text.is_none();
                         let old_raw = old_text.unwrap_or_default();
                         let new_raw = new_text.unwrap_or_default();
                         let binary = old_raw.contains('\0') || new_raw.contains('\0');
@@ -1383,7 +1385,7 @@ impl PinaraWorkbench {
                             display_path: title,
                             is_binary: binary,
                         };
-                        this.open_or_update_git_snapshot_diff_tab(
+                        let doc_id = this.open_or_update_git_snapshot_diff_tab(
                             info,
                             tab_title,
                             left,
@@ -1395,6 +1397,10 @@ impl PinaraWorkbench {
                             window,
                             cx,
                         );
+                        if let Some(tab) = this.tabs.get_mut(&doc_id) {
+                            tab.comparison.left_missing = left_missing;
+                            tab.comparison.right_missing = right_missing;
+                        }
                         this.status_notice.clear();
                     }
                     Err(PinaraError::Cancelled(_)) => {}

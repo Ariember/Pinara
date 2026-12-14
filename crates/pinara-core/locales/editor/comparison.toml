@@ -141,3 +141,31 @@ en = "{current} / {total} changes"
 [hunk_total]
 zh = "共 {total} 处变更"
 en = "{total} changes"
+
+[file_missing]
+zh = "文件不存在"
+en = "File does not exist"
+
+[previous_file]
+zh = "上一个变更文件"
+en = "Previous changed file"
+
+[next_file]
+zh = "下一个变更文件"
+en = "Next changed file"
+
+[copy_path]
+zh = "复制文件路径"
+en = "Copy file path"
+
+[copied_path]
+zh = "已复制路径：{path}"
+en = "Copied path: {path}"
+
+[open_file_tooltip]
+zh = "打开源文件编辑"
+en = "Open file in editor"
+
+[open_file_missing]
+zh = "工作区中该文件不存在"
+en = "File does not exist in workspace"

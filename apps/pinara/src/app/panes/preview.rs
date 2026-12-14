@@ -127,7 +127,6 @@ impl PinaraWorkbench {
         self.panes.previews.remove(&doc_id);
     }
 
-    #[cfg(test)]
     pub(crate) fn is_pane_preview(&self, doc_id: DocumentId) -> bool {
         self.panes.previews.contains(&doc_id)
     }
