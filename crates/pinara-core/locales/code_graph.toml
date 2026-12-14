@@ -378,9 +378,17 @@ en = "Querying clangd…"
 zh = "正在分析源码 · {done}/{total}"
 en = "Analyzing sources · {done}/{total}"
 
+[stage_sources]
+zh = "正在分析源码"
+en = "Analyzing sources"
+
 [relations]
 zh = "正在查询静态关系 · {done}/{total}"
 en = "Querying static relations · {done}/{total}"
+
+[stage_relations]
+zh = "正在查询静态关系"
+en = "Querying static relations"
 
 [empty]
 zh = "当前索引未找到关系"

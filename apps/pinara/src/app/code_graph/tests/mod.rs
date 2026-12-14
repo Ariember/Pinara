@@ -111,6 +111,133 @@ fn code_graph_sidebar_restricted_workspace_and_modal_focus(cx: &mut TestAppConte
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn code_graph_loading_progress_stages_cancel_and_reduced_motion(cx: &mut TestAppContext) {
+    let root = unique_test_dir("graph-progress");
+    std::fs::write(root.join("main.c"), "int main(void){return 0;}").unwrap();
+    let (wb, vcx) = setup(cx, &root);
+    VisualTestContext::update(vcx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.settings_ui.config.lsp_auto_start = false;
+            wb.apply_workspace_trust_choice(WorkspaceTrustState::Trusted, false, window, cx);
+            wb.lsp_state.status = LspLifecycleStatus::Starting;
+            wb.on_open_code_graph(&OpenCodeGraph, window, cx);
+        });
+    });
+    let panel = graph(&wb, vcx);
+
+    // Reduced-motion mode renders loading emblem & indeterminate/determinate bars
+    // without scheduling continuous animation frames.
+    VisualTestContext::update(vcx, |window, cx| {
+        set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
+        window.render_frame(cx);
+        // Drain any one-shot workbench layout callback from closing the trust modal.
+        let _ = window.simulate_next_frame(cx);
+        window.render_frame(cx);
+        assert!(window.try_find("code-graph-loading").is_some());
+        assert!(window.try_find("code-graph-loading-emblem").is_some());
+        assert!(window.try_find("code-graph-progress").is_some());
+        assert!(window.try_find("code-graph-cancel").is_some());
+        assert!(window.try_find("code-graph-busy-bar").is_none());
+        assert_eq!(window.simulate_next_frame(cx), 0);
+
+        panel.update(cx, |p, cx| {
+            p.progress = Some(GraphProgress::Sources(1, 43));
+            cx.notify();
+        });
+        window.render_frame(cx);
+        assert_eq!(window.simulate_next_frame(cx), 0);
+
+        panel.update(cx, |p, cx| {
+            p.progress = Some(GraphProgress::Relations(18, 43));
+            cx.notify();
+        });
+        window.render_frame(cx);
+        assert_eq!(window.simulate_next_frame(cx), 0);
+    });
+
+    // Animated mode drives emblem wave & two-stage spring progress across Sources -> Relations.
+    VisualTestContext::update(vcx, |window, cx| {
+        set_reduce_motion_preference(ReduceMotionPreference::Allow, cx);
+        panel.update(cx, |p, cx| {
+            p.progress = Some(GraphProgress::Sources(12, 43));
+            cx.notify();
+        });
+        window.render_frame(cx);
+    });
+    vcx.executor().advance_clock(Duration::from_millis(64));
+    VisualTestContext::update(vcx, |window, cx| {
+        assert!(window.simulate_next_frame(cx) > 0);
+        panel.update(cx, |p, cx| {
+            p.progress = Some(GraphProgress::Relations(24, 43));
+            cx.notify();
+        });
+        window.render_frame(cx);
+    });
+    vcx.executor().advance_clock(Duration::from_millis(64));
+    VisualTestContext::update(vcx, |window, cx| {
+        assert!(window.simulate_next_frame(cx) > 0);
+        assert!(window.try_find("code-graph-progress").is_some());
+    });
+
+    // Loaded graph shows the zero-shift header busy hairline while a background job runs,
+    // and center cancel during detail loading cancels only the detail request.
+    VisualTestContext::update(vcx, |window, cx| {
+        set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
+        cx.set_reduce_motion(true);
+        let uri = pinara_core::path_to_file_uri(&root.join("main.c"));
+        let item = pinara_core::code_graph::parse_call_items(&serde_json::json!([{
+            "name": "main",
+            "kind": 12,
+            "uri": uri,
+            "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 10}},
+            "selectionRange": {"start": {"line": 0, "character": 4}, "end": {"line": 0, "character": 8}}
+        }]))
+        .unwrap()
+        .remove(0);
+        panel.update(cx, |p, cx| {
+            let mut code_graph = CodeGraph::default();
+            code_graph.insert(item, None);
+            let layout = code_graph
+                .layout(&GraphView::default(), || false)
+                .expect("single-node layout");
+            p.loading = false;
+            p.progress = None;
+            p.frame.graph = Arc::new(code_graph);
+            p.frame.layout = Arc::new(layout);
+            p.debug.fetch = Some(CancelToken::new());
+            cx.notify();
+        });
+        window.render_frame(cx);
+        assert!(window.try_find("code-graph-loading").is_none());
+        assert!(window.try_find("code-graph-canvas").is_some());
+        assert!(window.try_find("code-graph-busy-bar").is_some());
+
+        let seq_token = CancelToken::new();
+        panel.update(cx, |p, cx| {
+            p.debug.fetch = None;
+            p.sequence_cancel = Some(seq_token.clone());
+            p.progress = Some(GraphProgress::Sources(3, 10));
+            cx.notify();
+        });
+        window.render_frame(cx);
+        assert!(window.try_find("code-graph-loading").is_some());
+        assert!(window.try_find("code-graph-busy-bar").is_none());
+        window.click("code-graph-cancel", cx);
+        assert!(seq_token.is_cancelled());
+    });
+    vcx.run_until_parked();
+    wb.read_with(vcx, |wb, _| assert!(wb.is_code_graph_open()));
+    VisualTestContext::update(vcx, |window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("code-graph-canvas").is_some());
+        window.click("code-graph-close", cx);
+    });
+    vcx.run_until_parked();
+    wb.read_with(vcx, |wb, _| assert!(wb.code_graph.is_none()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 fn real_config(root: &Path) -> LspProcessConfig {
     let clangd = std::env::var_os("PINARA_CLANGD").expect("set PINARA_CLANGD");
     LspProcessConfig::new(clangd, root).args([

@@ -238,7 +238,7 @@ impl GraphPanel {
     ) {
         let query = self.query();
         let cancel = self.context.cancel.clone();
-        let (tx, mut rx) = tokio::sync::mpsc::channel(4);
+        let (tx, mut rx) = tokio::sync::mpsc::channel(8);
         let task = self.context.runtime.spawn(async move {
             query
                 .project(

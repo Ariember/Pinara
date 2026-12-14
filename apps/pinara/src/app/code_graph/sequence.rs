@@ -75,7 +75,7 @@ impl GraphPanel {
         self.sequence_cancel = Some(cancel.clone());
         let closed = self.context.cancel.clone();
         let request = cancel.clone();
-        let (tx, mut rx) = tokio::sync::mpsc::channel(4);
+        let (tx, mut rx) = tokio::sync::mpsc::channel(8);
         let task = self.context.runtime.spawn(async move {
             tokio::select! {
                 biased;

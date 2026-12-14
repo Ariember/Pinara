@@ -1,6 +1,7 @@
 mod debug;
 mod flow;
 mod path_bar;
+mod progress;
 mod sequence;
 
 use super::*;
@@ -404,8 +405,11 @@ impl GraphPanel {
             && !self.loading_detail();
         let compact = window.viewport_size().width < px(760.);
         let has_search = visible && !self.active_search().read(cx).value().trim().is_empty();
+        let show_busy_bar = visible && self.any_busy();
         let muted = cx.theme().muted_foreground;
         h_flex()
+            .relative()
+            .overflow_hidden()
             .w_full()
             .h(px(54.))
             .flex_shrink_0()
@@ -537,6 +541,7 @@ impl GraphPanel {
                     .tooltip(tr!("code_graph.close"))
                     .on_click(cx.listener(|this, _, window, cx| this.dismiss(window, cx))),
             )
+            .when(show_busy_bar, |h| h.child(self.header_busy_bar(cx)))
             .into_any_element()
     }
 
@@ -583,14 +588,6 @@ impl GraphPanel {
                                 this.recover(action, window, cx)
                             }),
                         ),
-                )
-            })
-            .when(self.loading, |body| {
-                body.child(
-                    Button::new("code-graph-cancel")
-                        .small()
-                        .label(tr!("code_graph.cancel"))
-                        .on_click(cx.listener(|this, _, window, cx| this.dismiss(window, cx))),
                 )
             })
             .into_any_element()
@@ -1543,22 +1540,21 @@ impl Render for GraphPanel {
             self.placeholder(message.clone(), Some(*action), cx)
         } else if !self.choices.is_empty() {
             self.choices(cx)
-        } else if self.sequence_cancel.is_some() {
-            self.placeholder(self.sequence_summary(), None, cx)
-        } else if self.flow_cancel.is_some() {
-            self.placeholder(tr!("code_graph.loading").into(), None, cx)
+        } else if self.sequence_cancel.is_some() || self.flow_cancel.is_some() {
+            self.loading_view(window, cx)
         } else if self.sequence.is_some() && self.active_layout().nodes.is_empty() {
             self.placeholder(tr!("code_graph.sequence_empty").into(), None, cx)
         } else if self.active_layout().nodes.is_empty() {
-            let waiting = self.any_busy();
-            let message = if waiting {
-                tr!("code_graph.loading")
-            } else if self.context.service.snapshot().active_indexing_tokens > 0 {
-                tr!("code_graph.indexing")
+            if self.any_busy() {
+                self.loading_view(window, cx)
             } else {
-                tr!("code_graph.empty")
-            };
-            self.placeholder(message.into(), (!waiting).then_some(Recovery::Refresh), cx)
+                let message = if self.context.service.snapshot().active_indexing_tokens > 0 {
+                    tr!("code_graph.indexing")
+                } else {
+                    tr!("code_graph.empty")
+                };
+                self.placeholder(message.into(), Some(Recovery::Refresh), cx)
+            }
         } else {
             v_flex()
                 .flex_1()

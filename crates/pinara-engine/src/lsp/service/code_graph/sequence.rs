@@ -54,14 +54,12 @@ impl CodeGraphQuery {
             let mut functions = Vec::new();
             let mut lookups = 0;
             let mut scanned = 0;
-            let mut last_update = Instant::now() - Duration::from_secs(1);
+            let mut last_update = Instant::now();
+            let mut completed_files = 0;
+            progress(0, files.len());
             'files: for (i, path) in files.iter().enumerate() {
                 if stopped() {
                     return Err(interrupted());
-                }
-                if last_update.elapsed() >= Duration::from_millis(100) {
-                    progress(i, files.len());
-                    last_update = Instant::now();
                 }
                 let read = async {
                     let doc = self.document(path).await?;
@@ -173,6 +171,14 @@ impl CodeGraphQuery {
                         Err(err) => return Err(err),
                     }
                 }
+                completed_files = i + 1;
+                if last_update.elapsed() >= Duration::from_millis(80) {
+                    progress(completed_files, files.len());
+                    last_update = Instant::now();
+                }
+            }
+            if completed_files > 0 {
+                progress(completed_files, files.len());
             }
             if self.service.snapshot().session_id != Some(self.session) {
                 return Err(stale());

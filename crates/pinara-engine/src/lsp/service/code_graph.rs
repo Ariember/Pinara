@@ -490,16 +490,13 @@ impl CodeGraphQuery {
             let mut graph = CodeGraph::default();
             let mut failures = Vec::new();
             let mut anchor = None;
-            let mut last_update = Instant::now() - Duration::from_secs(1);
+            let mut last_update = Instant::now();
+            progress(GraphProgress::Sources(0, files.len()));
             // Prepare all definitions before asking the index about outgoing edges.
             // This also warms clangd's dynamic index for projects without a compilation database.
             'files: for (i, path) in files.iter().enumerate() {
                 if cancel.is_cancelled() {
                     return Err(cancelled());
-                }
-                if last_update.elapsed() >= Duration::from_millis(100) {
-                    progress(GraphProgress::Sources(i, files.len()));
-                    last_update = Instant::now();
                 }
                 let read = async {
                     let doc = self.document(path).await?;
@@ -539,6 +536,10 @@ impl CodeGraphQuery {
                         }
                         Err(err) => return Err(err),
                     }
+                }
+                if last_update.elapsed() >= Duration::from_millis(80) {
+                    progress(GraphProgress::Sources(i + 1, files.len()));
+                    last_update = Instant::now();
                 }
             }
             let Some((path, doc)) = anchor else {
@@ -584,10 +585,13 @@ impl CodeGraphQuery {
                     }
                     Err(err) => return Err(err),
                 }
-                if last_update.elapsed() >= Duration::from_millis(100) {
+                if last_update.elapsed() >= Duration::from_millis(80) {
                     progress(GraphProgress::Relations(id + 1, count));
                     last_update = Instant::now();
                 }
+            }
+            if count > 0 {
+                progress(GraphProgress::Relations(count, count));
             }
             drop(doc);
             let layout = graph
