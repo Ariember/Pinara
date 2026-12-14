@@ -229,7 +229,7 @@ impl PinaraWorkbench {
 
         let tab = self.tabs.get_mut(&doc).unwrap();
         let is_git_diff = tab.git_diff.is_some();
-        let is_git_comparison = is_git_diff || tab.comparison.git_worktree_group.is_some();
+        let is_git_comparison = is_git_diff || tab.comparison.git_worktree_root.is_some();
         let is_binary = tab.git_diff.as_ref().is_some_and(|d| d.is_binary);
         let left_missing = tab.comparison.left_missing;
         let right_missing = tab.comparison.right_missing;
@@ -241,8 +241,10 @@ impl PinaraWorkbench {
         let display_path = if let Some(git_diff) = &tab.git_diff {
             git_diff.display_path.clone()
         } else if !tab.meta.is_untitled {
-            ws_root
+            tab.comparison
+                .git_worktree_root
                 .as_deref()
+                .or(ws_root.as_deref())
                 .and_then(|root| tab.meta.path.strip_prefix(root).ok())
                 .map(|rel| rel.to_string_lossy().replace('\\', "/"))
                 .unwrap_or_else(|| tab.meta.display_name())
@@ -355,7 +357,10 @@ impl PinaraWorkbench {
             None
         };
 
-        let copy_path = display_path.clone();
+        let copy_path = tab
+            .git_diff
+            .as_ref()
+            .map_or_else(|| display_path.clone(), |gd| gd.key.rel_path.clone());
         let can_open_file = !is_git_diff || openable_worktree_path.is_some();
         let open_file_tooltip = if is_git_diff && openable_worktree_path.is_none() {
             tr!("editor.comparison.open_file_missing")

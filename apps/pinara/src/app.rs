@@ -967,13 +967,23 @@ impl PinaraWorkbench {
                         let truncated = listing.truncated;
                         let mut tree =
                             WorkspaceTree::new(ws_id, epoch, normalized_root.clone(), markers);
+                        // Additional roots may already have loaded while the primary scan was pending.
+                        if let Some(previous) = this.workspace.as_mut() {
+                            tree.extra_roots = std::mem::take(&mut previous.extra_roots);
+                        }
                         tree.apply_listing(listing);
                         let badges = tree.markers.summary_badges();
-                        this.workspace = Some(tree);
-                        this.sync_tree_state(cx);
                         if let Some(watcher) = &this.file_watcher {
                             watcher.set_workspace(epoch, Some(normalized_root.clone()));
+                            if tree.has_extra_roots() {
+                                watcher.set_extra_workspace_roots(
+                                    epoch,
+                                    tree.extra_roots.iter().map(|r| r.path.clone()).collect(),
+                                );
+                            }
                         }
+                        this.workspace = Some(tree);
+                        this.sync_tree_state(cx);
 
                         let badge_suffix = if badges.is_empty() {
                             String::new()
@@ -1000,7 +1010,7 @@ impl PinaraWorkbench {
                         this.refresh_workspace_ioc_files(cx);
                         this.load_latest_flash_record(normalized_root.clone(), cx);
                         this.load_local_device_context(normalized_root.clone(), cx);
-                        this.record_recent_folder(&normalized_root, cx);
+                        this.record_recent_folder(&normalized_root);
                         cx.emit(WorkspaceOpened(normalized_root));
                         this.refresh_cmake_workspace_readonly(window, cx);
                         this.evaluate_workspace_trust_if_ready(window, cx);
@@ -13863,7 +13873,7 @@ impl PinaraWorkbench {
                                         false,
                                     );
                                     tab.comparison.left_missing = left_missing;
-                                    tab.comparison.git_worktree_group = Some(staging_group);
+                                    tab.comparison.git_worktree_root = Some(repo_for_key);
                                     if !preview {
                                         this.promote_pane_preview(doc_id);
                                     }
@@ -13882,7 +13892,7 @@ impl PinaraWorkbench {
                                             false,
                                         );
                                         tab.comparison.left_missing = left_missing;
-                                        tab.comparison.git_worktree_group = Some(staging_group);
+                                        tab.comparison.git_worktree_root = Some(repo_for_key);
                                     }
                                     if !preview {
                                         this.promote_pane_preview(existing_id);
@@ -13911,7 +13921,7 @@ impl PinaraWorkbench {
                                     );
                                     if let Some(tab) = this.tabs.get_mut(&assigned_id) {
                                         tab.comparison.left_missing = left_missing;
-                                        tab.comparison.git_worktree_group = Some(staging_group);
+                                        tab.comparison.git_worktree_root = Some(repo_for_key);
                                     }
                                     this.activate_tab(assigned_id, window, cx);
                                 }
@@ -13953,7 +13963,6 @@ impl PinaraWorkbench {
                                 if let Some(tab) = this.tabs.get_mut(&doc_id) {
                                     tab.comparison.left_missing = left_missing;
                                     tab.comparison.right_missing = right_missing;
-                                    tab.comparison.git_worktree_group = Some(staging_group);
                                 }
                             }
                             LoadedRight::DeletedWorktree => {
@@ -13992,7 +14001,6 @@ impl PinaraWorkbench {
                                 if let Some(tab) = this.tabs.get_mut(&doc_id) {
                                     tab.comparison.left_missing = left_missing;
                                     tab.comparison.right_missing = true;
-                                    tab.comparison.git_worktree_group = Some(staging_group);
                                 }
                             }
                             LoadedRight::BinaryWorktree => {
@@ -14027,7 +14035,6 @@ impl PinaraWorkbench {
                                 );
                                 if let Some(tab) = this.tabs.get_mut(&doc_id) {
                                     tab.comparison.left_missing = left_missing;
-                                    tab.comparison.git_worktree_group = Some(staging_group);
                                 }
                             }
                         }
@@ -21434,6 +21441,11 @@ while ($true) {
                         expected_left
                     );
                     assert_eq!(tab.editor.snapshot_text(cx), expected_right);
+                    assert!(wb.can_step_git_diff_file(active));
+                    let root = &mut wb.git_panel.snapshot.as_mut().unwrap().repo_root;
+                    let original_root = std::mem::replace(root, cfg_dir.clone());
+                    assert!(!wb.can_step_git_diff_file(active));
+                    wb.git_panel.snapshot.as_mut().unwrap().repo_root = original_root;
                     wb.request_close_tab(active, window, cx);
                 });
             });
@@ -21531,6 +21543,13 @@ while ($true) {
                     );
                     active
                 });
+                if original.is_some() {
+                    window.click(("comparison-copy-path", active_id.0), cx);
+                    assert_eq!(
+                        cx.read_from_clipboard().and_then(|item| item.text()),
+                        Some(path.to_string())
+                    );
+                }
                 window.click(("close-tab", active_id.0), cx);
                 workbench.read_with(cx, |wb, _| {
                     assert!(!wb.tabs.contains_key(&active_id));

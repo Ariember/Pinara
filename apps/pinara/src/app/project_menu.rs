@@ -260,15 +260,12 @@ impl PinaraWorkbench {
         }
         let cleaned = pinara_core::strip_windows_verbatim_prefix(&folder);
         let Some((epoch, added_node, extra_paths)) = self.workspace.as_mut().and_then(|ws| {
-            if ws.is_any_root_key(&FilePathKey::from_path(&cleaned)) {
-                return None;
-            }
             let node = ws.add_extra_root(cleaned.clone())?;
             let extras: Vec<PathBuf> = ws.extra_roots.iter().map(|r| r.path.clone()).collect();
             Some((ws.epoch, node, extras))
         }) else {
             self.report_info(tr!(
-                "workbench.interaction.status_folder_already_in_project",
+                "workbench.interaction.status_folder_overlaps_project",
                 path = cleaned.display()
             ));
             cx.notify();

@@ -563,6 +563,33 @@ fn explicitly_closing_the_last_named_tab_records_an_empty_session(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn adding_a_folder_during_the_primary_scan_preserves_its_listing(cx: &mut TestAppContext) {
+    let directory = Directory::new();
+    let primary = directory.0.join("firmware");
+    let extra = directory.0.join("drivers");
+    std::fs::create_dir(&primary).unwrap();
+    std::fs::create_dir(&extra).unwrap();
+    let source = extra.join("driver.c");
+    std::fs::write(&source, "int driver;").unwrap();
+    let (wb, cx) = setup(cx, &directory, false);
+    ready(&wb, cx);
+    VisualTestContext::update(cx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.open_folder(primary, window, cx);
+            wb.add_folder_to_workspace(extra, window, cx);
+        });
+    });
+    ready(&wb, cx);
+    pump_until(cx, 600, |cx| {
+        wb.read_with(cx, |wb, _| {
+            let tree = wb.workspace.as_ref().unwrap();
+            assert!(tree.has_extra_roots());
+            tree.find_node(&FilePathKey::from_path(&source)).is_some()
+        })
+    });
+}
+
+#[gpui_kit::test]
 fn recent_folder_management_extra_project_folders_and_close_workspace_preserve_open_tabs(
     cx: &mut TestAppContext,
 ) {

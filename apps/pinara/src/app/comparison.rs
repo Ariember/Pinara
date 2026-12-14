@@ -83,7 +83,7 @@ pub(crate) struct ComparisonState {
     show_editor: bool,
     pub(crate) left_missing: bool,
     pub(crate) right_missing: bool,
-    pub(crate) git_worktree_group: Option<Option<pinara_core::GitCommitGroup>>,
+    pub(crate) git_worktree_root: Option<PathBuf>,
     scroll: UniformListScrollHandle,
     restored_after_version: Option<u64>,
 }
@@ -103,7 +103,7 @@ impl Default for ComparisonState {
             show_editor: true,
             left_missing: false,
             right_missing: false,
-            git_worktree_group: None,
+            git_worktree_root: None,
             scroll: UniformListScrollHandle::default(),
             restored_after_version: None,
         }
@@ -365,6 +365,15 @@ impl PinaraWorkbench {
         backwards: bool,
     ) -> Option<GitDiffStepTarget> {
         let tab = self.tabs.get(&doc)?;
+        let snap = self.git_panel.snapshot.as_ref()?;
+        let repo_root = tab
+            .git_diff
+            .as_ref()
+            .map(|gd| &gd.key.repo_root)
+            .or(tab.comparison.git_worktree_root.as_ref())?;
+        if *repo_root != snap.repo_root {
+            return None;
+        }
         if let Some(gd) = &tab.git_diff
             && let crate::workbench::GitDiffKind::Commit {
                 commit_oid,
@@ -398,10 +407,6 @@ impl PinaraWorkbench {
             });
         }
 
-        if tab.git_diff.is_none() && tab.comparison.git_worktree_group.is_none() {
-            return None;
-        }
-        let snap = self.git_panel.snapshot.as_ref()?;
         let (current_rel, is_staged) = if let Some(gd) = &tab.git_diff {
             (
                 gd.key.rel_path.clone(),

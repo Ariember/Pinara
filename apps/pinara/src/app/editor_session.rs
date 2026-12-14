@@ -319,11 +319,11 @@ impl PinaraWorkbench {
         self.persist_editor_session(cx);
     }
 
-    pub(crate) fn record_recent_folder(&mut self, path: &Path, cx: &mut Context<Self>) {
+    pub(crate) fn record_recent_folder(&mut self, path: &Path) {
         self.sync_editor_session_preferences();
         if self.settings_ui.config_loaded && self.settings_ui.config.remember_recent_folders {
+            // The session ticker and close handler persist successful opens together with tab state.
             self.editor_session.state.remember(path.to_path_buf(), true);
-            self.persist_editor_session(cx);
         }
     }
 

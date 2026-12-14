@@ -783,12 +783,16 @@ impl WorkspaceTree {
         &self.root.key == key || self.is_extra_root_key(key)
     }
 
-    /// Appends an additional root folder to the current project if it is not already present.
-    /// Returns `Some(node)` when added, or `None` if a root with the same normalized key exists.
+    /// Tree rows and async listings are keyed by path, so roots must be disjoint.
     pub fn add_extra_root(&mut self, root_path: PathBuf) -> Option<FileTreeNode> {
         let cleaned = clean_workspace_path(&root_path);
         let root_key = FilePathKey::from_path(&cleaned);
-        if self.is_any_root_key(&root_key) {
+        if self.is_any_root_key(&root_key)
+            || self.all_root_paths().any(|root| {
+                relative_path_components(root, &cleaned).is_some()
+                    || relative_path_components(&cleaned, root).is_some()
+            })
+        {
             return None;
         }
         let root_name = folder_display_name(&cleaned);
@@ -1817,6 +1821,10 @@ mod tests {
             tree.add_extra_root(PathBuf::from("e:/work/shared_hal"))
                 .is_none()
         );
+        assert!(tree.add_extra_root(primary.join("src")).is_none());
+        assert!(tree.add_extra_root(extra.join("inc")).is_none());
+        assert!(tree.add_extra_root(PathBuf::from("e:/WORK")).is_none());
+        assert_eq!(tree.all_roots().count(), 2);
 
         assert!(tree.apply_listing(DirectoryListing {
             directory: extra.clone(),
