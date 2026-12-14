@@ -609,3 +609,35 @@ en = "Saved {path} over SSH"
 [ssh_binary]
 zh = "无法以文本打开二进制文件"
 en = "Cannot open a binary file as text"
+
+[menu_recent_more]
+zh = "更多..."
+en = "More..."
+
+[menu_remove_from_recent]
+zh = "从最近列表中移除"
+en = "Remove from Recent List"
+
+[menu_clear_recent_list]
+zh = "清空最近列表"
+en = "Clear Recent List"
+
+[menu_open_folder_ellipsis]
+zh = "打开目录..."
+en = "Open Folder..."
+
+[menu_open_project_ellipsis]
+zh = "打开项目..."
+en = "Open Project..."
+
+[menu_add_folder_to_project]
+zh = "添加目录到项目..."
+en = "Add Folder to Project..."
+
+[menu_remove_folder_from_project]
+zh = "从项目中移除目录"
+en = "Remove Folder from Project"
+
+[menu_close_folder]
+zh = "关闭目录"
+en = "Close Folder"

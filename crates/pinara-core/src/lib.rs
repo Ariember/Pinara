@@ -271,6 +271,6 @@ pub use workspace::{
     BreadcrumbSegment, DEFAULT_IGNORED_DIRS, DirectoryFilter, DirectoryListing, DirectoryLoadState,
     FileEntryKind, FilePathKey, FileTreeEntry, FileTreeNode, TabRecord, TabStripModel,
     WorkspaceMarkers, WorkspaceTree, active_child_in_directory, build_breadcrumb_segments,
-    clean_workspace_path, relative_path_components, relative_path_components_with_case,
-    strip_windows_verbatim_prefix,
+    clean_workspace_path, folder_display_name, relative_path_components,
+    relative_path_components_with_case, strip_windows_verbatim_prefix,
 };

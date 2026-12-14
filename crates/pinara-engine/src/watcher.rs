@@ -77,6 +77,10 @@ enum WatchCommand {
         epoch: WorkspaceEpoch,
         root: Option<PathBuf>,
     },
+    SetExtraWorkspaceRoots {
+        epoch: WorkspaceEpoch,
+        roots: Vec<PathBuf>,
+    },
     WatchDocument {
         path: PathBuf,
         fingerprint: DiskFingerprint,
@@ -206,6 +210,12 @@ impl FileWatchService {
         let _ = self.cmd_tx.send(WatchCommand::SetWorkspace { epoch, root });
     }
 
+    pub fn set_extra_workspace_roots(&self, epoch: WorkspaceEpoch, roots: Vec<PathBuf>) {
+        let _ = self
+            .cmd_tx
+            .send(WatchCommand::SetExtraWorkspaceRoots { epoch, roots });
+    }
+
     pub fn watch_document(&self, path: PathBuf, fingerprint: DiskFingerprint) {
         let _ = self
             .cmd_tx
@@ -273,6 +283,7 @@ struct WatchCoordinator {
     watcher: RecommendedWatcher,
     config: WatchConfig,
     workspace: Option<(WorkspaceEpoch, PathBuf, FilePathKey)>,
+    extra_workspace_roots: Vec<(PathBuf, FilePathKey)>,
     cubemx_project_roots: Vec<PathBuf>,
     active_build_dir: Option<FilePathKey>,
     build_in_progress: bool,
@@ -299,6 +310,7 @@ impl WatchCoordinator {
             watcher,
             config,
             workspace: None,
+            extra_workspace_roots: Vec::new(),
             cubemx_project_roots: Vec::new(),
             active_build_dir: None,
             build_in_progress: false,
@@ -362,20 +374,22 @@ impl WatchCoordinator {
         let _ = self.event_tx.try_send(event);
     }
 
-    fn is_covered_by_workspace(&self, dir: &Path) -> bool {
-        let Some((_, ws_root, _)) = &self.workspace else {
-            return false;
-        };
+    fn workspace_root_for(&self, dir: &Path) -> Option<PathBuf> {
+        let (_, ws_root, ws_key) = self.workspace.as_ref()?;
         let dir_key = FilePathKey::from_path(dir);
-        let root_key = FilePathKey::from_path(ws_root);
-        let dir_s = dir_key.as_str();
-        let root_s = root_key.as_str();
-        dir_s == root_s
-            || (dir_s.starts_with(root_s)
-                && dir_s
-                    .as_bytes()
-                    .get(root_s.len())
-                    .is_some_and(|b| *b == b'\\'))
+        std::iter::once((ws_root.as_path(), ws_key))
+            .chain(
+                self.extra_workspace_roots
+                    .iter()
+                    .map(|(p, k)| (p.as_path(), k)),
+            )
+            .filter(|(_, root_key)| is_same_or_descendant_key(&dir_key, root_key))
+            .max_by_key(|(_, root_key)| root_key.as_str().len())
+            .map(|(root, _)| root.to_path_buf())
+    }
+
+    fn is_covered_by_workspace(&self, dir: &Path) -> bool {
+        self.workspace_root_for(dir).is_some()
     }
 
     fn acquire_parent_watch(&mut self, parent: &Path) {
@@ -424,6 +438,9 @@ impl WatchCoordinator {
                 if let Some((_, old_root, _)) = self.workspace.take() {
                     let _ = self.watcher.unwatch(&old_root);
                 }
+                for (old_extra, _) in self.extra_workspace_roots.drain(..) {
+                    let _ = self.watcher.unwatch(&old_extra);
+                }
                 self.cubemx_project_roots.clear();
                 self.active_build_dir = None;
                 self.build_in_progress = false;
@@ -454,6 +471,66 @@ impl WatchCoordinator {
                 }
 
                 // Re-ensure any open doc parent dir outside the new workspace is still watched
+                let parents: Vec<PathBuf> = self
+                    .parent_dir_refs
+                    .values()
+                    .map(|(p, _)| p.clone())
+                    .collect();
+                for parent in parents {
+                    if !self.is_covered_by_workspace(&parent) {
+                        let _ = self.watcher.watch(&parent, RecursiveMode::NonRecursive);
+                    }
+                }
+                true
+            }
+            WatchCommand::SetExtraWorkspaceRoots { epoch, roots } => {
+                let Some((cur_epoch, _, primary_key)) = &self.workspace else {
+                    return true;
+                };
+                if *cur_epoch != epoch {
+                    return true;
+                }
+                let primary_key = primary_key.clone();
+                let mut desired = Vec::new();
+                let mut seen = HashSet::from([primary_key]);
+                for root in roots {
+                    let cleaned = strip_windows_verbatim_prefix(&root);
+                    let key = FilePathKey::from_path(&cleaned);
+                    if seen.insert(key.clone()) {
+                        desired.push((cleaned, key));
+                    }
+                }
+                let desired_keys: HashSet<FilePathKey> =
+                    desired.iter().map(|(_, k)| k.clone()).collect();
+                let old_extras = std::mem::take(&mut self.extra_workspace_roots);
+                let mut existing_keys = HashSet::new();
+                for (old_path, old_key) in old_extras {
+                    if desired_keys.contains(&old_key) {
+                        existing_keys.insert(old_key.clone());
+                        self.extra_workspace_roots.push((old_path, old_key));
+                    } else {
+                        let _ = self.watcher.unwatch(&old_path);
+                    }
+                }
+                for (new_path, new_key) in desired {
+                    if existing_keys.contains(&new_key) {
+                        continue;
+                    }
+                    match self.watcher.watch(&new_path, RecursiveMode::Recursive) {
+                        Ok(()) => {
+                            self.extra_workspace_roots.push((new_path, new_key));
+                        }
+                        Err(err) => {
+                            self.emit(WatchEvent::WatcherWarning {
+                                message: pinara_core::tr!(
+                                    "engine.io.watch_workspace_failed",
+                                    path = new_path.display(),
+                                    err = err
+                                ),
+                            });
+                        }
+                    }
+                }
                 let parents: Vec<PathBuf> = self
                     .parent_dir_refs
                     .values()
@@ -657,9 +734,8 @@ impl WatchCoordinator {
                 && is_firmware_source(&cleaned)
                 && is_content_or_structural;
             if (is_structural || source_change)
-                && let Some((_, ws_root, _)) = &self.workspace
-                && !is_inside_ignored_dir(&cleaned, ws_root)
-                && self.is_covered_by_workspace(&cleaned)
+                && let Some(matched_root) = self.workspace_root_for(&cleaned)
+                && !is_inside_ignored_dir(&cleaned, &matched_root)
             {
                 if source_change {
                     self.pending_source_changes
@@ -673,7 +749,7 @@ impl WatchCoordinator {
                     .parent()
                     .filter(|p| self.is_covered_by_workspace(p))
                     .map(PathBuf::from)
-                    .unwrap_or_else(|| ws_root.clone());
+                    .unwrap_or(matched_root);
                 if self.pending_workspace_dirs.len() < self.config.max_affected_dirs_per_batch {
                     self.pending_workspace_dirs.insert(affected_dir);
                 }

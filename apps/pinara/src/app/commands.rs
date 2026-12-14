@@ -130,7 +130,9 @@ catalog! {
     Palette, "workbench.commands.palette", Some("ctrl-shift-p"), Ui;
     QuickOpen, "workbench.commands.quick", Some("ctrl-p"), Files;
     RecentFiles, "workbench.commands.recent_files", None, Files;
-    RecentFolders, "workbench.commands.recent_folders", None, Files;
+    RecentFolders, "workbench.commands.recent_folders", Some("ctrl-r"), Files;
+    AddFolderToProject, "workbench.commands.add_folder_to_project", None, Files;
+    CloseFolder, "workbench.commands.close_folder", None, Files;
     ImportPreferences, "settings.transfer.import", None, Ui;
     ExportPreferences, "settings.transfer.export", None, Ui;
     ToggleVim, "workbench.commands.toggle_vim", None, Edit;
@@ -208,7 +210,7 @@ impl Command {
         )
     }
 
-    fn action(self) -> Box<dyn Action> {
+    pub(super) fn action(self) -> Box<dyn Action> {
         match self {
             Self::NewUntitledFile => Box::new(NewUntitledFile),
             Self::OpenFolder => Box::new(OpenFolder),
@@ -269,6 +271,8 @@ impl Command {
             Self::ImportPreferences => wb.import_preferences(window, cx),
             Self::ExportPreferences => wb.export_preferences(window, cx),
             Self::RecentFolders => wb.open_recent(true, window, cx),
+            Self::AddFolderToProject => wb.prompt_add_folder_to_workspace(window, cx),
+            Self::CloseFolder => wb.close_workspace(window, cx),
             Self::ToggleVim => {
                 wb.update_app_settings(|cfg| cfg.vim_mode = !cfg.vim_mode, window, cx)
             }

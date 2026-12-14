@@ -561,3 +561,131 @@ fn explicitly_closing_the_last_named_tab_records_an_empty_session(cx: &mut TestA
         })
     });
 }
+
+#[gpui_kit::test]
+fn recent_folder_management_extra_project_folders_and_close_workspace_preserve_open_tabs(
+    cx: &mut TestAppContext,
+) {
+    let directory = Directory::new();
+    let open_file = directory.file("active.c");
+    let proj_two = directory.0.join("proj-two");
+    let proj_three = directory.0.join("proj-three");
+    let extra_lib = directory.0.join("shared-drivers");
+    std::fs::create_dir(&proj_two).unwrap();
+    std::fs::create_dir(&proj_three).unwrap();
+    std::fs::create_dir(&extra_lib).unwrap();
+    let extra_file = extra_lib.join("drv_spi.c");
+    std::fs::write(&extra_file, "int spi_init(void) { return 0; }\n").unwrap();
+
+    let (wb, cx) = setup(cx, &directory, false);
+    ready(&wb, cx);
+
+    // Open a file and make an unsaved edit so switching / closing workspace must preserve it.
+    VisualTestContext::update(cx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.open_path(open_file.clone(), window, cx);
+        });
+    });
+    pump_until(cx, 600, |cx| wb.read_with(cx, |wb, _| !wb.tabs.is_empty()));
+    VisualTestContext::update(cx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.active_tab()
+                .unwrap()
+                .editor
+                .entity()
+                .update(cx, |state, cx| {
+                    state.replace_text_in_range(None, "unsaved buffer", window, cx);
+                });
+            wb.editor_session.state.remember(proj_two.clone(), true);
+            wb.editor_session.state.remember(proj_three.clone(), true);
+            // Single-item removal from recent list keeps other entries intact
+            wb.remove_recent_path(true, &proj_three, cx);
+        });
+    });
+    wb.read_with(cx, |wb, _| {
+        assert!(
+            !wb.recent_folder_paths()
+                .iter()
+                .any(|p| FilePathKey::from_path(p) == FilePathKey::from_path(&proj_three))
+        );
+        assert!(
+            wb.recent_folder_paths()
+                .iter()
+                .any(|p| FilePathKey::from_path(p) == FilePathKey::from_path(&proj_two))
+        );
+    });
+
+    // Filter recent folders in the "更多..." modal and switch to proj-two
+    VisualTestContext::update(cx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.open_recent(true, window, cx);
+            let input = wb.editor_session.recent.as_ref().unwrap().input.clone();
+            input.update(cx, |state, cx| {
+                state.set_value("proj-two".to_string(), window, cx);
+            });
+        });
+    });
+    VisualTestContext::update(cx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.accept_recent(0, window, cx);
+        });
+    });
+    pump_until(cx, 600, |cx| {
+        wb.read_with(cx, |wb, _| {
+            wb.workspace_root_path().is_some_and(|root| {
+                FilePathKey::from_path(root) == FilePathKey::from_path(&proj_two)
+            })
+        })
+    });
+    ready(&wb, cx);
+
+    // Add an extra directory to the current project and wait for its async shallow scan
+    VisualTestContext::update(cx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.add_folder_to_workspace(extra_lib.clone(), window, cx);
+        });
+    });
+    pump_until(cx, 600, |cx| {
+        wb.read_with(cx, |wb, _| {
+            wb.workspace
+                .as_ref()
+                .and_then(|ws| ws.find_node(&FilePathKey::from_path(&extra_lib)))
+                .is_some_and(|node| {
+                    matches!(
+                        node.load_state,
+                        pinara_core::DirectoryLoadState::Loaded { .. }
+                    ) && node.children.iter().any(|c| c.name == "drv_spi.c")
+                })
+        })
+    });
+
+    // Root directories cannot be accidentally deleted via delete_tree_entry; removing detaches without disk deletion
+    VisualTestContext::update(cx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            assert!(wb.workspace.as_ref().unwrap().contains_path(&extra_file));
+            wb.delete_tree_entry(extra_lib.clone(), window, cx);
+            assert!(wb.pending_close.is_none());
+            wb.remove_folder_from_workspace(&extra_lib, cx);
+            assert!(!wb.workspace.as_ref().unwrap().has_extra_roots());
+        });
+    });
+    assert!(extra_file.exists());
+
+    // Closing workspace clears workspace state while preserving open tabs and unsaved edits
+    VisualTestContext::update(cx, |window, cx| {
+        wb.update(cx, |wb, cx| {
+            wb.close_workspace(window, cx);
+        });
+    });
+    wb.read_with(cx, |wb, cx| {
+        assert!(wb.workspace.is_none());
+        assert_eq!(wb.tabs.len(), 1);
+        assert!(
+            wb.active_tab()
+                .unwrap()
+                .editor
+                .snapshot_text(cx)
+                .contains("unsaved buffer")
+        );
+    });
+}

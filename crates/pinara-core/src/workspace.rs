@@ -92,7 +92,7 @@ pub fn clean_workspace_path(path: &Path) -> PathBuf {
     }
 }
 
-fn folder_display_name(clean_path: &Path) -> String {
+pub fn folder_display_name(clean_path: &Path) -> String {
     clean_path
         .file_name()
         .and_then(|n| n.to_str())
@@ -727,6 +727,7 @@ pub struct WorkspaceTree {
     pub root_name: String,
     pub markers: WorkspaceMarkers,
     pub root: FileTreeNode,
+    pub extra_roots: Vec<FileTreeNode>,
 }
 
 impl WorkspaceTree {
@@ -757,7 +758,68 @@ impl WorkspaceTree {
             root_name,
             markers,
             root,
+            extra_roots: Vec::new(),
         }
+    }
+
+    pub fn has_extra_roots(&self) -> bool {
+        !self.extra_roots.is_empty()
+    }
+
+    pub fn all_roots(&self) -> impl Iterator<Item = &FileTreeNode> {
+        std::iter::once(&self.root).chain(self.extra_roots.iter())
+    }
+
+    pub fn all_root_paths(&self) -> impl Iterator<Item = &Path> {
+        std::iter::once(self.root_path.as_path())
+            .chain(self.extra_roots.iter().map(|r| r.path.as_path()))
+    }
+
+    pub fn is_extra_root_key(&self, key: &FilePathKey) -> bool {
+        self.extra_roots.iter().any(|r| &r.key == key)
+    }
+
+    pub fn is_any_root_key(&self, key: &FilePathKey) -> bool {
+        &self.root.key == key || self.is_extra_root_key(key)
+    }
+
+    /// Appends an additional root folder to the current project if it is not already present.
+    /// Returns `Some(node)` when added, or `None` if a root with the same normalized key exists.
+    pub fn add_extra_root(&mut self, root_path: PathBuf) -> Option<FileTreeNode> {
+        let cleaned = clean_workspace_path(&root_path);
+        let root_key = FilePathKey::from_path(&cleaned);
+        if self.is_any_root_key(&root_key) {
+            return None;
+        }
+        let root_name = folder_display_name(&cleaned);
+        let node = FileTreeNode {
+            path: cleaned,
+            key: root_key,
+            name: root_name,
+            kind: FileEntryKind::Directory,
+            load_state: DirectoryLoadState::Loading,
+            expanded: true,
+            children: Vec::new(),
+        };
+        self.extra_roots.push(node.clone());
+        Some(node)
+    }
+
+    /// Removes an added extra root folder by key, returning its path if removed.
+    pub fn remove_extra_root(&mut self, key: &FilePathKey) -> Option<PathBuf> {
+        let pos = self.extra_roots.iter().position(|r| &r.key == key)?;
+        Some(self.extra_roots.remove(pos).path)
+    }
+
+    /// Returns the most specific workspace root containing `path`.
+    pub fn root_for_path(&self, path: &Path) -> Option<&Path> {
+        self.all_root_paths()
+            .filter_map(|root| {
+                let rel = relative_path_components(root, path)?;
+                Some((root, rel.len()))
+            })
+            .min_by_key(|(_, rel_len)| *rel_len)
+            .map(|(root, _)| root)
     }
 
     pub fn sort_entries(entries: &mut [FileTreeEntry]) {
@@ -774,11 +836,22 @@ impl WorkspaceTree {
     }
 
     pub fn find_node(&self, key: &FilePathKey) -> Option<&FileTreeNode> {
-        self.root.find_node(key)
+        self.root
+            .find_node(key)
+            .or_else(|| self.extra_roots.iter().find_map(|r| r.find_node(key)))
+    }
+
+    fn find_node_mut(&mut self, key: &FilePathKey) -> Option<&mut FileTreeNode> {
+        if let Some(found) = self.root.find_node_mut(key) {
+            return Some(found);
+        }
+        self.extra_roots
+            .iter_mut()
+            .find_map(|r| r.find_node_mut(key))
     }
 
     pub fn mark_loading(&mut self, dir_key: &FilePathKey) -> bool {
-        if let Some(node) = self.root.find_node_mut(dir_key)
+        if let Some(node) = self.find_node_mut(dir_key)
             && node.is_dir()
         {
             node.load_state = DirectoryLoadState::Loading;
@@ -788,7 +861,7 @@ impl WorkspaceTree {
     }
 
     pub fn mark_failed(&mut self, dir_key: &FilePathKey, error: String) -> bool {
-        if let Some(node) = self.root.find_node_mut(dir_key)
+        if let Some(node) = self.find_node_mut(dir_key)
             && node.is_dir()
         {
             node.load_state = DirectoryLoadState::Failed(error);
@@ -798,7 +871,7 @@ impl WorkspaceTree {
     }
 
     pub fn set_expanded(&mut self, dir_key: &FilePathKey, expanded: bool) -> bool {
-        if let Some(node) = self.root.find_node_mut(dir_key)
+        if let Some(node) = self.find_node_mut(dir_key)
             && node.is_dir()
         {
             node.expanded = expanded;
@@ -808,21 +881,33 @@ impl WorkspaceTree {
     }
 
     pub fn collapse_all(&mut self) {
-        self.root.expanded = true;
-        self.root.collapse_descendants();
+        if self.extra_roots.is_empty() {
+            self.root.expanded = true;
+            self.root.collapse_descendants();
+        } else {
+            self.root.expanded = false;
+            self.root.collapse_descendants();
+            for extra in &mut self.extra_roots {
+                extra.expanded = false;
+                extra.collapse_descendants();
+            }
+        }
     }
 
     /// Returns currently expanded subdirectories so a refresh can re-scan them in background.
     pub fn expanded_subdirectory_paths(&self) -> Vec<PathBuf> {
         let mut dirs = Vec::new();
         self.root.collect_expanded_loaded_dirs(&mut dirs);
+        for extra in &self.extra_roots {
+            extra.collect_expanded_loaded_dirs(&mut dirs);
+        }
         dirs
     }
 
     /// Applies an async shallow listing to the matching directory node, preserving existing
     /// expanded flags and already-loaded child subtrees for directories that still exist.
     pub fn apply_listing(&mut self, listing: DirectoryListing) -> bool {
-        let Some(target) = self.root.find_node_mut(&listing.directory_key) else {
+        let Some(target) = self.find_node_mut(&listing.directory_key) else {
             return false;
         };
         if !target.is_dir() {
@@ -859,12 +944,26 @@ impl WorkspaceTree {
     }
 
     pub fn contains_path(&self, path: &Path) -> bool {
-        relative_path_components(&self.root_path, path).is_some()
+        self.root_for_path(path).is_some()
     }
 
     pub fn relative_display(&self, path: &Path) -> String {
-        if let Some(rel_parts) = relative_path_components(&self.root_path, path) {
-            return rel_parts.join(std::path::MAIN_SEPARATOR_STR);
+        if !self.has_extra_roots() {
+            if let Some(rel_parts) = relative_path_components(&self.root_path, path) {
+                return rel_parts.join(std::path::MAIN_SEPARATOR_STR);
+            }
+        } else if let Some(root) = self.root_for_path(path)
+            && let Some(rel_parts) = relative_path_components(root, path)
+        {
+            let root_label = folder_display_name(root);
+            if rel_parts.is_empty() {
+                return root_label;
+            }
+            return format!(
+                "{root_label}{}{}",
+                std::path::MAIN_SEPARATOR_STR,
+                rel_parts.join(std::path::MAIN_SEPARATOR_STR)
+            );
         }
         clean_workspace_path(path).display().to_string()
     }
@@ -1689,5 +1788,60 @@ mod tests {
                 (DocumentId(3), "notes.c".to_string()),
             ]
         );
+    }
+
+    #[test]
+    fn workspace_tree_extra_roots_deduplicate_apply_listings_resolve_paths_and_remove() {
+        let primary = PathBuf::from(r"E:\work\app_fw");
+        let extra = PathBuf::from(r"E:\work\shared_hal");
+        let mut tree = WorkspaceTree::new(
+            WorkspaceId(1),
+            WorkspaceEpoch(1),
+            primary.clone(),
+            WorkspaceMarkers::default(),
+        );
+        assert!(!tree.has_extra_roots());
+
+        // Adding primary root again (even with different slashes/case) is rejected
+        assert!(
+            tree.add_extra_root(PathBuf::from("e:/work/APP_FW/"))
+                .is_none()
+        );
+
+        let added = tree
+            .add_extra_root(extra.clone())
+            .expect("distinct extra root added");
+        assert_eq!(added.name, "shared_hal");
+        assert!(tree.has_extra_roots());
+        assert!(
+            tree.add_extra_root(PathBuf::from("e:/work/shared_hal"))
+                .is_none()
+        );
+
+        assert!(tree.apply_listing(DirectoryListing {
+            directory: extra.clone(),
+            directory_key: FilePathKey::from_path(&extra),
+            entries: vec![FileTreeEntry::new(
+                extra.join("hal_uart.c"),
+                "hal_uart.c".into(),
+                FileEntryKind::File,
+                false,
+            )],
+            truncated: false,
+            total_seen: 1,
+        }));
+
+        let extra_file = extra.join("hal_uart.c");
+        assert!(tree.contains_path(&extra_file));
+        assert_eq!(tree.root_for_path(&extra_file), Some(extra.as_path()));
+        assert!(tree.relative_display(&extra_file).contains("shared_hal"));
+        assert!(tree.relative_display(&extra_file).ends_with("hal_uart.c"));
+
+        // Removing extra root leaves primary root intact
+        let removed = tree.remove_extra_root(&FilePathKey::from_path(&extra));
+        assert_eq!(removed, Some(extra));
+        assert!(!tree.has_extra_roots());
+        assert!(!tree.contains_path(&extra_file));
+        assert!(tree.contains_path(&primary.join("main.c")));
     }
 }

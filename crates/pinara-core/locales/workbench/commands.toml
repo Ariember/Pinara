@@ -3,6 +3,8 @@ save_plain = { zh = "保存时跳过格式化", en = "Save without formatting" }
 language = { zh = "选择文件语言", en = "Choose file language" }
 recent_files = { zh = "打开最近的文件", en = "Open recent file" }
 recent_folders = { zh = "打开最近的文件夹", en = "Open recent folder" }
+add_folder_to_project = { zh = "添加目录到项目", en = "Add folder to project" }
+close_folder = { zh = "关闭目录", en = "Close folder" }
 toggle_vim = { zh = "切换 Vim 基础按键", en = "Toggle basic Vim bindings" }
 lf = { zh = "转换行尾为 LF", en = "Set line endings to LF" }
 crlf = { zh = "转换行尾为 CRLF", en = "Set line endings to CRLF" }

@@ -98,6 +98,10 @@ fn filtered_workspace(workspace: &WorkspaceTree, exclusions: &GlobSet) -> Worksp
     }
     let mut filtered = workspace.clone();
     retain_children(&mut filtered.root, &workspace.root_path, exclusions);
+    for extra in &mut filtered.extra_roots {
+        let extra_root = extra.path.clone();
+        retain_children(extra, &extra_root, exclusions);
+    }
     filtered
 }
 
@@ -153,7 +157,9 @@ impl PinaraWorkbench {
     pub(super) fn copy_tree_path(&mut self, path: &Path, relative: bool, cx: &mut Context<Self>) {
         let config = &self.settings_ui.config;
         let text = if relative {
-            self.workspace_root_path()
+            self.workspace
+                .as_ref()
+                .and_then(|ws| ws.root_for_path(path))
                 .and_then(|root| copied_path(path, Some(root), config.copy_relative_path_separator))
         } else {
             copied_path(path, None, config.copy_path_separator)

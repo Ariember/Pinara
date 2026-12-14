@@ -285,7 +285,9 @@ pub fn count_loaded_tree_entries(workspace: &WorkspaceTree) -> (usize, usize) {
     }
     let mut dirs = 0;
     let mut files = 0;
-    walk(&workspace.root, &mut dirs, &mut files);
+    for root in workspace.all_roots() {
+        walk(root, &mut dirs, &mut files);
+    }
     (dirs, files)
 }
 
@@ -301,6 +303,41 @@ pub fn build_tree_projection_with_options(
 ) -> TreeViewProjection {
     let mut rows = HashMap::new();
     let ancestors = Vec::new();
+
+    if workspace.has_extra_roots() {
+        let roots: Vec<&FileTreeNode> = workspace.all_roots().collect();
+        let mut name_counts: HashMap<String, usize> = HashMap::new();
+        for root in &roots {
+            *name_counts.entry(root.name.to_lowercase()).or_insert(0) += 1;
+        }
+        let items = roots
+            .into_iter()
+            .map(|root| {
+                let duplicate = name_counts
+                    .get(&root.name.to_lowercase())
+                    .copied()
+                    .unwrap_or(0)
+                    > 1;
+                let label_override = duplicate.then(|| {
+                    root.path
+                        .parent()
+                        .filter(|p| !p.as_os_str().is_empty())
+                        .map(|p| format!("{} ({})", root.name, p.display()))
+                        .unwrap_or_else(|| root.path.display().to_string())
+                });
+                node_to_tree_item_inner(
+                    root,
+                    &ancestors,
+                    false,
+                    compact_folders,
+                    label_override,
+                    sort_order,
+                    &mut rows,
+                )
+            })
+            .collect();
+        return TreeViewProjection { items, rows };
+    }
 
     if !workspace.root.children.is_empty() {
         let mut children: Vec<&FileTreeNode> = workspace.root.children.iter().collect();
@@ -387,6 +424,26 @@ fn node_to_tree_item(
     sort_order: pinara_core::TreeSortOrder,
     rows: &mut HashMap<String, TreeRowMeta>,
 ) -> TreeItem {
+    node_to_tree_item_inner(
+        node,
+        ancestors,
+        compact_folders,
+        compact_folders,
+        None,
+        sort_order,
+        rows,
+    )
+}
+
+fn node_to_tree_item_inner(
+    node: &FileTreeNode,
+    ancestors: &[String],
+    compact_self: bool,
+    compact_children: bool,
+    label_override: Option<String>,
+    sort_order: pinara_core::TreeSortOrder,
+    rows: &mut HashMap<String, TreeRowMeta>,
+) -> TreeItem {
     if !node.is_dir() {
         let id = node.key.as_str().to_string();
         rows.insert(
@@ -405,12 +462,12 @@ fn node_to_tree_item(
 
     // Compact consecutive single-directory chains (e.g. `apps` -> `pinara` => `apps / pinara`).
     let mut current = node;
-    let mut segments = vec![current.name.clone()];
+    let mut segments = vec![label_override.unwrap_or_else(|| current.name.clone())];
     let mut chain_keys = vec![current.key.clone()];
     let mut chain_expanded = current.expanded;
     let mut is_dimmed = is_muted_tree_entry(&current.name);
 
-    if compact_folders {
+    if compact_self {
         while let Some(only_child_dir) = can_compact_into_single_child(current) {
             current = only_child_dir;
             segments.push(current.name.clone());
@@ -479,7 +536,13 @@ fn node_to_tree_item(
                 let mut mapped: Vec<TreeItem> = sorted
                     .into_iter()
                     .map(|child| {
-                        node_to_tree_item(child, &next_ancestors, compact_folders, sort_order, rows)
+                        node_to_tree_item(
+                            child,
+                            &next_ancestors,
+                            compact_children,
+                            sort_order,
+                            rows,
+                        )
                     })
                     .collect();
                 if *truncated {
@@ -592,5 +655,53 @@ mod tests {
         let src_id = FilePathKey::from_path(&src_path).as_str().to_string();
         let src_meta = proj.rows.get(&src_id).expect("src meta");
         assert_eq!(src_meta.ancestor_row_ids, vec![compact_id]);
+    }
+
+    #[test]
+    fn multi_root_projection_keeps_distinct_roots_disambiguates_duplicates_and_compacts_children() {
+        let root_a = PathBuf::from(r"C:\work\a\drivers");
+        let root_b = PathBuf::from(r"C:\work\b\drivers");
+        let mut ws = WorkspaceTree::new(
+            WorkspaceId(1),
+            WorkspaceEpoch(1),
+            root_a.clone(),
+            WorkspaceMarkers::default(),
+        );
+        ws.add_extra_root(root_b.clone()).unwrap();
+
+        // Even when a root has a single child directory, the root row itself must NOT compact away.
+        ws.apply_listing(DirectoryListing {
+            directory: root_a.clone(),
+            directory_key: FilePathKey::from_path(&root_a),
+            entries: vec![make_entry(&root_a, "inc", FileEntryKind::Directory)],
+            truncated: false,
+            total_seen: 1,
+        });
+        let inc_a = root_a.join("inc");
+        ws.set_expanded(&FilePathKey::from_path(&inc_a), true);
+        ws.apply_listing(DirectoryListing {
+            directory: inc_a.clone(),
+            directory_key: FilePathKey::from_path(&inc_a),
+            entries: vec![make_entry(&inc_a, "stm32", FileEntryKind::Directory)],
+            truncated: false,
+            total_seen: 1,
+        });
+
+        ws.apply_listing(DirectoryListing {
+            directory: root_b.clone(),
+            directory_key: FilePathKey::from_path(&root_b),
+            entries: vec![make_entry(&root_b, "board.c", FileEntryKind::File)],
+            truncated: false,
+            total_seen: 1,
+        });
+
+        let proj = build_tree_projection(&ws);
+        assert_eq!(proj.items.len(), 2);
+        assert!(proj.items[0].label.as_ref().contains("drivers"));
+        assert!(proj.items[1].label.as_ref().contains("drivers"));
+        assert_ne!(proj.items[0].label, proj.items[1].label);
+        // Inner single-child directory chain `inc / stm32` still compacts cleanly under root_a
+        assert_eq!(proj.items[0].children.len(), 1);
+        assert_eq!(proj.items[0].children[0].label.as_ref(), "inc / stm32");
     }
 }

@@ -52,6 +52,26 @@ en = "[Workspace] Scanned {path} ({count} top-level items{trunc_suffix}{badge_su
 zh = "打开目录失败: {err}"
 en = "Failed to open folder: {err}"
 
+[prompt_add_folder_to_project]
+zh = "选择添加到项目的目录"
+en = "Select Folder to Add to Project"
+
+[status_folder_already_in_project]
+zh = "该目录已在当前项目中: {path}"
+en = "Folder is already in the current project: {path}"
+
+[status_added_folder_to_project]
+zh = "已将目录添加到当前项目: {path}"
+en = "Added folder to current project: {path}"
+
+[status_removed_folder_from_project]
+zh = "已从当前项目移除目录: {path}"
+en = "Removed folder from current project: {path}"
+
+[status_closed_workspace_folder]
+zh = "已关闭工作区目录"
+en = "Closed workspace folder"
+
 [log_open_folder_failed]
 zh = "[错误] 打开目录失败: {err}"
 en = "[Error] Failed to open folder: {err}"

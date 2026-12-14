@@ -16,6 +16,7 @@ mod flash;
 pub(crate) mod notices;
 mod panes;
 pub(crate) mod preference_transfer;
+pub(crate) mod project_menu;
 mod providers;
 mod quick_open;
 mod serial;
@@ -1175,7 +1176,7 @@ impl PinaraWorkbench {
                             ws.apply_listing(listing);
                             // Auto-expand a single-child directory chain when the user expanded a non-root dir,
                             // so compact folders like `apps / pinara` unfold immediately on one click.
-                            if loaded_key != ws.root.key
+                            if !ws.is_any_root_key(&loaded_key)
                                 && let Some(node) = ws.find_node(&loaded_key)
                                 && node.expanded
                                 && matches!(
@@ -1188,8 +1189,9 @@ impl PinaraWorkbench {
                             {
                                 let child_path = node.children[0].path.clone();
                                 let child_key = node.children[0].key.clone();
-                                let depth = child_path
-                                    .strip_prefix(&ws.root_path)
+                                let depth = ws
+                                    .root_for_path(&child_path)
+                                    .and_then(|root| child_path.strip_prefix(root).ok())
                                     .map(|rel| rel.components().count())
                                     .unwrap_or(usize::MAX);
                                 if depth <= 4 {
@@ -1269,13 +1271,19 @@ impl PinaraWorkbench {
             return;
         };
 
-        let root_path = ws.root_path.clone();
+        let Some(root_path) = ws.root_for_path(&target_path).map(Path::to_path_buf) else {
+            self.pending_reveal_path = None;
+            return;
+        };
         let Ok(rel) = target_path.strip_prefix(&root_path) else {
             self.pending_reveal_path = None;
             return;
         };
 
         let mut dir_ancestors = Vec::new();
+        if ws.has_extra_roots() {
+            dir_ancestors.push(root_path.clone());
+        }
         let mut cursor = root_path.clone();
         if let Some(parent_rel) = rel.parent() {
             for comp in parent_rel.components() {
@@ -1350,11 +1358,15 @@ impl PinaraWorkbench {
             return;
         };
         let epoch = ws.epoch;
-        let root_path = ws.root_path.clone();
-        let root_key = ws.root.key.clone();
+        let roots: Vec<(PathBuf, FilePathKey)> = ws
+            .all_roots()
+            .map(|r| (r.path.clone(), r.key.clone()))
+            .collect();
         let expanded_subdirs = ws.expanded_subdirectory_paths();
 
-        self.load_directory_children(epoch, root_path, root_key, window, cx);
+        for (root_path, root_key) in roots {
+            self.load_directory_children(epoch, root_path, root_key, window, cx);
+        }
         for subdir in expanded_subdirs {
             let key = FilePathKey::from_path(&subdir);
             self.load_directory_children(epoch, subdir, key, window, cx);
@@ -1429,6 +1441,13 @@ impl PinaraWorkbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self
+            .workspace
+            .as_ref()
+            .is_some_and(|ws| ws.is_any_root_key(&FilePathKey::from_path(&target)))
+        {
+            return;
+        }
         let Some(parent) = target.parent().map(Path::to_path_buf) else {
             return;
         };
@@ -4144,7 +4163,7 @@ impl PinaraWorkbench {
                         .filter_map(|dir| {
                             let key = FilePathKey::from_path(&dir);
                             let node = ws.find_node(&key)?;
-                            let should_reload = node.key == ws.root.key
+                            let should_reload = ws.is_any_root_key(&node.key)
                                 || (node.is_dir()
                                     && node.expanded
                                     && matches!(
@@ -10281,6 +10300,14 @@ impl PinaraWorkbench {
 
         let view = cx.entity();
         let view_for_menu = view.clone();
+        let view_for_project_menu = view.clone();
+        let primary_root_key = self.workspace.as_ref().map(|w| w.root.key.clone());
+        let extra_root_keys: std::rc::Rc<HashSet<FilePathKey>> = std::rc::Rc::new(
+            self.workspace
+                .as_ref()
+                .map(|w| w.extra_roots.iter().map(|r| r.key.clone()).collect())
+                .unwrap_or_default(),
+        );
 
         let row_meta = self.tree_row_meta.clone();
         let row_meta_menu = row_meta.clone();
@@ -10404,39 +10431,55 @@ impl PinaraWorkbench {
                     .items_center()
                     .justify_between()
                     .child(
-                        Button::new("sidebar-project-title")
-                            .ghost()
-                            .small()
-                            .compact()
-                            .flex_1()
+                        div()
                             .min_w_0()
-                            .justify_start()
-                            .when_some(header_tooltip, |btn, tip| btn.tooltip(tip))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.on_open_folder(&OpenFolder, window, cx);
-                            }))
+                            .overflow_hidden()
                             .child(
-                                h_flex()
-                                    .gap_1p5()
-                                    .items_center()
-                                    .min_w_0()
-                                    .flex_1()
-                                    .child(if has_workspace {
-                                        ui::project_avatar(&root_title, has_cmake_markers, cx)
-                                    } else {
-                                        PinaraIcon::FolderOpen
-                                            .sized(17.)
-                                            .text_color(muted_fg)
-                                            .into_any_element()
-                                    })
+                                Button::new("sidebar-project-title")
+                                    .ghost()
+                                    .small()
+                                    .compact()
+                                    .max_w_full()
+                                    .justify_start()
+                                    .when_some(header_tooltip, |btn, tip| btn.tooltip(tip))
                                     .child(
-                                        div()
-                                            .text_size(rems(13. / 16.))
-                                            .font_weight(gpui_kit::FontWeight::MEDIUM)
-                                            .truncate()
-                                            .child(root_title),
+                                        h_flex()
+                                            .gap_1p5()
+                                            .items_center()
+                                            .min_w_0()
+                                            .max_w_full()
+                                            .child(if has_workspace {
+                                                ui::project_avatar(&root_title, has_cmake_markers, cx)
+                                            } else {
+                                                PinaraIcon::FolderOpen
+                                                    .sized(17.)
+                                                    .text_color(muted_fg)
+                                                    .into_any_element()
+                                            })
+                                            .child(
+                                                div()
+                                                    .text_size(rems(13. / 16.))
+                                                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                                    .truncate()
+                                                    .child(root_title),
+                                            )
+                                            .child(
+                                                PinaraIcon::ChevronDown
+                                                    .sized(14.)
+                                                    .text_color(muted_fg),
+                                            ),
                                     )
-                                    .child(PinaraIcon::ChevronDown.sized(14.).text_color(muted_fg)),
+                                    .dropdown_menu_with_anchor(
+                                        Anchor::TopLeft,
+                                        move |menu, window, cx| {
+                                            project_menu::build_project_switcher_menu(
+                                                view_for_project_menu.clone(),
+                                                menu,
+                                                window,
+                                                cx,
+                                            )
+                                        },
+                                    ),
                             ),
                     )
                     .child(
@@ -10959,27 +11002,37 @@ impl PinaraWorkbench {
                                 let abs_path = entry_path.clone();
                                 let v_exp = view_for_menu.clone();
                                 let p_exp = entry_path.clone();
+                                let entry_key = FilePathKey::from_path(&entry_path);
+                                let is_extra_root = extra_root_keys.contains(&entry_key);
+                                let is_primary_root =
+                                    primary_root_key.as_ref() == Some(&entry_key);
+                                let is_any_root = is_extra_root || is_primary_root;
                                 let v_del = view_for_menu.clone();
-                                let p_del = entry_path;
+                                let p_del = entry_path.clone();
+                                let v_rm_root = view_for_menu.clone();
+                                let p_rm_root = entry_path;
 
-                                menu.separator()
-                                    .item(
-                                        PopupMenuItem::new(pinara_core::tr!(
-                                            "workbench.window.menu_rename"
-                                        ))
-                                        .on_click(
-                                            move |_, window, cx| {
-                                                v_ren.update(cx, |this, cx| {
-                                                    this.begin_rename_entry(
-                                                        p_ren.clone(),
-                                                        ren_is_dir,
-                                                        window,
-                                                        cx,
-                                                    );
-                                                });
-                                            },
-                                        ),
-                                    )
+                                menu = menu
+                                    .separator()
+                                    .when(!is_any_root, |m| {
+                                        m.item(
+                                            PopupMenuItem::new(pinara_core::tr!(
+                                                "workbench.window.menu_rename"
+                                            ))
+                                            .on_click(
+                                                move |_, window, cx| {
+                                                    v_ren.update(cx, |this, cx| {
+                                                        this.begin_rename_entry(
+                                                            p_ren.clone(),
+                                                            ren_is_dir,
+                                                            window,
+                                                            cx,
+                                                        );
+                                                    });
+                                                },
+                                            ),
+                                        )
+                                    })
                                     .item(
                                         PopupMenuItem::new(pinara_core::tr!(
                                             "workbench.window.menu_copy_rel_path"
@@ -11016,9 +11069,24 @@ impl PinaraWorkbench {
                                                 });
                                             },
                                         ),
-                                    )
-                                    .separator()
-                                    .item(
+                                    );
+                                if is_extra_root {
+                                    menu = menu.separator().item(
+                                        PopupMenuItem::new(pinara_core::tr!(
+                                            "workbench.window.menu_remove_folder_from_project"
+                                        ))
+                                        .on_click(
+                                            move |_, _, cx| {
+                                                v_rm_root.update(cx, |this, cx| {
+                                                    this.remove_folder_from_workspace(
+                                                        &p_rm_root, cx,
+                                                    );
+                                                });
+                                            },
+                                        ),
+                                    );
+                                } else if !is_primary_root {
+                                    menu = menu.separator().item(
                                         PopupMenuItem::new(pinara_core::tr!(
                                             "workbench.window.menu_delete"
                                         ))
@@ -11033,7 +11101,9 @@ impl PinaraWorkbench {
                                                 });
                                             },
                                         ),
-                                    )
+                                    );
+                                }
+                                menu
                             },
                         ),
                     )
@@ -13005,6 +13075,13 @@ impl PinaraWorkbench {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self
+            .workspace
+            .as_ref()
+            .is_some_and(|ws| ws.is_any_root_key(&FilePathKey::from_path(&target)))
+        {
+            return;
+        }
         self.exit_drafts.cancel();
         self.pending_close = Some(PendingCloseAction::Delete {
             path: target,

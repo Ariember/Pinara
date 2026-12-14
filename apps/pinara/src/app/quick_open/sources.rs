@@ -96,7 +96,7 @@ impl PinaraWorkbench {
         let Some(workspace) = &self.workspace else {
             return;
         };
-        let root = workspace.root_path.clone();
+        let roots: Vec<PathBuf> = workspace.all_root_paths().map(Path::to_path_buf).collect();
         let epoch = self.workspace_epoch;
         let generation = self.quick_open.source_generation;
         let filter = self.directory_filter.clone();
@@ -104,9 +104,31 @@ impl PinaraWorkbench {
         let worker_cancel = cancel.clone();
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.runtime.handle().spawn(async move {
+            let scan_roots = roots.clone();
+            let scan_all = async {
+                let mut combined = scan::ScanResult::default();
+                let mut seen = HashSet::new();
+                for root in &scan_roots {
+                    let remaining = scan::MAX_FILES.saturating_sub(combined.files.len());
+                    if remaining == 0 {
+                        combined.truncated = true;
+                        break;
+                    }
+                    let part =
+                        scan::scan_files(root, filter.clone(), &worker_cancel, remaining).await?;
+                    for file in part.files {
+                        if seen.insert(FilePathKey::from_path(&file)) {
+                            combined.files.push(file);
+                        }
+                    }
+                    combined.truncated |= part.truncated;
+                    combined.skipped += part.skipped;
+                }
+                Ok::<_, pinara_core::PinaraError>(combined)
+            };
             let result = tokio::select! {
                 _ = worker_cancel.cancelled() => return,
-                result = tokio::time::timeout(SOURCE_TIMEOUT, scan::scan_files(&root, filter, &worker_cancel, scan::MAX_FILES)) => {
+                result = tokio::time::timeout(SOURCE_TIMEOUT, scan_all) => {
                     match result {
                         Ok(result) => result.map_err(|error| error.to_string()),
                         Err(_) => {
@@ -116,11 +138,13 @@ impl PinaraWorkbench {
                     }
                 }
             };
-            let _ = tx.send((root, result));
+            let _ = tx.send((roots, result));
         });
         self.quick_open.source_loading = true;
         let task = cx.spawn(async move |this, cx| {
-            let Ok((root, result)) = rx.await else { return };
+            let Ok((roots, result)) = rx.await else {
+                return;
+            };
             let _ = this.update(cx, |this, cx| {
                 if this.workspace_epoch != epoch
                     || !this.quick_open.accepts(epoch, generation, None)
@@ -139,16 +163,34 @@ impl PinaraWorkbench {
                             .filter(|tab| !tab.is_untitled)
                             .map(|tab| tab.key.clone())
                             .collect();
+                        let multi_root = roots.len() > 1;
                         for path in result.files {
                             if opened.contains(&FilePathKey::from_path(&path)) {
                                 continue;
                             }
+                            let matched_root = roots
+                                .iter()
+                                .filter_map(|r| {
+                                    let rel = pinara_core::relative_path_components(r, &path)?;
+                                    Some((r.as_path(), rel.len()))
+                                })
+                                .min_by_key(|(_, len)| *len)
+                                .map(|(r, _)| r);
+                            let rel_detail = display_path(&path, matched_root);
+                            let detail = match matched_root.filter(|_| multi_root) {
+                                Some(r) => format!(
+                                    "{}/{}",
+                                    pinara_core::folder_display_name(r),
+                                    rel_detail
+                                ),
+                                None => rel_detail,
+                            };
                             candidates.push(Candidate {
                                 label: path
                                     .file_name()
                                     .map(|name| name.to_string_lossy().into_owned())
                                     .unwrap_or_else(|| path.display().to_string()),
-                                detail: display_path(&path, Some(&root)),
+                                detail,
                                 search_path: path.to_string_lossy().into_owned(),
                                 shortcut: None,
                                 badge: None,

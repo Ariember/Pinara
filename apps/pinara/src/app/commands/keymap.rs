@@ -44,6 +44,7 @@ impl Command {
             Self::ToggleBottomPanel if key == "ctrl-shift-l" => "!PinaraModal && !PinaraEditor",
             Self::SearchFiles
             | Self::ReplaceFiles
+            | Self::RecentFolders
             | Self::NextResult
             | Self::PreviousResult
             | Self::GoToLine

@@ -319,10 +319,23 @@ impl PinaraWorkbench {
         self.persist_editor_session(cx);
     }
 
-    pub(crate) fn record_recent_folder(&mut self, path: &Path, _cx: &mut Context<Self>) {
+    pub(crate) fn record_recent_folder(&mut self, path: &Path, cx: &mut Context<Self>) {
         self.sync_editor_session_preferences();
         if self.settings_ui.config_loaded && self.settings_ui.config.remember_recent_folders {
             self.editor_session.state.remember(path.to_path_buf(), true);
+            self.persist_editor_session(cx);
+        }
+    }
+
+    pub(crate) fn clear_captured_workspace_on_close(&mut self, cx: &mut Context<Self>) {
+        self.editor_session.startup = None;
+        self.editor_session.restore = None;
+        self.editor_session.captured_workspace = None;
+        if self.editor_session.loaded && !self.editor_session.load_failed {
+            self.editor_session.state.workspace = None;
+            self.editor_session.state.tabs.clear();
+            self.editor_session.state.active_path = None;
+            self.persist_editor_session(cx);
         }
     }
 

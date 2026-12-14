@@ -24,7 +24,7 @@ use pinara_core::{
 };
 use pinara_engine::git::GitPullMode;
 
-use crate::app::{OpenFolder, PinaraWorkbench};
+use crate::app::PinaraWorkbench;
 use crate::icons::PinaraIcon;
 use crate::motion;
 use crate::panels::git::picker::render_git_branch_picker_popover;
@@ -126,7 +126,6 @@ fn render_git_header_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>
         .unwrap_or_else(|| tr!("git.panel.no_folder_opened").to_string());
     let has_workspace = wb.workspace.is_some();
     let muted_fg = cx.theme().muted_foreground;
-    let accent_bg = cx.theme().sidebar_accent;
     let staging_area = wb.settings_ui.config.git_staging_area;
     let show_line_counts = wb.settings_ui.config.git_show_line_counts;
     let current_sort = git.sort;
@@ -151,34 +150,50 @@ fn render_git_header_row(wb: &PinaraWorkbench, cx: &mut Context<PinaraWorkbench>
         .and_then(|s| s.undoable_last_commit())
         .is_some();
     let view = cx.entity();
+    let view_project_menu = view.clone();
 
-    let project_btn = h_flex()
-        .id("git-header-project")
-        .flex_1()
-        .min_w_0()
-        .h(px(26.))
-        .px_1p5()
-        .rounded(px(6.))
-        .gap_1p5()
-        .items_center()
-        .cursor_pointer()
-        .hover(move |s| s.bg(accent_bg))
-        .on_click(cx.listener(|this, _, window, cx| {
-            this.on_open_folder(&OpenFolder, window, cx);
-        }))
-        .when(has_workspace, |row| {
-            row.child(ui::project_avatar(&project_name, false, cx))
-        })
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .text_size(px(12.5))
-                .font_weight(FontWeight::MEDIUM)
-                .truncate()
-                .child(project_name),
-        )
-        .child(PinaraIcon::ChevronDown.sized(11.).text_color(muted_fg));
+    let project_btn = div().min_w_0().overflow_hidden().child(
+        Button::new("git-header-project")
+            .ghost()
+            .small()
+            .compact()
+            .max_w_full()
+            .justify_start()
+            .child(
+                h_flex()
+                    .gap_1p5()
+                    .items_center()
+                    .min_w_0()
+                    .max_w_full()
+                    .when(has_workspace, |row| {
+                        row.child(ui::project_avatar(&project_name, false, cx))
+                    })
+                    .when(!has_workspace, |row| {
+                        row.child(
+                            PinaraIcon::FolderOpen
+                                .sized(15.)
+                                .text_color(muted_fg)
+                                .into_any_element(),
+                        )
+                    })
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .font_weight(FontWeight::MEDIUM)
+                            .truncate()
+                            .child(project_name),
+                    )
+                    .child(PinaraIcon::ChevronDown.sized(11.).text_color(muted_fg)),
+            )
+            .dropdown_menu_with_anchor(Anchor::TopLeft, move |menu, window, cx| {
+                crate::app::project_menu::build_project_switcher_menu(
+                    view_project_menu.clone(),
+                    menu,
+                    window,
+                    cx,
+                )
+            }),
+    );
 
     let more_btn = Button::new("git-header-more")
         .ghost()

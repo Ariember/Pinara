@@ -61,3 +61,31 @@ en = "This path could not be accessed. Its history entry has been kept."
 [restore_skipped]
 zh = "会话恢复已停止，保留当前编辑状态。"
 en = "Session restoration stopped. Your current editing state is preserved."
+
+[search_folders_placeholder]
+zh = "搜索最近打开的项目或路径…"
+en = "Search recent projects or paths…"
+
+[search_files_placeholder]
+zh = "搜索最近打开的文件或路径…"
+en = "Search recent files or paths…"
+
+[no_matching_recent]
+zh = "没有匹配的最近记录"
+en = "No matching recent entries"
+
+[remove_item]
+zh = "从最近列表中移除"
+en = "Remove from recent list"
+
+[items_count]
+zh = "共 {count} 项"
+en = "{count} items"
+
+[filtered_items_count]
+zh = "显示 {shown} / {total} 项"
+en = "Showing {shown} of {total}"
+
+[current_workspace_badge]
+zh = "当前"
+en = "Current"
