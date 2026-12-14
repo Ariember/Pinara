@@ -8,6 +8,7 @@
 | 编辑器与工具 | [E-02 文件树与多标签](e02-verification.md) · [E-03 保存与编码](e03-verification.md) · [E-04 外部修改与恢复](e04-verification.md) · [R-02 工具探测](r02-verification.md) |
 | CMake 与构建 | [B-01 Preset 与 File API](b01-verification.md) · [B-02 构建与取消](b02-verification.md) · [B-03 产物快照](b03-verification.md) · [B-04 诊断导航](b04-verification.md) |
 | clangd 协议 | [L-01 进程与报文](l01-verification.md) · [L-02 文档同步与位置转换](l02-verification.md) |
+| 代码图谱 | [原始规划与调用层级验证](code-graph-plan.md) · [当前实现与验收记录](../code-graph.md) |
 | 烧录 | [F-01 设备配置与探针互斥](f01-verification.md) · [F-02 工作台烧录与校验](f02-verification.md) |
 | 源码调试 | [D-01 MI3 解析](d01-verification.md) · [D-02 启动、附加与停止](d02-verification.md) · [D-03 断点与步进](d03-verification.md) · [D-04 栈帧、变量与寄存器](d04-verification.md) |
 | 便携包 | [V1-01 Windows x64 便携包打包与核验](v1-01-verification.md) |
